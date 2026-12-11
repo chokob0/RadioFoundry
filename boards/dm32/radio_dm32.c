@@ -365,8 +365,10 @@ static const int16_t wide_eq[16] = {
 #else
 #define WIDE
 #endif
-// The receive copy, with the wide one
-const hal_baseband_t dm32_copy = HRC_BASEBAND(HRC7000_AIR_RX_HI_HZ, WIDE);
+// The receive copy through this radio's RF chip: flat to about 2.7 kHz, and to 3.2 kHz with this measured inverse;
+// with the wide one
+static const int16_t copy_eq[8] = { -711, 2291, -7732, 26366, -3784, 54, 342, -442 };
+const hal_baseband_t dm32_copy = HRC_BASEBAND(3200u, copy_eq, 8, 3, WIDE);
 #endif
 
 // air_verified: P25 (conventional and trunked) and NXDN at both rates checked both ways (hardware-dm32.md 17.3)
@@ -392,6 +394,7 @@ static const hrc_dmr_board_t dmr_board = { .burst = &rf_board, .tx_end = dmr_tx_
 	.air_verified = true,
 #if CONFIG_AIR
 	.air_wide = air_wide,
+	.copy = &dm32_copy,
 #endif
 };
 

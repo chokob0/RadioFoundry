@@ -239,7 +239,7 @@ static void receive(double sigma)
 	for (uint32_t j = 0; j < 8000; j++)
 		all[n++] = (int16_t)lround(200 + 4000 * gauss());
 	CHECK(dstar_engine_open(&e, &air1, &h, NULL), "rx open");
-	CHECK(air_softmodem_rx_open(&m, &dstar_air_mode.profile, 8000, 0, out_chunk, NULL), "soft modem fits D-STAR");
+	CHECK(air_softmodem_rx_open(&m, &dstar_air_mode.profile, 8000, 0, 0, out_chunk, NULL), "soft modem fits D-STAR");
 	for (uint32_t from = 0; from < n; from += 256)
 		air_softmodem_rx(&m, all + from, (uint16_t)(n - from < 256 ? n - from : 256), 0x10000000u + from * 125u);
 	dstar_engine_close(&e);

@@ -550,7 +550,7 @@ static void testFrameGrid(void)
 		double rms;
 
 		sample_tap(8000, 17, 3600, 2000, 400, t[i].sigma);
-		air_softmodem_rx_open(&m, &p, 8000, 2000, on_chunk, NULL);
+		air_softmodem_rx_open(&m, &p, 8000, 2000, 0, on_chunk, NULL);
 		out_reset();
 		feed(&m, 8000, 0, tap_n, 256);
 		CHECK(compare(&p, 500, 192, &nerr, &ncmp, &rms), "frame grid, sigma %.0f: no sync", t[i].sigma);

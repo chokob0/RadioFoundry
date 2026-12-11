@@ -39,6 +39,7 @@ MCU_DEFS += -DRFOUNDRY_ABOVE_HEAP_SECTION='".above_heap"'
 LDSCRIPT ?= boards/$(BOARD)/memory.ld
 # The DMR vocoder lends its one codec state block (vocoder.c) to P25 voice while no DMR voice runs (hal_vocoder.h lend)
 MCU_DEFS += $(if $(filter y,$(CONFIG_DMR)),-DHAL_VOCODER_LEND_BYTES=0x1C00)
+MCU_DEFS += $(if $(filter y,$(CONFIG_DMR)),-DHAL_VOCODER_DECODE_BYTES=0x1400)
 # The CK803S has no FPU: Codec2 3200 in integers (Makefile CODEC2_FIXED). Its one allocation, the codec with the
 # decoder's tables (16128 bytes on the CK803S), goes whole into M17's arena, and its calls need far less stack than the floating point ones
 CODEC2_FIXED := y

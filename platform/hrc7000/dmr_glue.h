@@ -12,6 +12,9 @@
 #include "hal_dmr_modem.h"
 #include "modem/hrc7000/hrc7000.h"
 #include "dmr_rfburst.h"
+#if CONFIG_AIR
+#include "hal_baseband.h"
+#endif
 
 typedef struct {
 	// The board's per-burst TX on and TX off sequences (dmr_rfburst.h): the glue runs them on the RF-burst task, timed
@@ -38,6 +41,10 @@ typedef struct {
 	// Optional (task level): the RF chip's receive filter opened for the wide tap (modem-hrc7000.md 10.5), and back.
 	// NULL: no wide tap
 	void (*air_wide)(bool on);
+#if CONFIG_AIR
+	// The board's receive copy (HRC_BASEBAND: its measured band and rx_eq), board.baseband too; NULL: hrc_baseband
+	const hal_baseband_t *copy;
+#endif
 } hrc_dmr_board_t;
 
 #if CONFIG_DMR
@@ -65,11 +72,13 @@ extern const hal_dmr_modem_t hrc_dmr;
 // radio in DMR (set_mode) and takes the chip from the slot engine until close / rx_stop
 extern const hal_air_t hrc_air;
 extern const hal_baseband_t hrc_baseband;
-// A board's own copy descriptor, for the wide tap's fields
-#define HRC_BASEBAND(hi_hz, ...) { __VA_ARGS__ \
+// A board's own copy descriptor (hrc_dmr_board_t.copy): hi_hz the band's -3 dB edge with eq, eq the board's measured
+// inverse of its copy (n taps, Q14, time 0 at), NULL: flat; then the wide tap's fields, if any
+#define HRC_BASEBAND(hi_hz, eq, n, at, ...) { __VA_ARGS__ \
 	.rx_rate_hz = HRC7000_AIR_RATE_HZ, .rx_channels = 1, .rx_lo_hz = HRC7000_AIR_RX_LO_HZ, .rx_hi_hz = (hi_hz), \
-	.rx_counts_per_khz = 0, .rx_start = hrc_tap_start, .rx_read = hrc_tap_read, .rx_stop = hrc_tap_stop, \
-	.rx_wide_rate_hz = HRC7000_AIR_WIDE_HZ, .rx_wide_start = hrc_wide_start, .now_us = hrc_air_now_us, .rx_time_us = hrc_tap_time }
+	.rx_counts_per_khz = 0, .rx_eq = (eq), .rx_eq_n = (n), .rx_eq_at = (at), .rx_start = hrc_tap_start, \
+	.rx_read = hrc_tap_read, .rx_stop = hrc_tap_stop, .rx_wide_rate_hz = HRC7000_AIR_WIDE_HZ, \
+	.rx_wide_start = hrc_wide_start, .now_us = hrc_air_now_us, .rx_time_us = hrc_tap_time }
 bool hrc_tap_start(void);
 bool hrc_wide_start(hal_baseband_wide_fn_t fn, void *ctx);
 uint16_t hrc_tap_read(int16_t *buf, uint16_t max);

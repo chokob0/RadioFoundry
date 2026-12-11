@@ -533,7 +533,7 @@ static int cmd_disc(const char *in, const opts_t *o)
 	if (cpk > 65535)
 		die("the scale is past what the soft modem takes (counts per kHz under 65536)", NULL);
 	rx_setup(o);
-	if (!air_softmodem_rx_open(&g_m, &g_mode->profile, (uint32_t)rate, (uint16_t)lround(cpk), sm_out, NULL))
+	if (!air_softmodem_rx_open(&g_m, &g_mode->profile, (uint32_t)rate, (uint16_t)lround(cpk), 0, sm_out, NULL))
 		die("the soft modem does not take this rate for this mode (8 kHz up to 10 samples a symbol)", NULL);
 	for (size_t at = 0; at < n; at += 256) {
 		uint16_t k = (uint16_t)(n - at < 256 ? n - at : 256);

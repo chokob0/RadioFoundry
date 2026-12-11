@@ -546,6 +546,12 @@ const hal_dmr_modem_t hrc_dmr = {
 // --- hal_air_t and hal_baseband_t: the receive copy and the physical layer (hrc7000_air.c) ---
 // Task level, so in flash; only the interrupts above and hrc7000_air.c's handlers run from RAM
 
+// The copy as this board gives it (its band and rx_eq), else the flat one
+HRC_FLASHFUNC static const hal_baseband_t *copy(void)
+{
+	return brd != NULL && brd->copy != NULL ? brd->copy : &hrc_baseband;
+}
+
 // The chip from the halted engine to the session or the tap: the engine's queues become their memory
 HRC_FLASHFUNC static bool air_take(void)
 {
@@ -556,7 +562,7 @@ HRC_FLASHFUNC static bool air_take(void)
 	lock(NULL);
 	eng.evq_tail = eng.evq_head;	// what the engine left is dropped
 	air_lost.seen = 0;		// the session's stats start at 0
-	hrc7000_air_init(AIR, eng.dev, &ops, &((air_mem_t *)(void *)eng.evq)->b, AIR_SM, &hrc_baseband);
+	hrc7000_air_init(AIR, eng.dev, &ops, &((air_mem_t *)(void *)eng.evq)->b, AIR_SM, copy());
 	return true;	// locked
 }
 
@@ -583,7 +589,7 @@ HRC_FLASHFUNC static void air_event(const air_event_t *ev, void *ctx)
 
 HRC_FLASHFUNC static uint32_t air_fit(const air_profile_t *p)
 {
-	uint32_t f = air_softmodem_rx_fit(p, &hrc_baseband) | hrc7000_air_tx_fit(p);
+	uint32_t f = air_softmodem_rx_fit(p, copy()) | hrc7000_air_tx_fit(p);
 	// Untested until the board says its receive and transmit were checked on air (modem-hrc7000.md 10.4)
 	return f != 0 && (brd == NULL || !brd->air_verified) ? f | AIR_FIT_UNTESTED : f;
 }
@@ -722,8 +728,8 @@ HRC_FLASHFUNC void hrc_tap_stop(void)
 
 HRC_FLASHFUNC uint32_t hrc_tap_time(void) { return air_on ? hrc7000_air_tap_time(AIR) : hrc_micros(); }
 
-// The receive copy on the RF chip's DMR output (modem-hrc7000.md 10.1); no transmit path from the MCU
-const hal_baseband_t hrc_baseband = HRC_BASEBAND(HRC7000_AIR_RX_HI_HZ);
+// The receive copy on the RF chip's DMR output (modem-hrc7000.md 10.1), flat; no transmit path from the MCU
+const hal_baseband_t hrc_baseband = HRC_BASEBAND(HRC7000_AIR_RX_HI_HZ, NULL, 0, 0);
 
 HRC_FLASHFUNC void hrc_air_stats(hrc7000_air_stats_t *st)
 {

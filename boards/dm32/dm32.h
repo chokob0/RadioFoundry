@@ -52,7 +52,7 @@ void dm32_bcast_audio(bool on);	// the broadcast receiver's audio path (CONFIG_B
 // TX tone's sidetone (radio_dm32.c amp())
 uint8_t dm32_amp_users(void);
 #if CONFIG_AIR
-extern const hal_baseband_t dm32_copy;	// radio_dm32.c: the receive copy with the wide one's inverse (board.baseband)
+extern const hal_baseband_t dm32_copy;	// radio_dm32.c: the receive copy with its measured inverses (board.baseband)
 #endif
 
 // --- Diagnostics (diag_dm32.c) ---

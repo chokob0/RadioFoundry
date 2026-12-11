@@ -138,7 +138,7 @@ const board_t board = {
 	.vocoder = &hrc_vocoder,
 #if CONFIG_AIR
 	.air = &hrc_air,		// the physical layer and the receive copy (modem-hrc7000.md 10)
-	.baseband = &dm32_copy,	// with the wide tap's measured inverse (radio_dm32.c)
+	.baseband = &dm32_copy,	// its measured inverse, and the wide tap's (radio_dm32.c)
 #endif
 #endif
 #if CONFIG_APRS_AFSK

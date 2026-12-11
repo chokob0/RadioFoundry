@@ -265,7 +265,7 @@ static unsigned receive(uint16_t baud, double sigma, bool invert, uint32_t *inve
 	pocsag_rx_init(&e.rx, on_page, NULL);	// the engine's receiver without a session
 	ngot = 0;
 	air_framer_init(&fr, mode, &e, e.frame, NULL, POCSAG_FRAME_SYMS);
-	if (!air_softmodem_rx_open(&m, &mode->profile, 8000, 600, out_chunk, &fr))
+	if (!air_softmodem_rx_open(&m, &mode->profile, 8000, 600, 0, out_chunk, &fr))
 		return 0;
 	for (uint32_t from = 0; from < n; from += 256)
 		air_softmodem_rx(&m, all + from, (uint16_t)(n - from < 256 ? n - from : 256), 0x10000000u + from * 125u);

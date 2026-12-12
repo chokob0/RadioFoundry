@@ -31,8 +31,9 @@
 // The main chip's AF DAC gain in DMR (0x48 bits 3:0): the modem's input level, whatever the speaker volume. The stock
 // digital set's value is 4. make DB25D_DMR_AF_GAIN=N replaces it
 #ifndef DB25D_DMR_AF_GAIN
-#define DB25D_DMR_AF_GAIN	4u
+#define DB25D_DMR_AF_GAIN	4
 #endif
+_Static_assert(DB25D_DMR_AF_GAIN >= 0 && DB25D_DMR_AF_GAIN <= 15, "DB25D_DMR_AF_GAIN is 0x48 bits 3:0 (0-15)");
 
 static hrc7000_t *modem;
 

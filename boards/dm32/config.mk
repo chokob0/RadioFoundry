@@ -70,11 +70,12 @@ CONFIG_HOTSPOT_SPLIT ?= n
 # region by 25 KB; Chinese and its glyph table, Italian and French are off by default and give that room back
 MAXIMAL_SKIP := LANG_ZH LANG_DEFAULT_ZH CJK_GLYPHS LANG_IT LANG_DEFAULT_IT LANG_FR LANG_DEFAULT_FR
 
-# Bench knobs (radio_dm32.c): DM32_DMR_AF_RX_GAIN (the modem's AF receive gain, RF_MODE bits 23:16) and
-# DM32_DMR_AF_LEVEL (the FD6818's AF level into the modem in DMR, 0x48 bits 3:0), both on the classic RF section
+# Bench knobs, both on the classic RF section: DM32_DMR_AF_RX_GAIN (radio_dm32.c: the modem's AF receive gain, RF_MODE
+# bits 23:16, 0-255) and DM32_DMR_AF_LEVEL (the FD6818's AF level into the modem in DMR, 0x48 bits 3:0, 0-15; the
+# driver's FD6818_DMR_AF_LEVEL). A value out of range stops the build
 ifneq ($(DM32_DMR_AF_RX_GAIN),)
-MCU_DEFS += -DDM32_DMR_AF_RX_GAIN=$(DM32_DMR_AF_RX_GAIN)u
+MCU_DEFS += -DDM32_DMR_AF_RX_GAIN=$(DM32_DMR_AF_RX_GAIN)
 endif
 ifneq ($(DM32_DMR_AF_LEVEL),)
-MCU_DEFS += -DDM32_DMR_AF_LEVEL=$(DM32_DMR_AF_LEVEL)u
+MCU_DEFS += -DFD6818_DMR_AF_LEVEL=$(DM32_DMR_AF_LEVEL)
 endif

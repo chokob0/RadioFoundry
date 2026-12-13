@@ -19,7 +19,7 @@
     rfoundry_debug.py radio mode fm|dmr|p25|nxdn     the channel's mode for now (the VFO's own in the VFO)
     rfoundry_debug.py radio p25 [nac=N] [tg=N|unit=N] [rx_tgid=N] [talkaround=auto|on|off] [unit_id=N]
                                                 the P25 settings (CONFIG_P25; RAM only, view section p25)
-    rfoundry_debug.py radio nxdn [rate=9600|4800] [ran=N] [rx_ran=N] [tx_ran=N] [rx_gid=N] [tg=N|unit=N]
+    rfoundry_debug.py radio nxdn [rate=9600|4800|dpmr] [ran=N] [rx_ran=N] [tx_ran=N] [rx_gid=N] [tg=N|unit=N]
                                  [unit_id=N] [emergency=0|1]
                                                 the NXDN settings (CONFIG_NXDN; RAM only, view section nxdn)
     rfoundry_debug.py volume [N|knob]                print the speaker volume; N (0 mutes, 0..16) sets it, knob gives the knob back
@@ -1466,7 +1466,7 @@ class DebugLink:
         self.p25_settings(**cur)
 
     def nxdn_settings(self, rate9600=True, rx_ran=0, tx_ran=1, rx_gid=0, unit_call=False, tx_dst=1, unit_id=1,
-                      emergency=False):
+                      emergency=False, dpmr=False):
         """The NXDN settings (RADIO op 43; debuglink.md 3.8; RAM only, the nxdn view section shows them): 9600 or
         4800 bit/s, the RAN received (0: any) and sent (0..63), rx_gid 0 every call of the RAN or only this group and
         calls to us, PTT calls the unit tx_dst (unit_call) or the group tx_dst, our unit ID 1..65519, emergency calls.
@@ -1474,7 +1474,8 @@ class DebugLink:
         if not (0 <= rx_ran <= 63 and 0 <= tx_ran <= 63 and 0 <= rx_gid <= 0xFFFF and 1 <= unit_id <= 65519 and
                 0 <= tx_dst <= 0xFFFF):
             raise ValueError("nxdn_settings: RANs 0..63, rx_gid and tx_dst 0..65535, unit_id 1..65519")
-        flags = (1 if rate9600 else 0) | (2 if unit_call else 0) | (4 if emergency else 0)
+        flags = (1 if rate9600 and not dpmr else 0) | (2 if unit_call else 0) | (4 if emergency else 0) | \
+            (8 if dpmr else 0)
         self.radio(OP_NXDN, struct.pack("<BBBHHH", flags, rx_ran, tx_ran, rx_gid, unit_id, tx_dst))
 
     def m17_settings(self, src="", dst="@ALL", tx_can=0, rx_can=0xFF):
@@ -1505,7 +1506,7 @@ class DebugLink:
         cur = {"rate9600": v["nxdn.rate"] == "9600", "rx_ran": int(v["nxdn.rx_ran"]), "tx_ran": int(v["nxdn.tx_ran"]),
                "rx_gid": int(v["nxdn.rx_gid"]), "unit_call": v["nxdn.unit_call"] == "1",
                "tx_dst": int(v["nxdn.tx_dst"]), "unit_id": int(v["nxdn.unit_id"]),
-               "emergency": v["nxdn.tx_emergency"] == "1"}
+               "emergency": v["nxdn.tx_emergency"] == "1", "dpmr": v.get("nxdn.dpmr") == "1"}
         cur.update(kw)
         self.nxdn_settings(**cur)
 
@@ -2258,14 +2259,15 @@ def cmd_radio(link, a):
                 raise SystemExit("p25 [nac=N] [rx_nac=N] [tx_nac=N] [rx_tgid=N] [talkaround=auto|on|off] "
                                  "[tg=N|unit=N] [unit_id=N]")
         link.p25_settings_update(**kw)
-    elif op == "nxdn":                # nxdn [rate=9600|4800] [ran=N] [rx_ran=N] [tx_ran=N] [rx_gid=N] [tg=N|unit=N] [unit_id=N] [emergency=0|1]
+    elif op == "nxdn":                # nxdn [rate=9600|4800|dpmr] [ran=N] [rx_ran=N] [tx_ran=N] [rx_gid=N] [tg=N|unit=N] [unit_id=N] [emergency=0|1]
         kw = {}
-        usage = ("nxdn [rate=9600|4800] [ran=N] [rx_ran=N] [tx_ran=N] [rx_gid=N] [tg=N|unit=N] [unit_id=N] "
+        usage = ("nxdn [rate=9600|4800|dpmr] [ran=N] [rx_ran=N] [tx_ran=N] [rx_gid=N] [tg=N|unit=N] [unit_id=N] "
                  "[emergency=0|1]")
         for a in args:
             k, _, val = a.partition("=")
-            if k == "rate" and val in ("9600", "4800"):
+            if k == "rate" and val in ("9600", "4800", "dpmr"):
                 kw["rate9600"] = val == "9600"
+                kw["dpmr"] = val == "dpmr"
             elif k == "ran":
                 kw["rx_ran"] = kw["tx_ran"] = int(val, 0)
             elif k in ("rx_ran", "tx_ran", "rx_gid", "unit_id"):

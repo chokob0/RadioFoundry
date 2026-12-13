@@ -8,6 +8,9 @@
 #include "codeplug/codeplug_kv.h"
 #include "codeplug/codeplug_tag.h"
 #include "codeplug/codeplug_records.h"
+#if CONFIG_DPMR
+#include "nxdn/dpmr_frame.h"
+#endif
 
 #if CONFIG_NXDN
 
@@ -18,7 +21,8 @@ void nxdn_conv_decode(const uint8_t *b, int len, nxdn_conv_t *out)
 	uint8_t tx = len >= 3 ? b[2] : 0u;
 
 	out->squelch = (f & 0x03u) == NXDN_SQUELCH_SELECTIVE ? NXDN_SQUELCH_SELECTIVE : NXDN_SQUELCH_RAN;
-	out->rate9600 = (f & NXDN_CP_4800) == 0;
+	out->dpmr = CONFIG_DPMR && (f & NXDN_CP_DPMR) != 0;
+	out->rate9600 = (f & NXDN_CP_4800) == 0 && !out->dpmr;
 	if (rx > NXDN_CP_RAN_MAX)
 		rx = 0;			// every RAN
 	out->rx_ran = rx;
@@ -35,7 +39,7 @@ void nxdn_conv_encode(const nxdn_conv_t *c, uint8_t out[NXDN_CP_CONV_LEN])
 	uint8_t tx_dflt = rx != 0 ? rx : (uint8_t)NXDN_CP_TX_RAN_DEFAULT;
 
 	out[0] = (uint8_t)((c->squelch == NXDN_SQUELCH_SELECTIVE ? NXDN_SQUELCH_SELECTIVE : NXDN_SQUELCH_RAN) |
-			   (c->rate9600 ? 0u : NXDN_CP_4800));
+			   (c->dpmr ? NXDN_CP_DPMR | NXDN_CP_4800 : c->rate9600 ? 0u : NXDN_CP_4800));
 	out[1] = rx;
 	out[2] = c->tx_ran == tx_dflt ? 0u : (uint8_t)(NXDN_CP_TX_RAN_SET | (c->tx_ran & NXDN_CP_RAN_MAX));
 }
@@ -89,6 +93,46 @@ static void talk_target(const channel_t *ch, uint16_t *target, bool *unit)
 		*target = (uint16_t)c.id;
 	}
 }
+
+#if CONFIG_DPMR
+// A DMR ID as dPMR's 7-digit dial string (annex A.1.2): 2130035 -> "2130035"; 0 when it has more digits or is 0
+static uint32_t dpmr_id_of(uint32_t id)
+{
+	char dial[8];
+
+	if (id < 1u || id > 9999999u)
+		return 0;
+	for (int i = 6; i >= 0; i--) {
+		dial[i] = (char)('0' + id % 10u);
+		id /= 10u;
+	}
+	dial[7] = 0;
+	return dpmr_id_from_dial(dial);
+}
+
+uint32_t nxdn_dpmr_own_id(const channel_t *ch)
+{
+	uint32_t id = dpmr_id_of(ch->dmr_id);
+
+	return id ? id : dpmr_id_of(codeplug_dmr_id());
+}
+
+uint32_t nxdn_dpmr_called(const channel_t *ch)
+{
+	contact_t c;
+#if CONFIG_DMR
+	uint16_t idx = codeplug_channel_talk_contact(ch);
+#else
+	uint16_t idx = ch->contact;
+#endif
+	uint32_t id;
+
+	if (idx == 0u || !codeplug_contact(idx, &c) || c.type == CONTACT_ALL_CALL)
+		return DPMR_ID_ALL;
+	id = dpmr_id_of(c.id);
+	return id ? id : DPMR_ID_ALL;
+}
+#endif
 
 bool nxdn_conv_load(uint16_t number, const channel_t *ch, nxdn_conv_cfg_t *out)
 {

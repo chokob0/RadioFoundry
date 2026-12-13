@@ -106,10 +106,11 @@ static void step(uint8_t i)
 	}
 }
 
-// The board's answer: both NXDN rates (2400 and 4800 symbols/s), nothing else
+// The board's answer: both NXDN rates (2400 and 4800 symbols/s) and dPMR, nothing else
 static uint32_t p_fit(const air_profile_t *pr)
 {
-	return (pr->sym_rate == 2400 || pr->sym_rate == 4800) && pr->nsyncs == 2 ? AIR_FIT_RX | AIR_FIT_TX | AIR_FIT_SOFT : 0;
+	return (pr->sym_rate == 2400 || pr->sym_rate == 4800) && (pr->nsyncs == 2 || pr->nsyncs == 3) ?
+	       AIR_FIT_RX | AIR_FIT_TX | AIR_FIT_SOFT : 0;
 }
 static bool p_open(uint8_t i, const air_profile_t *pr, air_event_cb_t cb, void *ctx)
 {
@@ -744,6 +745,169 @@ static void testSoftModem(void)
 	       last_whole >= 0 ? sigmas[last_whole] : -1.0, last_found >= 0 ? sigmas[last_found] : -1.0);
 }
 
+#if CONFIG_DPMR
+// dPMR Mode 1 (dpmr.h) sent by one engine and heard by the other: header, superframes, End; the IDs from the header,
+// and from the CCH on a late entry; an engine with no own ID refuses to transmit
+static void testDpmr(void)
+{
+	nxdn_engine_cfg_t cfg = base_cfg(false);
+	nxdn_engine_view_t v;
+	uint16_t n, first, bad;
+	uint32_t me = dpmr_id_from_dial("2130035"), tg = dpmr_id_from_dial("0000213");
+	char dial[8];
+
+	CHECK(dpmr_dial_from_id(me, dial) && !strcmp(dial, "2130035"), "dial string back: %s", dial);
+	CHECK(dpmr_dial_from_id(DPMR_ID_ALL, dial) && !strcmp(dial, "*******"), "all call back");
+	CHECK(dpmr_dial_from_id(dpmr_id_from_dial("468956*"), dial) && !strcmp(dial, "468956*"), "talkgroup back: %s", dial);
+	cfg.dpmr = true;
+	cfg.dpmr_tx = (dpmr_tx_cfg_t){ .called = tg, .calling = me, .cc = 5 };
+	CHECK(nxdn_engine_fit_dpmr(&air0) == (AIR_FIT_RX | AIR_FIT_TX | AIR_FIT_SOFT), "dPMR fits");
+	begin(0, &cfg, &hooks);
+	cfg.dpmr_tx.calling = 0;		// radio 1: receive only
+	begin(1, &cfg, &hooks);
+	CHECK(!nxdn_engine_tx_prepare(&r[1].e), "dPMR: no own ID, no transmit");
+	steps(10);
+	CHECK(r[0].starts == 0 && r[1].starts == 0, "dPMR: noise starts no call");
+
+	n = over(100, 0, 0);
+	// The superframe in hand (320 ms) completed with silence, then the End frame and the queue's lead
+	CHECK(n > 100 && n < 116, "dPMR: the over ended %u periods after 100", n);
+	CHECK(prov[0].underruns == 0 && r[0].e.session.stats.tx_underruns == 0, "dPMR: underruns %u", prov[0].underruns);
+	nxdn_engine_view(&r[0].e, &v);
+	CHECK(v.tx == AIR_TX_IDLE && v.tx_calls == 1, "dPMR: sender's view tx %u calls %u", v.tx, v.tx_calls);
+	bad = check_order(&r[1], &r[0], &first);
+	CHECK(r[1].starts == 1 && r[1].ends == 1 && !r[1].call.late && r[1].call.dpmr && r[1].call.dpmr_calling == me &&
+	      r[1].call.dpmr_called == tg, "dPMR: heard: starts %u ends %u late %u calling %06X called %06X", r[1].starts,
+	      r[1].ends, r[1].call.late, (unsigned)r[1].call.dpmr_calling, (unsigned)r[1].call.dpmr_called);
+	CHECK(bad == 0 && first == 0 && r[1].nvoice % 16 == 0 && r[1].nvoice >= r[0].enc_made,
+	      "dPMR: frames made %u heard %u, %u wrong, first %u", r[0].enc_made, r[1].nvoice, bad, first);
+	CHECK(r[0].starts == 0, "dPMR: the sender did not hear itself");
+	printf("  dPMR: %u voice frames sent, %u heard, over ended %u periods after the key\n", r[0].enc_made, r[1].nvoice,
+	       n - 100);
+
+	// Late entry 1 s in: the IDs come from the CCH, a half per frame
+	nxdn_engine_end(&r[1].e);
+	r[0].enc_made = r[0].enc_taken = 0;
+	CHECK(nxdn_engine_tx_prepare(&r[0].e), "dPMR: prime");
+	prov[0].keyed = true;
+	CHECK(nxdn_engine_tx_go(&r[0].e), "dPMR: go");
+	for (n = 0; n < 300; n++) {
+		if (n == 33)
+			begin(1, &cfg, &hooks);
+		if (n == 100)
+			nxdn_engine_tx_stop(&r[0].e);
+		if (n < 100)
+			encode(&r[0], (uint8_t)(1 + (n & 1)));
+		steps(1);
+		if (nxdn_engine_tx_state(&r[0].e) == AIR_TX_DONE) {
+			prov[0].keyed = false;
+			nxdn_engine_tx_clear(&r[0].e);
+			break;
+		}
+	}
+	steps(20);
+	bad = check_order(&r[1], &r[0], &first);
+	printf("  dPMR late entry at 990 ms: first frame heard %u of %u, %u wrong, %u updates\n", first, r[0].enc_made, bad,
+	       r[1].updates);
+	CHECK(r[1].starts == 1 && r[1].call.late && r[1].ends == 1 && bad == 0 && first >= 40 && first <= 49 + 40 &&
+	      r[1].call.dpmr_calling == me && r[1].call.dpmr_called == tg,
+	      "dPMR late entry: starts %u late %u first %u calling %06X called %06X", r[1].starts, r[1].call.late, first,
+	      (unsigned)r[1].call.dpmr_calling, (unsigned)r[1].call.dpmr_called);
+	nxdn_engine_end(&r[0].e);
+	nxdn_engine_end(&r[1].e);
+}
+
+// dPMR through the soft modem with noise, as testSoftModem does NXDN 4800: the same modulation, so about the same
+// break points; the 12-symbol FS2 every 160 ms is the sync in a call
+static void testDpmrSoftModem(void)
+{
+	static const double sigmas[] = { 0, 100, 200, 300, 400, 500, 600, 700, 800 };
+	static uint8_t fbuf[NXDN_FRAME_BYTES];
+	static int8_t fsoft[NXDN_FRAME_SYMS];
+	static dpmr_call_rx_t c;
+	static dpmr_tx_t t;
+	const air_profile_t *p = &dpmr_air_mode.profile;
+	dpmr_tx_cfg_t cfg = { .called = DPMR_ID_ALL, .calling = dpmr_id_from_dial("2130035"), .cc = 9 };
+	uint16_t nv = 0;
+	bool ended = false;
+	int last_whole = -1, last_found = -1;
+
+	air_n = 0;
+	for (uint8_t i = 0; i < 64; i++)
+		for (uint8_t b = 0; b < NXDN_EHR_BYTES; b++)
+			sm_sent[i][b] = (uint8_t)rng();
+	for (uint16_t i = 0; i < 100; i++)
+		air[air_n++] = (uint8_t)((i & 2) ? 3 : 1);
+	dpmr_tx_begin(&t, &cfg);
+	while (!dpmr_tx_done(&t)) {
+		uint16_t first, n = dpmr_tx_ready(&t, &first);
+
+		if (nv == 48 && !ended) {
+			ended = true;
+			dpmr_tx_end(&t, sm_sent[63]);
+			continue;
+		}
+		if (!n) {
+			dpmr_tx_voice(&t, sm_sent[nv++]);
+			continue;
+		}
+		for (uint16_t i = 0; i < n; i++)
+			air[air_n++] = air_sym_get(dpmr_tx_syms(&t), (uint16_t)(first + i));
+		dpmr_tx_sent(&t, n);
+	}
+	for (uint16_t i = 0; i < 100; i++)
+		air[air_n++] = (uint8_t)((i & 2) ? 3 : 1);
+	modulate(p);
+	printf("  dPMR soft modem, 2400 symbols/s, 8 kHz tap:\n");
+	for (uint8_t si = 0; si < sizeof(sigmas) / sizeof(sigmas[0]); si++) {
+		uint32_t whole = 0, found = 0, late = 0, voice = 0, bad = 0, cch = 0, ids = 0;
+
+		for (uint8_t trial = 0; trial < TRIALS; trial++) {
+			static int16_t all[WAVE_MAX / 30 + 20000];
+			static nxdn_call_t heard;
+			air_softmodem_t m;
+			air_framer_t fr;
+			uint32_t n = 0;
+
+			sample_tap(8000, 1800, 2000, 300, sigmas[si]);
+			for (uint32_t j = 0; j < 8000; j++)
+				all[n++] = (int16_t)lround(300 + 5000 * gauss());
+			for (uint32_t j = 0; j < tap_n; j++)
+				all[n++] = tap[j];
+			for (uint32_t j = 0; j < 4000; j++)
+				all[n++] = (int16_t)lround(300 + 5000 * gauss());
+			memset(&sm, 0, sizeof sm);
+			dpmr_call_rx_init(&c, &sm_sink, NULL);
+			air_framer_init(&fr, &dpmr_air_mode, &c, fbuf, fsoft, NXDN_FRAME_SYMS);
+			CHECK(air_softmodem_rx_open(&m, p, 8000, 2000, out_chunk, &fr), "open");
+			for (uint32_t from = 0; from < n; from += 256)
+				air_softmodem_rx(&m, all + from, (uint16_t)(n - from < 256 ? n - from : 256), 0x10000000u + from * 125u);
+			heard = c.call;
+			whole += sm.starts == 1 && !sm.late && sm.voice >= 48 && sm.ends == 1;
+			found += sm.starts >= 1;
+			late += sm.starts >= 1 && sm.late;
+			ids += heard.dpmr_calling == cfg.calling && heard.dpmr_called == cfg.called;
+			voice += sm.voice;
+			bad += sm.voice_bits_bad;
+			cch += c.stats.cch_fail;
+			if (si < 2)
+				CHECK(sm.starts == 1 && !sm.late && sm.ends == 1 && sm.voice >= 48 && sm.voice_bits_bad == 0 &&
+				      heard.dpmr_calling == cfg.calling, "dPMR noise %.0f: starts %u late %u ends %u voice %u bad bits %u",
+				      sigmas[si], sm.starts, sm.late, sm.ends, sm.voice, sm.voice_bits_bad);
+		}
+		printf("    noise %3.0f counts: calls whole %u/%u, found %u (%u late), IDs %u, voice %3u%% of frames, TCH bit errors "
+		       "%5.2f %%, CCH fails %u\n", sigmas[si], whole, TRIALS, found, late, ids, voice * 100 / (48 * TRIALS),
+		       voice ? 100.0 * bad / (72.0 * voice) : 0.0, cch);
+		if (whole == TRIALS && last_whole == si - 1)
+			last_whole = si;
+		if (found == TRIALS && last_found == si - 1)
+			last_found = si;
+	}
+	printf("    break points: every call whole up to %.0f counts, every call found up to %.0f counts\n",
+	       last_whole >= 0 ? sigmas[last_whole] : -1.0, last_found >= 0 ? sigmas[last_found] : -1.0);
+}
+#endif
+
 int main(void)
 {
 	testSystemKeys(false);
@@ -751,7 +915,13 @@ int main(void)
 	testCall(false);
 	testCall(true);
 	testSquelch();
+#if CONFIG_DPMR
+	testDpmr();
+#endif
 	testSoftModem();
+#if CONFIG_DPMR
+	testDpmrSoftModem();
+#endif
 	printf("nxdnEngineTest: %d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

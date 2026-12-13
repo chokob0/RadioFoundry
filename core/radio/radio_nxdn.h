@@ -18,6 +18,7 @@
 // The NXDN settings (RAM only, reset at start-up; nxdn.md 6.2): the VFO's, and the shape of what is in force
 typedef struct {
 	bool rate9600;		// 9600 bit/s (4800 symbols/s), else 4800 bit/s (2400 symbols/s)
+	bool dpmr;		// dPMR Mode 1 (docs/spec/dpmr.md) instead of NXDN: the RANs, group and unit ID unused
 	uint8_t rx_ran;		// 0 (every RAN) to 63
 	uint8_t tx_ran;		// 1 to 63 (0 sends RAN 0)
 	uint16_t rx_gid;	// 0: every call of the RAN (the RAN squelch); else group calls to it, to all and to us
@@ -52,6 +53,11 @@ typedef struct {
 	uint16_t src;		// the caller's unit ID, 0 not known yet
 	uint16_t dst;		// the group or unit called
 	uint16_t talk;		// what PTT calls (the settings' tx_dst): a group, or a unit with RADIO_NXDN_TALK_UNIT
+	// dPMR in force (the settings' or the channel's): the call heard as dial strings ("" not known yet), the channel
+	// code sent and what PTT calls
+	bool dpmr;
+	uint8_t dpmr_cc;
+	char dpmr_src[8], dpmr_dst[8], dpmr_talk[8];
 } radio_nxdn_view_t;
 
 // Counters for the debug link (any task reads them; the radio task writes them while NXDN runs)

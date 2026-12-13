@@ -2789,7 +2789,7 @@ static bool ced_air_changed(uint8_t r)
 #if CONFIG_NXDN
 	if (ced_is_nxdn(&ced_ch))
 		return r == CE_CODE ? a->nxdn.rx_ran != b->nxdn.rx_ran || a->nxdn.tx_ran != b->nxdn.tx_ran :
-		       a->nxdn.rate9600 != b->nxdn.rate9600;
+		       a->nxdn.rate9600 != b->nxdn.rate9600 || a->nxdn.dpmr != b->nxdn.dpmr;
 #endif
 	(void)a;
 	(void)b;
@@ -2902,6 +2902,7 @@ static void ced_air_read(uint16_t number, const channel_t *ch)
 		static nxdn_conv_cfg_t cfg;	// static: not on the UI task's stack
 		if (v->ch.mode == RADIO_MODE_NXDN && here) {
 			c->rate9600 = (v->nxdn.flags & RADIO_NXDN_9600) != 0;
+			c->dpmr = v->nxdn.dpmr;
 			c->rx_ran = v->nxdn.rx_ran;
 			c->tx_ran = v->nxdn.tx_ran;
 		} else if (nxdn_conv_load(number, ch, &cfg)) {
@@ -3206,7 +3207,7 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 		break;
 	case CE_RATE:
 #if CONFIG_NXDN
-		sb_str(&b, ced_air.nxdn.rate9600 ? "9600 bit/s" : "4800 bit/s");
+		sb_str(&b, ced_air.nxdn.dpmr ? "dPMR" : ced_air.nxdn.rate9600 ? "9600 bit/s" : "4800 bit/s");
 #endif
 		break;
 #endif
@@ -3793,7 +3794,18 @@ static void chinfo_select(uint16_t i, bool hold)
 #endif
 		break;
 #if CONFIG_NXDN
-	case CE_RATE: ced_air.nxdn.rate9600 = !ced_air.nxdn.rate9600; break;
+	case CE_RATE:
+		// 9600, 4800, then dPMR (the 4800 modulation with dPMR framing) where the build has it
+		if (ced_air.nxdn.dpmr) {
+			ced_air.nxdn.dpmr = false;
+			ced_air.nxdn.rate9600 = true;
+		} else if (ced_air.nxdn.rate9600) {
+			ced_air.nxdn.rate9600 = false;
+		} else {
+			ced_air.nxdn.dpmr = CONFIG_DPMR;
+			ced_air.nxdn.rate9600 = !CONFIG_DPMR;
+		}
+		break;
 #endif
 #endif
 	case CE_TS: c->timeslot = c->timeslot == 2 ? 1 : 2; break;

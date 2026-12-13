@@ -16,6 +16,19 @@ uint32_t nxdn_engine_fit(const hal_air_t *air, bool rate9600)
 	return air_session_fit(air, nxdn_engine_mode(rate9600));
 }
 
+#if CONFIG_DPMR
+uint32_t nxdn_engine_fit_dpmr(const hal_air_t *air)
+{
+	return air_session_fit(air, &dpmr_air_mode);
+}
+
+static bool is_dpmr(const nxdn_engine_t *e) { return e->cfg.dpmr; }
+static const nxdn_call_t *rx_call(const nxdn_engine_t *e) { return e->cfg.dpmr ? &e->drx.call : &e->rx.call; }
+#else
+static bool is_dpmr(const nxdn_engine_t *e) { (void)e; return false; }
+static const nxdn_call_t *rx_call(const nxdn_engine_t *e) { return &e->rx.call; }
+#endif
+
 // ── Receive (provider's task) ──
 static void view_begin(nxdn_engine_t *e) { e->seq++; }
 static void view_end(nxdn_engine_t *e) { e->seq++; }
@@ -51,9 +64,15 @@ static uint16_t key_for(const nxdn_engine_t *e, uint8_t cipher, uint8_t id)
 
 static void rx_fields(nxdn_engine_t *e, const nxdn_call_t *c, bool start)
 {
-	if (start || c->vcall.cipher != e->view.rx.vcall.cipher || c->vcall.key_id != e->view.rx.vcall.key_id)
-		e->rx.scramble_key = key_for(e, c->vcall.cipher, c->vcall.key_id);
-	bool play = wanted(e, c) && !c->iv && (c->vcall.cipher == NXDN_CIPHER_NONE || e->rx.scramble_key);
+	bool play;
+
+	if (is_dpmr(e)) {
+		play = true;		// dPMR: every call on the channel (no squelch by ID yet, no cipher)
+	} else {
+		if (start || c->vcall.cipher != e->view.rx.vcall.cipher || c->vcall.key_id != e->view.rx.vcall.key_id)
+			e->rx.scramble_key = key_for(e, c->vcall.cipher, c->vcall.key_id);
+		play = wanted(e, c) && !c->iv && (c->vcall.cipher == NXDN_CIPHER_NONE || e->rx.scramble_key);
+	}
 
 	view_begin(e);
 	e->view.rx = *c;
@@ -97,7 +116,7 @@ static void on_voice(const uint8_t ehr[NXDN_EHR_BYTES], void *ctx)
 	// The squelch settings changed inside this call: it is judged again with the fields it has
 	if (e->recheck) {
 		e->recheck = false;
-		rx_fields(e, &e->rx.call, false);
+		rx_fields(e, rx_call(e), false);
 	}
 	if (e->played && e->hooks.rx_voice)
 		e->hooks.rx_voice(ehr, e->ctx);
@@ -119,6 +138,50 @@ static void on_end(void *ctx)
 static const nxdn_call_sink_t sink = { on_start, on_update, on_voice, on_end };
 
 // ── Transmit ──
+#if CONFIG_DPMR
+// dPMR: the same loop on the dPMR call (dpmr_frame.h); the vocoder's 72-bit frames are its TCH as they are
+static void dpmr_fill(nxdn_engine_t *e, uint16_t lead)
+{
+	for (;;) {
+		uint16_t first, n = dpmr_tx_ready(&e->dtx, &first), space;
+
+		if (dpmr_tx_done(&e->dtx)) {
+			air_session_tx_finish(&e->session);
+			return;
+		}
+		if (e->tx_stop && !e->tx_ended) {
+			e->tx_ended = true;
+			dpmr_tx_end(&e->dtx, e->cfg.silence);
+			continue;
+		}
+		if (!n) {
+			uint8_t tch[DPMR_TCH_BYTES];
+
+			if (e->hooks.tx_voice && e->hooks.tx_voice(tch, e->ctx) && dpmr_tx_voice(&e->dtx, tch))
+				continue;
+			if (!e->hooks.tx_voice ||
+			    (air_session_tx_state(&e->session) != AIR_TX_PRIMING && air_session_tx_queued(&e->session) < lead)) {
+				if (e->hooks.tx_voice)
+					e->view.tx_filler++;
+				if (!dpmr_tx_voice(&e->dtx, e->cfg.silence))
+					return;
+			} else {
+				return;
+			}
+			continue;
+		}
+		space = air_session_tx_space(&e->session);
+		if (!space)
+			return;
+		if (n > space)
+			n = space;
+		if (!air_session_tx(&e->session, dpmr_tx_syms(&e->dtx), first, n))
+			return;
+		dpmr_tx_sent(&e->dtx, n);
+	}
+}
+#endif
+
 // Symbols to the session while its queue has room. A voice frame the encoder has not made yet is waited for as
 // long as the air can spare: once less than the provider's lead plus one more chunk is queued, silence goes instead
 static void tx_fill(void *ctx)
@@ -127,6 +190,12 @@ static void tx_fill(void *ctx)
 	const hal_air_t *air = e->session.air;
 	uint16_t lead = (uint16_t)(((uint32_t)air->tx_lead_ms * e->mode->profile.sym_rate) / 1000 + air->tx_chunk_syms);
 
+#if CONFIG_DPMR
+	if (e->cfg.dpmr) {
+		dpmr_fill(e, lead);
+		return;
+	}
+#endif
 	for (;;) {
 		uint16_t first, n = nxdn_call_tx_ready(&e->tx, &first), space;
 
@@ -177,6 +246,15 @@ bool nxdn_engine_begin(nxdn_engine_t *e, const hal_air_t *air, const nxdn_engine
 	e->cfg = *cfg;
 	e->hooks = *hooks;
 	e->ctx = ctx;
+#if CONFIG_DPMR
+	if (cfg->dpmr) {
+		e->mode = &dpmr_air_mode;
+		dpmr_call_rx_init(&e->drx, &sink, e);
+		// The frame buffer holds one dPMR frame: a superframe's unit of two comes in two pieces (dpmr.h)
+		_Static_assert(NXDN_FRAME_SYMS == DPMR_FRAME_SYMS, "one frame buffer");
+		return air_session_open(&e->session, air, e->mode, &e->drx, e->frame, e->soft, NXDN_FRAME_SYMS, &ops, e);
+	}
+#endif
 	e->mode = nxdn_engine_mode(cfg->rate9600);
 	nxdn_call_rx_init(&e->rx, cfg->rx_ran, &sink, e);
 	return air_session_open(&e->session, air, e->mode, &e->rx.rx, e->frame, e->soft, NXDN_FRAME_SYMS, &ops, e);
@@ -194,12 +272,17 @@ void nxdn_engine_retuned(nxdn_engine_t *e)
 
 void nxdn_engine_set(nxdn_engine_t *e, const nxdn_engine_cfg_t *cfg)
 {
-	bool rate = e->cfg.rate9600;
+	bool rate = e->cfg.rate9600, dpmr = is_dpmr(e);
 
 	e->cfg = *cfg;
 	e->cfg.rate9600 = rate;		// the mode is the session's: a new rate is a new session
-	e->rx.rx.ran = cfg->rx_ran;
-	e->rx.scramble_key = key_for(e, e->rx.call.vcall.cipher, e->rx.call.vcall.key_id);
+#if CONFIG_DPMR
+	e->cfg.dpmr = dpmr;		// ... and so is dPMR
+#endif
+	if (!dpmr) {
+		e->rx.rx.ran = cfg->rx_ran;
+		e->rx.scramble_key = key_for(e, e->rx.call.vcall.cipher, e->rx.call.vcall.key_id);
+	}
 	e->recheck = true;
 }
 
@@ -216,6 +299,18 @@ bool nxdn_engine_tx_prepare(nxdn_engine_t *e)
 		return false;
 	if (!air_session_is_open(&e->session) || !(e->session.fit & AIR_FIT_TX) || !e->cfg.silence)
 		return false;
+#if CONFIG_DPMR
+	if (e->cfg.dpmr) {
+		// Mode 1 (clause 10.1.2): the header, voice superframes, the End frame. No own ID: receive only
+		if (!e->cfg.dpmr_tx.calling)
+			return false;
+		if (air_session_tx_state(&e->session) == AIR_TX_IDLE) {
+			e->tx_stop = e->tx_ended = false;
+			dpmr_tx_begin(&e->dtx, &e->cfg.dpmr_tx);
+		}
+		return air_session_tx_prime(&e->session);
+	}
+#endif
 	if (air_session_tx_state(&e->session) == AIR_TX_IDLE) {
 		nxdn_vcall_t v = {
 			.msg = NXDN_MSG_VCALL,

@@ -353,6 +353,10 @@
 #ifndef CONFIG_NXDN_SCRAMBLER
 #define CONFIG_NXDN_SCRAMBLER		0
 #endif
+// dPMR Mode 1 voice on the NXDN engine (core/nxdn/dpmr.h, docs/spec/dpmr.md)
+#ifndef CONFIG_DPMR
+#define CONFIG_DPMR			0
+#endif
 // M17 stream voice (core/m17, Codec2 3200 in software)
 #ifndef CONFIG_M17
 #define CONFIG_M17			0

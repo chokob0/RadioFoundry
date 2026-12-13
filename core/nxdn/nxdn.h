@@ -183,6 +183,9 @@ typedef struct {
 	bool iv;		// a VCALL_IV was seen (DES or AES)
 	nxdn_vcall_t vcall;
 	int16_t rssi_dbm;
+	// dPMR (dpmr.h): its 24-bit air interface IDs, 0 until known; vcall then says only "a group call to all"
+	bool dpmr;
+	uint32_t dpmr_called, dpmr_calling;
 } nxdn_call_t;
 
 typedef struct {

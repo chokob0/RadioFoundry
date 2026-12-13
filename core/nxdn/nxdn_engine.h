@@ -11,6 +11,9 @@
 #include "config.h"
 #include "nxdn.h"
 #include "../air/air_session.h"
+#if CONFIG_DPMR
+#include "dpmr.h"
+#endif
 
 typedef struct {
 	// Receive, from the provider's task. start: a call we take began (its fields may still fill in: update). voice:
@@ -30,6 +33,12 @@ typedef struct {
 
 typedef struct {
 	bool rate9600;		// 9600 bit/s, 12.5 kHz (EHR voice); else 4800 bit/s, 6.25 kHz
+#if CONFIG_DPMR
+	// dPMR Mode 1 instead of NXDN (dpmr.h): rate9600, the RANs, the squelch and the cipher are not used; every call
+	// is played. What a call sends: dpmr_tx (its calling ID 0: receive only)
+	bool dpmr;
+	dpmr_tx_cfg_t dpmr_tx;
+#endif
 	uint8_t rx_ran;		// NXDN_RAN_ANY: every system's calls
 	uint8_t tx_ran;
 	// Which calls of our RAN are played: 0 every one (RAN squelch), or only group calls to this group, calls to all
@@ -60,8 +69,19 @@ typedef struct {
 typedef struct {
 	air_session_t session;
 	const air_mode_t *mode;
-	nxdn_call_rx_t rx;
-	nxdn_call_tx_t tx;
+	// One mode at a time: dPMR's call layer in the same memory as NXDN's
+	union {
+		nxdn_call_rx_t rx;
+#if CONFIG_DPMR
+		dpmr_call_rx_t drx;
+#endif
+	};
+	union {
+		nxdn_call_tx_t tx;
+#if CONFIG_DPMR
+		dpmr_tx_t dtx;
+#endif
+	};
 	nxdn_engine_cfg_t cfg;
 	nxdn_engine_hooks_t hooks;
 	void *ctx;
@@ -77,6 +97,10 @@ typedef struct {
 
 // The mode for a rate
 const air_mode_t *nxdn_engine_mode(bool rate9600);
+#if CONFIG_DPMR
+// What the board's provider gives dPMR (the same as NXDN 4800 where the provider fits by profile)
+uint32_t nxdn_engine_fit_dpmr(const hal_air_t *air);
+#endif
 // What the board's provider gives NXDN at a rate: AIR_FIT_xxx, 0 = this board can't
 uint32_t nxdn_engine_fit(const hal_air_t *air, bool rate9600);
 // Start on the tuned channel (the board in its digital mode, its DMR stack stopped). False: no provider, no fit

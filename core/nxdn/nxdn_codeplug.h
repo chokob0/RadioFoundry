@@ -19,12 +19,14 @@
 // A conventional channel's parameter block (2)
 #define NXDN_CP_CONV_LEN	3u
 #define NXDN_CP_4800		0x04u	// byte 0: 4800 bit/s, else 9600
+#define NXDN_CP_DPMR		0x08u	// byte 0: dPMR Mode 1 instead of NXDN (M17Forge; docs/spec/dpmr.md 4); 4800 set too
 enum { NXDN_SQUELCH_RAN, NXDN_SQUELCH_SELECTIVE };
 typedef struct {
 	bool rate9600;
 	uint8_t rx_ran;		// 0: every RAN
 	uint8_t tx_ran;
 	uint8_t squelch;	// NXDN_SQUELCH_*
+	bool dpmr;		// dPMR on the NXDN 4800 modulation: the RANs and the squelch are not used
 } nxdn_conv_t;
 
 // Decode len bytes of a block (a short one, or none, takes the defaults); never fails: a value out of range is read as
@@ -48,6 +50,12 @@ typedef struct {
 // Channel number's set-up from its tag, the radio-wide record and its record ch (read by codeplug_channel); false when
 // it isn't a live NXDN channel
 bool nxdn_conv_load(uint16_t number, const channel_t *ch, nxdn_conv_cfg_t *out);
+#if CONFIG_DPMR
+// dPMR (dpmr.h): our air interface ID, the 7-digit dial string of the channel's DMR ID, else the radio's (0: none
+// that maps), and the one called: the talk contact's ID the same way, the all call for an all-call contact or none
+uint32_t nxdn_dpmr_own_id(const channel_t *ch);
+uint32_t nxdn_dpmr_called(const channel_t *ch);
+#endif
 // Sets *own_id to the valid system unit ID or zero. Returns whether the system permits transmit.
 bool nxdn_system_load(uint8_t system, uint16_t *own_id);
 #if CONFIG_NXDN_SCRAMBLER

@@ -68,6 +68,31 @@ uint32_t radio_nxdn_fit(bool rate9600)
 	return board.air != NULL ? nxdn_engine_fit(board.air, rate9600) : 0;
 }
 
+// What the board gives the engine's configuration: dPMR, or NXDN at its rate
+static uint32_t cfg_fit(const nxdn_engine_cfg_t *c)
+{
+#if CONFIG_DPMR
+	if (c->dpmr)
+		return board.air != NULL ? nxdn_engine_fit_dpmr(board.air) : 0;
+#endif
+	return radio_nxdn_fit(c->rate9600);
+}
+
+#if CONFIG_DPMR
+// dPMR Mode 1 (docs/spec/dpmr.md 3): our ID and the one called as dial strings of DMR IDs, the channel code from the
+// frequency (clause 6.1.5.1: none is programmed); no own ID that maps: receive only
+static void dpmr_params(const channel_t *ch, uint32_t called, nxdn_engine_cfg_t *c)
+{
+	c->dpmr = true;
+	c->rate9600 = false;
+	c->dpmr_tx.calling = nxdn_dpmr_own_id(ch);
+	c->dpmr_tx.called = called;
+	c->dpmr_tx.all_call = called == DPMR_ID_ALL;
+	c->dpmr_tx.emergency = c->emergency;
+	c->dpmr_tx.cc = dpmr_cc_from_hz(ch->tx_hz, ch->tx_hz % 6250u != 0u);
+}
+#endif
+
 bool radio_nxdn_fits(void)
 {
 	return ((radio_nxdn_fit(false) | radio_nxdn_fit(true)) & (AIR_FIT_RX | AIR_FIT_TX)) != 0;
@@ -125,6 +150,10 @@ static void params(const channel_t *ch, uint16_t number, nxdn_engine_cfg_t *c)
 			if (own_id && (ch->dmr_id == 0 || ch->dmr_id > NXDN_CP_UNIT_MAX))
 				c->unit_id = own_id;
 		}
+#if CONFIG_DPMR
+		if (cc.conv.dpmr)
+			dpmr_params(ch, nxdn_dpmr_called(ch), c);
+#endif
 		return;
 	}
 	c->rate9600 = set.rate9600;
@@ -135,6 +164,10 @@ static void params(const channel_t *ch, uint16_t number, nxdn_engine_cfg_t *c)
 	c->tx_call_type = set.unit_call ? NXDN_CALL_INDIVIDUAL : NXDN_CALL_GROUP;
 	c->tx_dst = set.tx_dst;
 	c->emergency = set.emergency;
+#if CONFIG_DPMR
+	if (set.dpmr)
+		dpmr_params(ch, DPMR_ID_ALL, c);
+#endif
 }
 
 // ── Voice: the DMR side's voice path (ambeVoice.h), its sink on receive and its source on transmit. The hooks run in
@@ -221,7 +254,7 @@ bool radio_nxdn_begin(const channel_t *ch, uint16_t number)
 	stats.begins++;
 	params(ch, number, &cfg);
 	eng = mem_get();
-	if (eng == NULL || board.air == NULL || nxdn_engine_fit(board.air, cfg.rate9600) == 0) {
+	if (eng == NULL || board.air == NULL || cfg_fit(&cfg) == 0) {
 		eng = NULL;
 		stats.begin_fails++;
 		return false;
@@ -266,7 +299,15 @@ void radio_nxdn_apply(const channel_t *ch, uint16_t number)
 	if (eng == NULL || nxdn_engine_tx_state(eng) != AIR_TX_IDLE)
 		return;
 	params(ch, number, &cfg);
-	if (cfg.rate9600 != eng->cfg.rate9600) {
+	bool dpmr_changed = false;
+#if CONFIG_DPMR
+	dpmr_changed = cfg.dpmr != eng->cfg.dpmr;
+	if (cfg.dpmr && !dpmr_changed) {
+		eng->cfg.dpmr_tx = cfg.dpmr_tx;	// IDs and channel code: read when the next call begins
+		return;
+	}
+#endif
+	if (cfg.rate9600 != eng->cfg.rate9600 || dpmr_changed) {
 		radio_nxdn_begin(ch, number);	// the mode is the session's: a new rate is a new session
 		return;
 	}
@@ -276,8 +317,23 @@ void radio_nxdn_apply(const channel_t *ch, uint16_t number)
 // The engine's counters into ours; they restart with each engine, so ours add what moved since the last look
 static void count(const nxdn_engine_view_t *ev)
 {
-	const nxdn_call_stats_t *c = &eng->rx.stats;
 	const air_session_stats_t *a = &eng->session.stats;
+#if CONFIG_DPMR
+	// dPMR's call layer in the same memory: its frames and voice as NXDN's, a failed CCH as a failed SACCH
+	nxdn_call_stats_t dc;
+	if (eng->cfg.dpmr) {
+		memset(&dc, 0, sizeof dc);
+		dc.calls = eng->drx.stats.calls;
+		dc.frames = eng->drx.stats.frames;
+		dc.sacch_fail = eng->drx.stats.cch_fail;
+		dc.voice = eng->drx.stats.voice;
+	}
+	const nxdn_call_stats_t *c = eng->cfg.dpmr ? &dc : &eng->rx.stats;
+	uint32_t rejects = eng->cfg.dpmr ? 0u : eng->rx.rx.ran_rejects;
+#else
+	const nxdn_call_stats_t *c = &eng->rx.stats;
+	uint32_t rejects = eng->rx.rx.ran_rejects;
+#endif
 
 	stats.rx_calls += ev->rx_calls - rx_calls_base;
 	stats.tx_calls += ev->tx_calls - tx_calls_base;
@@ -293,8 +349,8 @@ static void count(const nxdn_engine_view_t *ev)
 	stats.voice_held += c->voice_held - call_base.voice_held;
 	stats.fec_bits += c->fec_bits - call_base.fec_bits;
 	call_base = *c;
-	stats.ran_rejects += eng->rx.rx.ran_rejects - rejects_base;
-	rejects_base = eng->rx.rx.ran_rejects;
+	stats.ran_rejects += rejects - rejects_base;
+	rejects_base = rejects;
 	stats.rx_chunks += a->rx_chunks - air_base.rx_chunks;
 	stats.tx_underruns += a->tx_underruns - air_base.tx_underruns;
 	stats.tx_syms += a->tx_syms - air_base.tx_syms;
@@ -305,6 +361,11 @@ static void count(const nxdn_engine_view_t *ev)
 static void cfg_settings(const nxdn_engine_cfg_t *c, radio_nxdn_settings_t *out)
 {
 	out->rate9600 = c->rate9600;
+#if CONFIG_DPMR
+	out->dpmr = c->dpmr;
+#else
+	out->dpmr = false;
+#endif
 	out->rx_ran = c->rx_ran;
 	out->tx_ran = c->tx_ran;
 	out->rx_gid = c->rx_gid;
@@ -340,6 +401,18 @@ static void settings_view(radio_nxdn_view_t *n)
 		n->flags |= RADIO_NXDN_TALK_UNIT;
 	if (s.rate9600)
 		n->flags |= RADIO_NXDN_9600;
+#if CONFIG_DPMR
+	n->dpmr = s.dpmr;
+	if (s.dpmr) {
+		const dpmr_tx_cfg_t *t = eng != NULL && eng->cfg.dpmr ? &eng->cfg.dpmr_tx : NULL;
+
+		if (board.air != NULL)
+			n->fit = (uint16_t)nxdn_engine_fit_dpmr(board.air);
+		n->dpmr_cc = t != NULL ? t->cc : 0;
+		if (t == NULL || !dpmr_dial_from_id(t->called, n->dpmr_talk))
+			memcpy(n->dpmr_talk, "*******", 8);
+	}
+#endif
 }
 
 bool radio_nxdn_poll(radio_nxdn_view_t *v)
@@ -372,6 +445,15 @@ bool radio_nxdn_poll(radio_nxdn_view_t *v)
 		n.src = ev.rx.have_vcall ? ev.rx.vcall.src : 0;
 		n.dst = ev.rx.have_vcall ? ev.rx.vcall.dst : 0;
 		n.emergency = ev.rx_active && ev.rx.have_vcall && (ev.rx.vcall.cc_opt & NXDN_CC_EMERGENCY) != 0;
+#if CONFIG_DPMR
+		if (ev.rx.dpmr) {
+			n.src = n.dst = 0;
+			if (!ev.rx.dpmr_calling || !dpmr_dial_from_id(ev.rx.dpmr_calling, n.dpmr_src))
+				n.dpmr_src[0] = 0;
+			if (!ev.rx.dpmr_called || !dpmr_dial_from_id(ev.rx.dpmr_called, n.dpmr_dst))
+				n.dpmr_dst[0] = 0;
+		}
+#endif
 	}
 	settings_view(&n);
 	bool changed = memcmp(&n, v, sizeof(n)) != 0;
@@ -381,6 +463,10 @@ bool radio_nxdn_poll(radio_nxdn_view_t *v)
 
 static bool nxdn_no_tx(void)
 {
+#if CONFIG_DPMR
+	if (eng != NULL && eng->cfg.dpmr && eng->cfg.dpmr_tx.calling == 0)
+		return true;	// no own ID that maps to a dPMR address
+#endif
 	return eng != NULL && (eng->session.fit & AIR_FIT_TX) == 0;
 }
 

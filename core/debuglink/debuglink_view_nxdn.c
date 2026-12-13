@@ -29,7 +29,13 @@ void debuglink_view_nxdn(const radio_view_t *v, dl_text_t *t)
 	radio_nxdn_settings(&s);
 	dl_text(t, "nxdn.rate=%u\nnxdn.rx_ran=%u\nnxdn.tx_ran=%u\nnxdn.rx_gid=%u\nnxdn.unit_id=%u\n",
 		s.rate9600 ? 9600u : 4800u, s.rx_ran, s.tx_ran, s.rx_gid, s.unit_id);
-	dl_text(t, "nxdn.unit_call=%u\nnxdn.tx_dst=%u\nnxdn.tx_emergency=%u\n", s.unit_call, s.tx_dst, s.emergency);
+	dl_text(t, "nxdn.unit_call=%u\nnxdn.tx_dst=%u\nnxdn.tx_emergency=%u\nnxdn.dpmr=%u\n", s.unit_call, s.tx_dst,
+		s.emergency, s.dpmr);
+#if CONFIG_DPMR
+	if (n->dpmr)
+		dl_text(t, "nxdn.dpmr.cc=%u\nnxdn.dpmr.src=%s\nnxdn.dpmr.dst=%s\nnxdn.dpmr.talk=%s\n", n->dpmr_cc, n->dpmr_src,
+			n->dpmr_dst, n->dpmr_talk);
+#endif
 	if (radio_nxdn_in_force(&s)) {
 		// What the engine runs on: a stored NXDN channel's own, else the settings above
 		dl_text(t, "nxdn.run.rate=%u\nnxdn.run.rx_ran=%u\nnxdn.run.tx_ran=%u\nnxdn.run.rx_gid=%u\n",

@@ -1201,6 +1201,10 @@ static void draw_talk(const radio_view_t *v, bool label_first)
 		sb_str(&b, v->m17.tx_dst[0] ? v->m17.tx_dst : "@ALL");
 #endif
 #if CONFIG_NXDN
+	} else if (v->ch.mode == RADIO_MODE_NXDN && v->nxdn.dpmr) {
+		// dPMR: the ID called, as its dial string ("*******" the all call)
+		sb_str(&b, GLYPH_ARROW " ");
+		sb_str(&b, v->nxdn.dpmr_talk[0] ? v->nxdn.dpmr_talk : "*******");
 	} else if (v->ch.mode == RADIO_MODE_NXDN) {
 		// The same for NXDN: the group, or the unit's ID
 		if ((v->nxdn.flags & RADIO_NXDN_TALK_UNIT) == 0)
@@ -1297,9 +1301,15 @@ static void draw_chips(const radio_view_t *v, const ui_state_t *s)
 		x = gfx_text(f, x, y, ui_power_name(v->power, v->ch.tx_hz), pw_temp ? ui_col.warn : ui_col.fg) + f->w;
 #if CONFIG_NXDN
 		sb_init(&b, buf, sizeof buf);
-		sb_str(&b, "RAN ");
-		sb_u32(&b, v->nxdn.tx_ran, 1);
-		sb_str(&b, (v->nxdn.flags & RADIO_NXDN_9600) != 0 ? " 9600" : " 4800");
+		if (v->nxdn.dpmr) {
+			// dPMR: the channel code it sends (from the frequency)
+			sb_str(&b, "dPMR CC ");
+			sb_u32(&b, v->nxdn.dpmr_cc, 1);
+		} else {
+			sb_str(&b, "RAN ");
+			sb_u32(&b, v->nxdn.tx_ran, 1);
+			sb_str(&b, (v->nxdn.flags & RADIO_NXDN_9600) != 0 ? " 9600" : " 4800");
+		}
 		if (x + gfx_text_width(f, buf) <= w)
 			gfx_text(f, x, y, buf, ui_col.fg);
 #endif
@@ -2199,6 +2209,11 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
 		c->unit = (n->flags & RADIO_NXDN_UNIT) != 0;
 		c->src = n->src;
 		c->dst = n->dst;
+		if (n->dpmr) {
+			// dPMR: "2130035 > *******", the IDs as dial strings like M17's callsigns
+			c->src_cs = n->dpmr_src;
+			c->dst_cs = n->dpmr_dst[0] ? n->dpmr_dst : "?";
+		}
 		return true;
 	}
 #endif

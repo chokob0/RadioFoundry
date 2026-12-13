@@ -1173,7 +1173,7 @@ static bool nxdn_save_now(uint16_t number, const channel_t *ch, const nxdn_conv_
 {
 	radio_nxdn_settings_t s;
 	radio_nxdn_settings(&s);
-	nxdn_conv_t conv = { .rate9600 = s.rate9600, .rx_ran = s.rx_ran, .tx_ran = s.tx_ran,
+	nxdn_conv_t conv = { .rate9600 = s.rate9600, .dpmr = s.dpmr, .rx_ran = s.rx_ran, .tx_ran = s.tx_ran,
 			     .squelch = s.rx_gid != 0 ? NXDN_SQUELCH_SELECTIVE : NXDN_SQUELCH_RAN };
 	if (given != NULL)
 		conv = *given;

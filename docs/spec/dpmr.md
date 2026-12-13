@@ -14,8 +14,8 @@ State:
 | Frame codec: preamble, header (FS1, MI, CC), payload frames (FS2/CC, CCH, 4 TCH), end (FS3) | written, host tested |
 | Receive: header, late entry from the CCH, the IDs, the end | written, host tested; through the soft modem down to noise 300 (NXDN 4800: 400) |
 | Transmit | written, host tested (loopback through the receiver) |
-| Radio core, channel editor, home screen, debug link | written, host tested builds; not checked on a radio |
-| On air | **not checked yet** |
+| Radio core, channel editor, VFO mode, home screen, debug link | written; checked on a radio |
+| On air | transmit checked with dsd-fme (CCH, IDs, voice); receive checked from an SDR replay |
 | Mode 2 / 3, data, status messages, encryption | not written. The standard leaves security out of its scope (clause 4); vendor encryption is proprietary |
 
 ## 1. On air
@@ -38,7 +38,9 @@ both halves are in. Every call plays: dPMR Mode 1 has no RAN, and the channel co
 ## 3. Radio
 
 A stored NXDN channel with the dPMR bit (4) is dPMR; the VFO takes it from the NXDN settings (debug link bit 3,
-`rfoundry_debug.py radio nxdn rate=dpmr`). Our ID is the channel's DMR ID, else the radio's, read as a 7-digit dial
+`rfoundry_debug.py radio nxdn rate=dpmr`). The VFO's mode tile lists dPMR as a mode of its own, after NXDN: it is NXDN
+with the settings' dPMR on, and the choice is kept across power cycles in the settings record (`vfo_ts` bit 6,
+[settings-store.md](settings-store.md) 3). The screens name the mode dPMR. Our ID is the channel's DMR ID, else the radio's, read as a 7-digit dial
 string (annex A); an ID that doesn't map leaves the channel receive-only. PTT calls the talk contact's ID the same way,
 or the all call ("*******"). The channel code sent comes from the transmit frequency (clause 6.1.5.1). The home screen
 shows "dPMR CC n", what PTT calls, and the call heard as "calling > called" dial strings.

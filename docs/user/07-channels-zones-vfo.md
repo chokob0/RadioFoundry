@@ -445,6 +445,15 @@ squelch and the group (when a contact has that group; else group 1).
 - Scan stops on NXDN channels and holds on a call you would hear there, at a rate the radio can receive. Dual watch
   takes one as A or B.
 
+### dPMR
+
+dPMR (Mode 1 voice) runs on the NXDN engine, on radios with NXDN ([Radio reference](23-radios.md)).
+
+- **In the VFO**: the Mode tile (**\***, **4**) steps FM, DMR, P25, NXDN, **dPMR**, M17. The VFO stays in dPMR after
+  a power cycle. Home shows "dPMR CC n" (the channel code, from the frequency) and what PTT calls.
+- **On a channel**: make it NXDN (above), then press **OK** on **Rate** until it says dPMR (9600, 4800, dPMR), and save.
+- Your dPMR ID is your DMR ID read as a 7-digit number; PTT calls the TX contact's ID the same way, or all stations.
+
 ### Leaving the VFO
 
 Press **OK**, **4**, then **OK** on the VFO row again ("Back to channels"). Or pick a zone or channel. A **VFO/MR** key

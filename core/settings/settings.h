@@ -330,7 +330,13 @@ static inline void settings_set_vfo_talk(settings_t *s, uint32_t id, bool privat
 	s->vfo_mode = (uint8_t)((s->vfo_mode & 0x0Fu) | (((id >> 8) & 0x0Fu) << 4));
 	s->vfo_bw = (uint8_t)((s->vfo_bw & 0x0Fu) | (((id >> 12) & 0x0Fu) << 4));
 	s->vfo_cc = (uint8_t)((s->vfo_cc & 0x0Fu) | (((id >> 16) & 0x0Fu) << 4));
-	s->vfo_ts = (uint8_t)((s->vfo_ts & 0x03u) | (((id >> 20) & 0x0Fu) << 2) | (private_call ? 0x80u : 0));
+	s->vfo_ts = (uint8_t)((s->vfo_ts & 0x43u) | (((id >> 20) & 0x0Fu) << 2) | (private_call ? 0x80u : 0));
+}
+// The NXDN settings' dPMR choice (radio_nxdn.h; the VFO's NXDN is dPMR) in vfo_ts bit 6 (0 in an older record: NXDN)
+static inline bool settings_vfo_dpmr(const settings_t *s) { return (s->vfo_ts & 0x40u) != 0; }
+static inline void settings_set_vfo_dpmr(settings_t *s, bool on)
+{
+	s->vfo_ts = (uint8_t)(on ? s->vfo_ts | 0x40u : s->vfo_ts & ~0x40u);
 }
 
 // settings_t.aprs_cp_freq once a record without a frequency was seen: a frequency a CPS writes there later is a change,

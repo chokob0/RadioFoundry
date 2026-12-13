@@ -163,9 +163,21 @@ bool ui_svc_vfo_sfr(uint8_t a)
 bool ui_svc_mode(uint8_t mode)
 {
 	if (mode != RADIO_MODE_FM && mode != RADIO_MODE_DMR && !(mode == RADIO_MODE_P25 && CONFIG_P25) &&
-	    !(mode == RADIO_MODE_NXDN && CONFIG_NXDN) && !(mode == RADIO_MODE_M17 && CONFIG_M17)) {
+	    !(mode == RADIO_MODE_NXDN && CONFIG_NXDN) && !(mode == RADIO_MODE_M17 && CONFIG_M17) &&
+	    !(mode == UI_MODE_DPMR && CONFIG_DPMR)) {
 		return false;
 	}
+#if CONFIG_DPMR
+	if (mode == RADIO_MODE_NXDN || mode == UI_MODE_DPMR) {
+		radio_nxdn_settings_t n;	// NXDN and dPMR: one mode, the settings say which (before the mode: in order)
+		radio_nxdn_settings(&n);
+		if (n.dpmr != (mode == UI_MODE_DPMR)) {
+			n.dpmr = mode == UI_MODE_DPMR;
+			radio_req_nxdn_settings(&n);
+		}
+		mode = RADIO_MODE_NXDN;
+	}
+#endif
 	radio_req_mode(mode);
 	return true;
 }

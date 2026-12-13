@@ -1012,6 +1012,17 @@ static void test_settings_layout(void)
 	CHECK(settings_vfo_cc(&s) == 15 && settings_vfo_ts(&s) == 1 && settings_vfo_talk_id(&s) == 9996543 &&
 	      !settings_vfo_talk_private(&s) && s.vfo_talk_lo == (9996543 & 0xFF) && settings_vfo_mode(&s) == 1 &&
 	      settings_vfo_bw(&s) == 1);
+	// The VFO's dPMR in vfo_ts bit 6: kept by the other setters, and it leaves them alone
+	CHECK(!settings_vfo_dpmr(&s));
+	settings_set_vfo_dpmr(&s, true);
+	CHECK(settings_vfo_dpmr(&s) && settings_vfo_ts(&s) == 1 && settings_vfo_talk_id(&s) == 9996543 &&
+	      !settings_vfo_talk_private(&s));
+	settings_set_vfo_talk(&s, 0xABCDEFu, true);
+	settings_set_vfo_cc_ts(&s, 3, 2);
+	CHECK(settings_vfo_dpmr(&s) && settings_vfo_ts(&s) == 2 && settings_vfo_talk_id(&s) == 0xABCDEFu &&
+	      settings_vfo_talk_private(&s));
+	settings_set_vfo_dpmr(&s, false);
+	CHECK(!settings_vfo_dpmr(&s) && settings_vfo_ts(&s) == 2 && settings_vfo_talk_id(&s) == 0xABCDEFu);
 }
 
 // Records that must not load: a bad CRC, no commit word, a length past the slot, a newer layout; the older valid

@@ -301,6 +301,11 @@ static const char *mode_word(const radio_view_t *v)
 	if (v->ch.kind != CODEPLUG_KIND_NONE) {
 		return codeplug_kind_name(v->ch.kind);
 	}
+#if CONFIG_DPMR
+	if (v->ch.mode == RADIO_MODE_NXDN && v->nxdn.dpmr) {
+		return ui_mode_name(UI_MODE_DPMR);	// dPMR runs on NXDN's engine
+	}
+#endif
 	return v->ch.mode == RADIO_MODE_FM && v->am ? "AM" : ui_mode_name(v->ch.mode);
 }
 

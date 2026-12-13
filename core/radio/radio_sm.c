@@ -6232,6 +6232,132 @@ static void aprs_rf_service(radio_sm_t *sm, const radio_status_t *st, uint32_t n
 static inline void aprs_rf_abort(radio_sm_t *sm, uint32_t now_ms) { (void)sm; (void)now_ms; }
 #endif
 
+#if CONFIG_OOK
+// OOK remote controls (core/ook, docs/spec/ook.md). Armed from the OOK screen, PTT leaves the channel for the memory's
+// frequency and sends its frame over and over on the lowest power until PTT is up, OOK_TX_MAX_MS at most: past it the
+// carrier stops and PTT must be released before the next send. Back on the channel at PTT up
+enum { OOK_PH_OFF, OOK_PH_KEYUP, OOK_PH_SEND, OOK_PH_WAIT_UP };
+#define OOK_KEYUP_MS	30u	// the PA's rise before the first frame
+
+static void ook_view(radio_sm_t *sm, uint8_t v)
+{
+	if (sm->view.ook != v) {
+		sm->view.ook = v;
+		changed(sm);
+	}
+}
+
+// Off the air; PTT may still be held
+static void ook_unkey(radio_sm_t *sm, uint32_t now_ms)
+{
+	if (sm->ook_phase != OOK_PH_KEYUP && sm->ook_phase != OOK_PH_SEND) {
+		return;
+	}
+	if (board.radio->ook_stop != NULL) {
+		board.radio->ook_stop();
+	}
+	board.radio->tx_off();
+	sm->tx_end_ms = now_ms;
+	sm->ook_phase = OOK_PH_WAIT_UP;
+	sm->view.state = RS_IDLE;
+	outputs(sm);
+	changed(sm);
+}
+
+// PTT up: back on the channel
+static void ook_end(radio_sm_t *sm, uint32_t now_ms)
+{
+	ook_unkey(sm, now_ms);
+	sm->ook_phase = OOK_PH_OFF;
+	sm->view.state = RS_IDLE;
+	sm->view.tx_deny = TXDENY_NONE;
+	ook_view(sm, sm->ook_armed ? RADIO_OOK_ARMED : RADIO_OOK_OFF);
+	tune(sm, now_ms);
+#if CONFIG_SCAN
+	if (dual_running(sm)) {
+		scan_tuned(&sm->scan, now_ms);
+		scan_publish(sm);
+#if CONFIG_DUAL_WATCH
+		if (board.rx2 != NULL) {
+			rx2_engage(sm, now_ms);
+		}
+#endif
+	}
+#endif
+	outputs(sm);
+	changed(sm);
+}
+
+// PTT down while armed (sm->ptt set, the reception ended)
+static void ook_key(radio_sm_t *sm, uint32_t now_ms)
+{
+	static const subtone_t none = { TONE_NONE, 0 };
+	ook_mem_t m = sm->ook_mem;
+	if (sm->set.tx_inhibit || !tx_limit_allows(m.hz)) {
+		deny(sm, TXDENY_INHIBIT);
+		return;
+	}
+	if (sm->batt.level == BATT_CRITICAL) {
+		deny(sm, TXDENY_BATTERY);
+		return;
+	}
+	if (board.radio->ook_start == NULL || !ook_mem_valid(&m)) {
+		deny(sm, TXDENY_MODE);
+		return;
+	}
+#if CONFIG_SCAN && CONFIG_DUAL_WATCH
+	if (dual_running(sm)) {
+		rx2_release(sm);
+	}
+#endif
+	if (sm->board_mode != RADIO_MODE_FM) {
+		dmr_end(sm);	// DMR's call stack or the air engine (M17, NXDN, P25) lets go of the modem first
+		sm->board_mode = RADIO_MODE_FM;
+		board.radio->set_mode(RADIO_MODE_FM);
+	}
+	sm->ook_phase = OOK_PH_KEYUP;	// before tx(): ook_end unkeys from here on
+	sm->ook_ms = now_ms;
+	sm->view.state = RS_TX;
+	sm->view.last_tx_ms = now_ms != 0 ? now_ms : 1;
+	sm->view.tx_deny = TXDENY_NONE;
+	outputs(sm);
+	changed(sm);
+	if (!key_tx(sm, m.hz, RADIO_BW_12K5, 0u, &none)) {	// power level 0: the board's lowest
+		ook_unkey(sm, now_ms);
+		beep(sm, BEEP_TX_DENY);
+	}
+}
+
+// Every poll while PTT is down on an OOK send
+static void ook_service(radio_sm_t *sm, uint32_t now_ms)
+{
+	if (sm->ook_phase == OOK_PH_KEYUP && now_ms - sm->ook_ms >= OOK_KEYUP_MS) {
+		uint8_t chips[OOK_CHIPS_MAX / 8];
+		uint16_t n = ook_chips(&sm->ook_mem, chips);
+		if (n == 0u || !board.radio->ook_start(chips, n, sm->ook_mem.te_us)) {
+			ook_unkey(sm, now_ms);
+			beep(sm, BEEP_TX_DENY);
+			return;
+		}
+		sm->ook_phase = OOK_PH_SEND;
+		ook_view(sm, RADIO_OOK_SENDING);
+	}
+	if (sm->ook_phase == OOK_PH_SEND && now_ms - sm->ook_ms >= OOK_TX_MAX_MS) {
+		ook_unkey(sm, now_ms);	// held too long: off the air until PTT is released
+		ook_view(sm, RADIO_OOK_CUT);
+		beep(sm, BEEP_TX_DENY);
+	}
+}
+
+static void ook_request(radio_sm_t *sm, const radio_req_t *req)
+{
+	sm->ook_armed = req->arg != 0 && board.radio->ook_start != NULL;
+	if (sm->ook_phase == OOK_PH_OFF) {
+		ook_view(sm, sm->ook_armed ? RADIO_OOK_ARMED : RADIO_OOK_OFF);	// a send under way ends at PTT up
+	}
+}
+#endif
+
 #if CONFIG_APRS
 // Every poll, before anything else: the engine, the "after PTT" trigger, a transmission to start
 static void aprs_poll(radio_sm_t *sm, uint32_t now_ms)
@@ -7158,6 +7284,13 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
 		return;
 	}
 #endif
+#if CONFIG_OOK
+	if (sm->ook_armed) {
+		end_reception(sm, now_ms);
+		ook_key(sm, now_ms);	// the remote's code, not the channel
+		return;
+	}
+#endif
 	bool was_rx = sm->view.state == RS_RX;
 	uint8_t reason = tx_check(sm);	// before the reception ends: busy channel lockout asks if the squelch is open
 	end_reception(sm, now_ms);
@@ -7279,6 +7412,12 @@ static void ptt_release(radio_sm_t *sm, bool roger, uint32_t now_ms)
 #endif
 	sm->ptt = false;
 	activity(sm, now_ms);
+#if CONFIG_OOK
+	if (sm->ook_phase != OOK_PH_OFF) {
+		ook_end(sm, now_ms);
+		return;
+	}
+#endif
 	if (sm->host_audio) {
 		roger = false;		// the host sends its own audio, tones included
 	}
@@ -9618,6 +9757,9 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 	case RREQ_SQUELCH: squelch_request(sm, req); break;
 	case RREQ_CLEAR_TEMP: clear_temp_request(sm, busy, now_ms); break;
 	case RREQ_SPLIT: split_request(sm, req, busy, now_ms); break;
+#if CONFIG_OOK
+	case RREQ_OOK: ook_request(sm, req); break;
+#endif
 	case RREQ_RETUNE:	// a board that applies its reference trim when it tunes (hal_radio_t.ref_trim)
 		sm->retune_due = true;	// radio_sm_poll: once the trim stops changing
 		sm->retune_due_ms = now_ms + RADIO_RETUNE_SETTLE_MS;
@@ -10212,6 +10354,13 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 		sm->rssi_published = sm->view.rssi_dbm;
 		changed(sm);
 	}
+#if CONFIG_OOK
+	if (sm->ook_phase != OOK_PH_OFF) {
+		ook_service(sm, now_ms);	// on the remote's frequency: no squelch, scan or time-out here (its own cap)
+		outputs(sm);
+		return;
+	}
+#endif
 #if CONFIG_APRS_AFSK
 	if (sm->aprs_phase != APRS_RF_OFF) {
 		aprs_rf_service(sm, &st, now_ms);	// on the APRS frequency: no squelch, scan or time-out here

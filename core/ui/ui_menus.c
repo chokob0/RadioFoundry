@@ -58,6 +58,9 @@
 
 extern const ui_scr_def_t ui_find_screen;
 extern const ui_scr_def_t ui_aprs_screen, ui_aprs_heard_screen, ui_aprs_station_screen;	// ui_aprs.c
+#if CONFIG_OOK
+extern const ui_scr_def_t ui_ook_screen, ui_ook_edit_screen, ui_ook_code_screen;	// ui_ook.c
+#endif
 #if CONFIG_POSITION
 extern const ui_scr_def_t ui_fixed_pos_screen;	// ui_position.c
 #endif
@@ -2195,6 +2198,13 @@ static void ui_text_open_message(bool aprs)
 
 #if CONFIG_CHANNEL_EDIT || CONFIG_M17	// the channel editor's names, M17's callsigns
 static void ui_text_open(char *target, uint8_t max) { text_open(target, max, SCR_TEXT); }
+#endif
+#if CONFIG_OOK
+void ui_menus_ook_text(char *target, uint8_t max, void (*done)(void))
+{
+	text_open(target, max, SCR_TEXT);
+	text_done = done;
+}
 #endif
 #if CONFIG_SATELLITE_TLE
 void ui_menus_satellite_text(char *target, uint8_t line, void (*done)(void))
@@ -6422,7 +6432,7 @@ void ui_crash_tick(uint32_t now_ms)
 
 // Every tool keeps its number on every radio and build, so a key path (OK 6 7: Diagnostics; tests/hil/test_ui.py and the
 // user guide) is the same everywhere. A build without diagnostics skips 7, and one without satellite skips 9.
-enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_SATELLITE, T_ZONE_OFFER, T_COUNT };
+enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_SATELLITE, T_ZONE_OFFER, T_OOK, T_COUNT };
 
 // A tool this build doesn't have is left out of the list
 static bool tool_shown(uint16_t i)
@@ -6431,7 +6441,8 @@ static bool tool_shown(uint16_t i)
 	if (i == T_ZONE_OFFER)
 		return offer_waiting();	// 0 on the keypad: only while another radio's zone waits
 #endif
-	return (i != T_DIAG || CONFIG_DIAG) && i != T_ZONE_OFFER && (i != T_SATELLITE || CONFIG_SATELLITE_TLE);
+	return (i != T_DIAG || CONFIG_DIAG) && i != T_ZONE_OFFER && (i != T_SATELLITE || CONFIG_SATELLITE_TLE) &&
+	       (i != T_OOK || CONFIG_OOK);
 }
 
 static uint16_t tools_last;	// the highest tool's number, found on each count (the list counts before the hint)
@@ -6445,7 +6456,7 @@ static uint16_t tools_count(void)
 			last = (uint16_t)(i + 1u);
 		}
 	}
-	tools_last = last;
+	tools_last = last > T_ZONE_OFFER ? T_ZONE_OFFER : last;	// past the offer: no keys
 	return n;
 }
 
@@ -6477,7 +6488,8 @@ static void tools_item(uint16_t row, ui_item_t *it)
 	static const tr_id_t names[] = { TRN(WORD_SCAN, "Scan"), TRN(TITLE_POSITION, "Position"), TRN(TITLE_HOTSPOT, "Hotspot"),
 					 TRN(TOOLS_ROW_USB_NETWORK, "USB network"), TRN(TOOLS_ROW_SFR, "Single-freq repeater"),
 					 TRN(TITLE_ROAMING, "Roaming"), TRN(TITLE_DIAGNOSTICS, "Diagnostics"), TRX(WORD_APRS, "APRS"),
-					 TRN(SATELLITE_2, "Satellite"), TRN(TOOLS_ROW_SHARES_RECEIVED, "Zones/Chs Received") };
+					 TRN(SATELLITE_2, "Satellite"), TRN(TOOLS_ROW_SHARES_RECEIVED, "Zones/Chs Received"),
+					 TRN(OOK_TITLE, "OOK remote") };	// OOK after the offer: no key (0 is the offer's)
 	uint16_t i = tools_row(row);
 	if (i >= T_COUNT)
 		return;
@@ -6568,6 +6580,9 @@ static void tools_select(uint16_t row, bool hold)
 	case T_APRS: ui_push(SCR_APRS, 0); break;
 	case T_ZONE_OFFER: ui_push(SCR_OFFER, 0); break;
 	case T_SATELLITE: ui_push(SCR_SATELLITE_PASSES, 0); break;
+#if CONFIG_OOK
+	case T_OOK: ui_push(SCR_OOK, 0); break;
+#endif
 	default: break;
 	}
 }
@@ -8346,6 +8361,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_CHANNELS] = &chlist_screen, [SCR_CHANNEL] = &chinfo_screen,
 #if CONFIG_CHANNEL_EDIT
 	[SCR_TEXT] = &text_screen, [SCR_DISCARD] = &discard_screen,
+#if CONFIG_OOK
+	[SCR_OOK] = &ui_ook_screen, [SCR_OOK_EDIT] = &ui_ook_edit_screen, [SCR_OOK_CODE] = &ui_ook_code_screen,
+#endif
 #if CONFIG_CONTACT_EDIT
 	[SCR_CONTACT_EDIT] = &contact_edit_screen,
 #endif

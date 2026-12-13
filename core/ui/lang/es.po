@@ -2142,7 +2142,7 @@ msgctxt "TEXT_TOAST_FULL"
 msgid "That's the most it can hold"
 msgstr "Máximo alcanzado"
 
-#: core/ui/ui_menus.c
+#: core/ui/ui_menus.c core/ui/ui_ook.c
 msgctxt "LABEL_NAME"
 msgid "Name"
 msgstr "Nombre"
@@ -3082,7 +3082,7 @@ msgctxt "BODY_RADIO"
 msgid "Radio: "
 msgstr "Radio: "
 
-#: core/ui/ui_menus.c
+#: core/ui/ui_menus.c core/ui/ui_ook.c
 msgctxt "TOAST_SAVED"
 msgid "Saved"
 msgstr "Guardado"
@@ -3581,6 +3581,11 @@ msgstr "Diagnóstico"
 msgctxt "TOOLS_ROW_SHARES_RECEIVED"
 msgid "Zones/Chs Received"
 msgstr "Zonas/Can recibidos"
+
+#: core/ui/ui_menus.c core/ui/ui_ook.c
+msgctxt "OOK_TITLE"
+msgid "OOK remote"
+msgstr "Mando OOK"
 
 #: core/ui/ui_menus.c
 msgctxt "WORD_DUAL_WATCH"
@@ -4651,6 +4656,116 @@ msgstr "¿Codeplug de otro firmware? Crear nuevo borra contactos, indicativo e I
 msgctxt "CPLUG_TITLE_OLD"
 msgid "Old codeplug"
 msgstr "Codeplug anterior"
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_WHY_FOREIGN"
+msgid "Another firmware's codeplug: not saved"
+msgstr "Codeplug de otro firmware: no guardado"
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_WHY_BUSY"
+msgid "Busy saving: try again"
+msgstr "Guardando: reintenta"
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_ROW_EMPTY"
+msgid "(empty)"
+msgstr "(vacía)"
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_WHY_NO_BOARD"
+msgid "This radio can't send OOK"
+msgstr "Esta radio no puede enviar OOK"
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_BODY_PICK"
+msgid "OK arms a memory for PTT"
+msgstr "OK arma una memoria para PTT"
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_BODY_SENDING"
+msgid "Sending..."
+msgstr "Enviando..."
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_BODY_CUT"
+msgid "10 s reached: release PTT"
+msgstr "10 s alcanzados: suelta PTT"
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_BODY_ARMED"
+msgid "PTT sends "
+msgstr "PTT envía "
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_BODY_MAX"
+msgid " (10 s max)"
+msgstr " (máx. 10 s)"
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_HINT_LIST"
+msgid "OK arm  Hold edit  Back"
+msgstr "OK arma  Mant edita Atrás"
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_LABEL_FREQ"
+msgid "Frequency"
+msgstr "Frecuencia"
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_LABEL_PROTOCOL"
+msgid "Protocol"
+msgstr "Protocolo"
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_LABEL_TE"
+msgid "Chip (us)"
+msgstr "Chip (us)"
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_LABEL_BITS"
+msgid "Bits"
+msgstr "Bits"
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_LABEL_CODE"
+msgid "Code"
+msgstr "Código"
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_ROW_SAVE"
+msgid "Save"
+msgstr "Guardar"
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_ROW_DELETE"
+msgid "Delete"
+msgstr "Borrar"
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_WHY_NO_FREQ"
+msgid "No frequency"
+msgstr "Sin frecuencia"
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_TOAST_DELETED"
+msgid "Deleted"
+msgstr "Borrada"
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_HINT_EDIT"
+msgid "OK change  Back"
+msgstr "OK cambiar  Atrás"
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_HINT_TRITS"
+msgid "0 1 2=F set  Up/Dn move  OK"
+msgstr "0 1 2=F  Arr/Ab mover  OK"
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_HINT_BITS"
+msgid "0 1 set  Up/Dn move  OK"
+msgstr "0 1  Arr/Ab mover  OK"
 
 #: core/ui/ui_position.c
 msgctxt "POS_LABEL_LATITUDE"

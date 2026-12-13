@@ -133,6 +133,9 @@ endif
 ifeq ($(CONFIG_NXDN),y)
 CORE_DIRS += core/nxdn
 endif
+ifeq ($(CONFIG_OOK),y)
+CORE_DIRS += core/ook
+endif
 # M17: its frames and engine, and Codec2 3200 (third_party/codec2/README.RadioFoundry)
 ifeq ($(CONFIG_M17),y)
 CORE_DIRS += core/m17

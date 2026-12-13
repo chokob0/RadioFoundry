@@ -575,6 +575,16 @@ run-text: textEditTest
 	./textEditTest
 .PHONY: run-text
 
+# OOK remote control codes (core/ook): each protocol's chips, the stored record
+TESTS += ookTest
+ookTest: ookTest.c $(CORE)/ook/ook.c $(CORE)/ook/ook.h
+	$(CC) $(CFLAGS) -o $@ ookTest.c $(CORE)/ook/ook.c
+
+run: run-ook
+run-ook: ookTest
+	./ookTest
+.PHONY: run-ook
+
 # The same without format C (CONFIG_IDDB_COMPACT=0): a format C database is no database (iddb-compact.md 3.1)
 TESTS   += codeplugNoCompactTest
 

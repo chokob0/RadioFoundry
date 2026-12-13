@@ -357,6 +357,10 @@
 #ifndef CONFIG_DPMR
 #define CONFIG_DPMR			0
 #endif
+// OOK remote controls (core/ook, docs/spec/ook.md)
+#ifndef CONFIG_OOK
+#define CONFIG_OOK			0
+#endif
 // M17 stream voice (core/m17, Codec2 3200 in software)
 #ifndef CONFIG_M17
 #define CONFIG_M17			0

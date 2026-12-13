@@ -150,6 +150,12 @@ typedef struct {
 	// interrupts through each repeat. The carrier is back on at the end. false: not transmitting FM, or bad args.
 	// Called from the debug link's task; it returns when done
 	bool (*tx_ook)(const uint8_t *bits, uint16_t nbits, uint16_t te_us, uint8_t how, uint8_t repeats, uint16_t gap_us);
+	// Optional (CONFIG_OOK, core/ook): an OOK remote control's frame on the FM carrier the radio transmits now, chips
+	// of te_us (MSB first, 1 the carrier on), repeated from an interrupt until ook_stop. The board keys the carrier on
+	// and off fast enough for 100 us chips and evens out its PA's slower fall. false: not transmitting FM or bad args.
+	// ook_stop leaves the carrier on, as the transmission was before
+	bool (*ook_start)(const uint8_t *chips, uint16_t nchips, uint16_t te_us);
+	void (*ook_stop)(void);
 } hal_radio_t;
 
 #endif

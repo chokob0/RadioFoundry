@@ -200,6 +200,7 @@ typedef enum {
 	RREQ_AIR_TX,		// ... arg 1 key (arg2: the longest time in ms), 0 unkey
 	RREQ_NXDN_SET,		// radio_task.c: the pending NXDN settings were copied (radio_nxdn_set_settings); applied here
 	RREQ_SPLIT,		// arg: RADIO_SPLIT_*
+	RREQ_OOK,		// radio_task.c: arg 1 arm the pending OOK memory (radio_sm_ook_pending), 0 disarm
 #if CONFIG_RADIO_DETOUR
 	RREQ_DETOUR,		// a detour: arg RADIO_DETOUR_MARK (arg2: backstop ms) or _RETURN
 #endif
@@ -613,6 +614,12 @@ typedef struct {
 	uint32_t aprs_listen_ms;	// start of the wait for a clear channel
 	uint32_t aprs_rand;		// p-persistence
 	aprs_rf_job_t aprs_job;
+#endif
+#if CONFIG_OOK
+	bool ook_armed;			// PTT sends ook_mem
+	uint8_t ook_phase;		// OOK_PH_* in radio_sm.c
+	uint32_t ook_ms;		// when PTT keyed it
+	ook_mem_t ook_mem;
 #endif
 	bool tx_no_ptt;		// on the air without PTT (a DMR data burst list): not the user's transmission, no "after PTT"
 #if CONFIG_SATELLITE_TLE

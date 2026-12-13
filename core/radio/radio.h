@@ -43,6 +43,7 @@ typedef struct {
 #include "radio/radio_p25.h"
 #include "radio/radio_nxdn.h"
 #include "radio/radio_m17.h"
+#include "ook/ook.h"
 
 typedef enum {
 	RS_IDLE,	// receiving, squelch closed
@@ -499,6 +500,7 @@ typedef struct {
 	bool tx_auto;		// that TX is the radio's own, not the user's: a data list (ARS, an ACK), a roaming probe, an
 				// APRS beacon. It doesn't light the screen (radio_view_wakes)
 	bool aprs_tx;		// APRS has keyed the FM transmitter; the channel in ch is not the one on air
+	uint8_t ook;		// RADIO_OOK_*: an OOK remote's memory armed for PTT (CONFIG_OOK, Tools > OOK remote)
 	uint32_t last_tx_ms;	// hal_millis() when the last transmission began, 0 = none yet
 	uint16_t tot_s;		// TX time-out, 0 = none
 	uint32_t last_rx_ms;	// hal_millis() at the end of the last reception, 0 = none yet
@@ -710,6 +712,12 @@ void radio_req_p25_settings(const radio_p25_settings_t *s);
 #if CONFIG_NXDN
 // The NXDN settings (RAM only, radio_nxdn.h): the same
 void radio_req_nxdn_settings(const radio_nxdn_settings_t *s);
+#endif
+#if CONFIG_OOK
+// OOK remote controls (core/ook): m armed, PTT sends its code instead of talking (OOK_TX_MAX_MS at most a press, on
+// the lowest power); NULL disarms. Leaving the OOK screen disarms
+enum { RADIO_OOK_OFF, RADIO_OOK_ARMED, RADIO_OOK_SENDING, RADIO_OOK_CUT };
+void radio_req_ook(const ook_mem_t *m);
 #endif
 #if CONFIG_DMR
 void radio_req_reply_cancel(void);		// BACK on Home: end the DMR reply window

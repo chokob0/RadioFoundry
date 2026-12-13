@@ -13,6 +13,7 @@
 // on-air measurement found no offset, so UVF_TX_OFFSET_HZ_* default to 0. Measure the carrier with this exact
 // sequence and put the measured correction there; do not copy the +3 kHz of the other sequence.
 #include <stddef.h>
+#include <string.h>
 #include "config.h"
 #include "uvf.h"
 #include "pins.h"
@@ -1122,8 +1123,11 @@ static void tx_end(bool keep)
 	uvf_backlight_tx(false);
 }
 
+static void ook_stop(void);
+
 static void tx_off(void)
 {
+	ook_stop();		// never an OOK frame past the transmission
 	tx_end(false);
 	drive_override = 0u;
 }
@@ -1418,6 +1422,97 @@ static bool tx_ook(const uint8_t *bits, uint16_t nbits, uint16_t te_us, uint8_t 
 	return true;
 }
 
+// OOK remote controls (hal_radio_t.ook_start): TIM5 at 1 MHz steps through the frame's chips, PA_EN1 (the TX supply)
+// keying the carrier: about 35 us edges and over 50 dB off (docs/spec/ook.md). The PA falls about 50 us later than it
+// rises, so a pulse ends OOK_FALL_US early and the gap after it is that much longer
+#define OOK_CHIP_BYTES	20u
+#define OOK_FALL_US	45u
+#define OOK_HW_MAX_US	10500000u	// a backstop under the radio core's OOK_TX_MAX_MS: the carrier off, even if it hangs
+static struct {
+	uint32_t left_us;
+	uint8_t chips[OOK_CHIP_BYTES];
+	uint16_t n, te;
+	volatile uint16_t i;
+	volatile bool on;
+} ook;
+
+static bool ook_chip(uint16_t i)
+{
+	return ((ook.chips[i >> 3] >> (7u - (i & 7u))) & 1u) != 0u;
+}
+
+// Chip i now: the pin, and how long until the next change of level is due
+static void ook_step(uint16_t i)
+{
+	uint16_t next = (uint16_t)(i + 1u == ook.n ? 0u : i + 1u);
+	uint16_t prev = (uint16_t)(i == 0u ? ook.n - 1u : i - 1u);
+	bool on = ook_chip(i);
+	uint32_t us = ook.te;
+
+	PIN_WRITE(PIN_PA_EN1, on);
+	if (on && !ook_chip(next))
+		us -= OOK_FALL_US;	// the last chip of a pulse
+	if (!on && ook_chip(prev))
+		us += OOK_FALL_US;	// the first of a gap
+	if (ook.left_us < us) {
+		TIM5->CR1 = 0;		// sent for too long: the timer stops and the PA stays off until ook_stop
+		TIM5->DIER = 0;
+		PIN_WRITE(PIN_PA_EN1, false);
+		return;
+	}
+	ook.left_us -= us;
+	TIM5->ARR = us - 1u;
+}
+
+void TIM5_IRQHandler(void)
+{
+	if ((TIM5->SR & TIM_SR_UIF) == 0u)
+		return;
+	TIM5->SR = (uint16_t)~TIM_SR_UIF;
+	uint16_t i = (uint16_t)(ook.i + 1u);
+	if (i >= ook.n)
+		i = 0;
+	ook.i = i;
+	ook_step(i);
+}
+
+static bool ook_start(const uint8_t *chips, uint16_t nchips, uint16_t te_us)
+{
+	if (!r.tx_on || r.mode != RADIO_MODE_FM || nchips < 2u || nchips > 8u * OOK_CHIP_BYTES || te_us < 2u * OOK_FALL_US)
+		return false;
+	memcpy(ook.chips, chips, (nchips + 7u) / 8u);
+	ook.n = nchips;
+	ook.te = te_us;
+	ook.i = 0;
+	ook.left_us = OOK_HW_MAX_US;
+	__HAL_RCC_TIM5_CLK_ENABLE();
+	TIM5->CR1 = 0;
+	TIM5->PSC = (uint16_t)(2u * HAL_RCC_GetPCLK1Freq() / 1000000u - 1u);
+	TIM5->ARR = 0xFFFFu;
+	TIM5->EGR = TIM_EGR_UG;		// load the prescaler
+	TIM5->SR = 0;
+	TIM5->CNT = 0;
+	ook_step(0);
+	TIM5->DIER = TIM_DIER_UIE;
+	HAL_NVIC_SetPriority(TIM5_IRQn, 4, 0);	// over the modem's (5): chips keep their time
+	HAL_NVIC_EnableIRQ(TIM5_IRQn);
+	TIM5->CR1 = TIM_CR1_CEN;
+	ook.on = true;
+	return true;
+}
+
+static void ook_stop(void)
+{
+	if (!ook.on)
+		return;
+	TIM5->CR1 = 0;
+	TIM5->DIER = 0;
+	HAL_NVIC_DisableIRQ(TIM5_IRQn);
+	TIM5->SR = 0;
+	ook.on = false;
+	PIN_WRITE(PIN_PA_EN1, r.tx_on);
+}
+
 const hal_radio_t uvf_radio = {
 	.init = init,
 	.set_mode = set_mode,
@@ -1448,6 +1543,8 @@ const hal_radio_t uvf_radio = {
 	.tx_drive_level = tx_drive_level,
 	.tx_drive = tx_drive,
 	.tx_ook = tx_ook,
+	.ook_start = ook_start,
+	.ook_stop = ook_stop,
 	.mic_gain = mic_gain,
 };
 

@@ -15,6 +15,8 @@ CONFIG_APRS_IGATE ?= n
 # M17Forge: M17 voice (Codec 2 in software) on by default, beside the satellite passes. Its room: the USB network
 # adapter and the DMR IP gateway that needs it are off (with them the RAM overflows by about 4 KB on the MD-UV380)
 CONFIG_M17 ?= y
+# M17Forge: OOK remote controls (Tools > OOK remote; the TX supply keys the carrier, radio_uvf.c)
+CONFIG_OOK ?= y
 CONFIG_DMR_IP_GATEWAY ?= n
 CONFIG_USB_NETWORK ?= n
 MAXIMAL_VARS := LTO=1

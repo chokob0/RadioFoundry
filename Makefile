@@ -144,7 +144,7 @@ CODEC2_SRC := $(addprefix third_party/codec2/,codec2.c sine.c nlp.c quantise.c l
 PLATFORM_3P_SRC += $(CODEC2_SRC)
 LDFLAGS_M17 := -Wl,--defsym=__min_heap_size=0
 $(patsubst %.c,$(BUILD)/%.o,$(CODEC2_SRC)): CFLAGS_3P += -DCODEC2_MODE_EN_DEFAULT=0 -DCODEC2_MODE_3200_EN=1 -D__EMBEDDED__ \
-	-DRFOUNDRY_CODEC2 $(OPT_HOT) -fsingle-precision-constant -fno-math-errno -Dmalloc=codec2_malloc -Dcalloc=codec2_calloc -Dfree=codec2_free -Ithird_party/codec2/rfassert -Ithird_party/codec2
+	-DRFOUNDRY_CODEC2 $(OPT_HOT) -fsingle-precision-constant -fno-math-errno -Dmalloc=codec2_malloc -Dcalloc=codec2_calloc -Dfree=codec2_free $(call TP_INCLUDES,-Ithird_party/codec2/rfassert -Ithird_party/codec2)
 endif
 ifeq ($(CONFIG_MBE),y)
 CORE_DIRS += core/mbe
@@ -279,7 +279,7 @@ endif
 
 INCLUDES := $(call TP_INCLUDES,-Ihal -Icore -Idrivers -Iboards/$(BOARD) -Iplatform/$(PLATFORM) -I$(BUILD)/gen $(PLATFORM_INC))
 ifeq ($(CONFIG_M17),y)
-INCLUDES += -Ithird_party/codec2
+INCLUDES += $(call TP_INCLUDES,-Ithird_party/codec2)
 endif
 
 # Firmware version: the commit, with -dirty when tracked files differ from it or untracked sources sit in the built

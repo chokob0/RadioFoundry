@@ -105,6 +105,19 @@ source = ["core/m17", "core/air", "core/fec", "core/radio/radio_m17.c", "core/ra
           "core/radio/radio_air.h", "core/debuglink/debuglink_view_m17.c", "third_party/codec2"]
 planned_tests = ["tests/hil/test_m17.py::test_m17_echo"]
 
+[feature.dpmr]
+switch = "DPMR"
+spec = "docs/spec/dpmr.md"
+source = ["core/nxdn/dpmr.h", "core/nxdn/dpmr_frame.c", "core/nxdn/dpmr_frame.h", "core/nxdn/dpmr_rx.c",
+          "core/radio/radio_nxdn.c"]
+planned_tests = ["tests/hil/test_dpmr.py::test_dpmr_loopback"]
+
+[feature.ook]
+switch = "OOK"
+spec = "docs/spec/ook.md"
+source = ["core/ook", "core/ui/ui_ook.c", "core/radio/radio_sm.c"]
+planned_tests = ["tests/hil/test_ook.py::test_ook_frame"]
+
 [feature.mbe2400]
 switch = "MBE2400"
 spec = "docs/spec/mbe-2400.md"

@@ -781,6 +781,8 @@ static void testDpmr(void)
 	      r[1].ends, r[1].call.late, (unsigned)r[1].call.dpmr_calling, (unsigned)r[1].call.dpmr_called);
 	CHECK(bad == 0 && first == 0 && r[1].nvoice % 16 == 0 && r[1].nvoice >= r[0].enc_made,
 	      "dPMR: frames made %u heard %u, %u wrong, first %u", r[0].enc_made, r[1].nvoice, bad, first);
+	// The header gave both IDs: the CCH's halves that follow agree, so no update shows a half-made ID (on air)
+	CHECK(r[1].updates == 0, "dPMR: %u updates after a header with both IDs", r[1].updates);
 	CHECK(r[0].starts == 0, "dPMR: the sender did not hear itself");
 	printf("  dPMR: %u voice frames sent, %u heard, over ended %u periods after the key\n", r[0].enc_made, r[1].nvoice,
 	       n - 100);

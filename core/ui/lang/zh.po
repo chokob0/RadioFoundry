@@ -4681,7 +4681,12 @@ msgstr ""
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_BODY_PICK"
-msgid "OK arms a memory for PTT"
+msgid "OK arms for PTT"
+msgstr ""
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_BODY_EDIT"
+msgid "# edits or deletes"
 msgstr ""
 
 #: core/ui/ui_ook.c
@@ -4706,7 +4711,7 @@ msgstr ""
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_HINT_LIST"
-msgid "OK arm  Hold edit  Back"
+msgid "OK arm  # edit  Back"
 msgstr ""
 
 #: core/ui/ui_ook.c
@@ -4742,6 +4747,11 @@ msgstr ""
 #: core/ui/ui_ook.c
 msgctxt "OOK_ROW_DELETE"
 msgid "Delete"
+msgstr ""
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_WHY_FREQ"
+msgid "Pick a remote frequency"
 msgstr ""
 
 #: core/ui/ui_ook.c

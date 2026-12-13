@@ -19,7 +19,6 @@
 #if CONFIG_OOK
 
 #define OOK_KEY(slot)	(CODEPLUG_KEY_OOK + (slot))
-#define DEFAULT_HZ	433920000u
 
 static ook_mem_t mems[OOK_MEMS];
 static bool used[OOK_MEMS];
@@ -29,6 +28,40 @@ static int8_t armed = -1;		// the memory PTT sends, -1 none
 static ook_mem_t edit;			// the memory being edited
 static uint8_t edit_slot;
 static bool edit_new;
+
+// The remote frequencies (ook_freqs) this radio transmits on
+static bool freq_ok(uint32_t hz)
+{
+	bool listed = false;
+	for (uint8_t i = 0; i < OOK_FREQS; i++)
+		listed = listed || ook_freqs[i] == hz;
+	if (!listed)
+		return false;
+	for (uint8_t b = 0; b < board_band_count(); b++)
+		if (board.bands[b].tx && hz >= board.bands[b].lo_hz && hz <= board.bands[b].hi_hz)
+			return true;
+	return false;
+}
+
+// The next allowed one after hz (the first when hz isn't one), hz itself when none is allowed
+static uint32_t next_freq(uint32_t hz)
+{
+	uint8_t at = OOK_FREQS - 1u;
+	for (uint8_t i = 0; i < OOK_FREQS; i++)
+		if (ook_freqs[i] == hz)
+			at = i;
+	for (uint8_t k = 1; k <= OOK_FREQS; k++) {
+		uint32_t f = ook_freqs[(at + k) % OOK_FREQS];
+		if (freq_ok(f))
+			return f;
+	}
+	return hz;
+}
+
+static uint32_t first_freq(uint32_t want)
+{
+	return freq_ok(want) ? want : next_freq(0);
+}
 
 static void load(void)
 {
@@ -120,7 +153,7 @@ static void open_editor(uint8_t slot)
 	edit_slot = slot;
 	edit_new = !used[slot];
 	if (edit_new)
-		ook_mem_default(&edit, DEFAULT_HZ);
+		ook_mem_default(&edit, first_freq(OOK_DEFAULT_HZ));
 	else
 		edit = mems[slot];
 	ui_push(SCR_OOK_EDIT, slot);
@@ -155,7 +188,9 @@ static const char *list_body(void)
 	sb_init(&b, t, sizeof t);
 	const radio_view_t *v = ui_view();
 	if (armed < 0) {
-		sb_str(&b, TR(OOK_BODY_PICK, "OK arms a memory for PTT"));
+		sb_str(&b, TR(OOK_BODY_PICK, "OK arms for PTT"));
+		sb_chr(&b, '\n');
+		sb_str(&b, TR(OOK_BODY_EDIT, "# edits or deletes"));
 		return t;
 	}
 	switch (v->ook) {
@@ -184,7 +219,7 @@ static void list_leave(void)
 
 const ui_scr_def_t ui_ook_screen = {
 	.name = "ook", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .prefix = TRN(OOK_TITLE, "OOK remote"),
-	.hint = TRN(OOK_HINT_LIST, "OK arm  Hold edit  Back"),
+	.hint = TRN(OOK_HINT_LIST, "OK arm  # edit  Back"),
 	.count = list_count, .item = list_item, .select = list_select, .context = list_context, .body = list_body,
 	.enter = list_enter, .leave = list_leave,
 };
@@ -192,7 +227,7 @@ const ui_scr_def_t ui_ook_screen = {
 // --- The editor ---
 
 enum { E_NAME, E_FREQ, E_PROTO, E_TE, E_BITS, E_CODE, E_SAVE, E_DELETE, E_COUNT };
-enum { TYPE_NONE, TYPE_FREQ, TYPE_TE, TYPE_BITS };
+enum { TYPE_NONE, TYPE_TE, TYPE_BITS };
 static uint8_t typing;
 static char digits[UI_ENTRY_MAX + 1];
 static uint8_t ndigits;
@@ -231,20 +266,21 @@ static void edit_item(uint16_t row, ui_item_t *it)
 	str_copy(it->label, sizeof it->label, tr(names[i]));
 	sbuf_t b;
 	sb_init(&b, it->value, sizeof it->value);
-	bool here = (i == E_FREQ && typing == TYPE_FREQ) || (i == E_TE && typing == TYPE_TE) ||
+	bool here = (i == E_TE && typing == TYPE_TE) ||
 		    (i == E_BITS && typing == TYPE_BITS);
 	if (here) {
-		for (uint8_t k = 0; k < ndigits; k++) {
-			if (typing == TYPE_FREQ && k == UI_ENTRY_MHZ)
-				sb_chr(&b, '.');
+		for (uint8_t k = 0; k < ndigits; k++)
 			sb_chr(&b, digits[k]);
-		}
 		sb_chr(&b, '_');
 		return;
 	}
 	switch (i) {
 	case E_NAME: sb_str(&b, edit.name); break;
-	case E_FREQ: sb_freq(&b, edit.hz); break;
+	case E_FREQ:
+		sb_freq(&b, edit.hz);
+		if (!freq_ok(edit.hz))
+			it->flags |= UI_ITEM_DIM;	// an older memory's own: OK picks one of the list
+		break;
 	case E_PROTO: sb_str(&b, protos[edit.proto < OOK_PROTOS ? edit.proto : 0]); break;
 	case E_TE: sb_u32(&b, edit.te_us, 1); break;
 	case E_BITS: sb_u32(&b, edit.nbits, 1); break;
@@ -276,7 +312,7 @@ static void edit_select(uint16_t row, bool hold)
 	uint8_t i = edit_row(row);
 	switch (i) {
 	case E_NAME: ui_menus_ook_text(edit.name, OOK_NAME_LEN, name_kept); return;
-	case E_FREQ: typing_start(TYPE_FREQ); break;
+	case E_FREQ: edit.hz = next_freq(edit.hz); break;
 	case E_PROTO:
 		edit.proto = (uint8_t)((edit.proto + 1u) % OOK_PROTOS);
 		edit.code = 0;
@@ -288,6 +324,10 @@ static void edit_select(uint16_t row, bool hold)
 	case E_BITS: typing_start(TYPE_BITS); break;
 	case E_CODE: ui_push(SCR_OOK_CODE, 0); return;
 	case E_SAVE:
+		if (!freq_ok(edit.hz)) {
+			ui_toast(TR(OOK_WHY_FREQ, "Pick a remote frequency"));
+			break;
+		}
 		if (!ook_mem_valid(&edit)) {
 			ui_toast(TR(OOK_WHY_NO_FREQ, "No frequency"));
 			break;
@@ -319,14 +359,7 @@ static void edit_select(uint16_t row, bool hold)
 
 static void typing_done(void)
 {
-	if (typing == TYPE_FREQ) {
-		if (ndigits > 0) {
-			uint32_t hz = ui_freq_entry_hz(digits, ndigits);
-			if (hz == 0)
-				return;		// the toast says why; still typing
-			edit.hz = hz;
-		}
-	} else if (ndigits > 0) {
+	if (ndigits > 0) {
 		uint32_t v = 0;
 		for (uint8_t k = 0; k < ndigits; k++)
 			v = v * 10u + (uint32_t)(digits[k] - '0');
@@ -348,9 +381,7 @@ static bool edit_key(const input_event_t *ev)
 	if (digit || ev->action == ACT_SELECT || ev->action == ACT_BACK) {
 		if (digit && press) {
 			char d = (char)('0' + (ev->action - ACT_DIGIT_0));
-			if (typing == TYPE_FREQ) {
-				(void)ui_freq_entry_digit(digits, &ndigits, d);
-			} else if (ndigits < (typing == TYPE_TE ? 4u : 2u)) {
+			if (ndigits < (typing == TYPE_TE ? 4u : 2u)) {
 				digits[ndigits++] = d;
 				digits[ndigits] = '\0';
 			}

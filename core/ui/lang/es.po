@@ -4679,8 +4679,13 @@ msgstr "Esta radio no puede enviar OOK"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_BODY_PICK"
-msgid "OK arms a memory for PTT"
-msgstr "OK arma una memoria para PTT"
+msgid "OK arms for PTT"
+msgstr "OK arma para PTT"
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_BODY_EDIT"
+msgid "# edits or deletes"
+msgstr "# edita o borra"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_BODY_SENDING"
@@ -4704,8 +4709,8 @@ msgstr " (máx. 10 s)"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_HINT_LIST"
-msgid "OK arm  Hold edit  Back"
-msgstr "OK arma  Mant edita Atrás"
+msgid "OK arm  # edit  Back"
+msgstr "OK arma  # edita  Atrás"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_LABEL_FREQ"
@@ -4741,6 +4746,11 @@ msgstr "Guardar"
 msgctxt "OOK_ROW_DELETE"
 msgid "Delete"
 msgstr "Borrar"
+
+#: core/ui/ui_ook.c
+msgctxt "OOK_WHY_FREQ"
+msgid "Pick a remote frequency"
+msgstr "Elige una frecuencia de mando"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_WHY_NO_FREQ"

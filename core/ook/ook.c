@@ -6,6 +6,8 @@
 
 #define SYNC_CHIPS	32u	// one on, 31 off
 
+const uint32_t ook_freqs[OOK_FREQS] = { 418000000u, 433420000u, 433920000u, 433930000u };
+
 void ook_mem_default(ook_mem_t *m, uint32_t hz)
 {
 	memset(m, 0, sizeof *m);

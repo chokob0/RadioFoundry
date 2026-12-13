@@ -39,6 +39,12 @@ typedef struct {
 	uint32_t code;		// the bits, the first sent highest (bit nbits-1); PT2262: two bits a trit, the first highest
 } ook_mem_t;
 
+// The carriers fixed-code remotes use (their SAW resonators' frequencies): an OOK memory is on one of these, those
+// the radio can transmit on (ui_ook.c). 433.930: remotes at the top of 433.92's tolerance, as many measure
+#define OOK_FREQS	4u
+extern const uint32_t ook_freqs[OOK_FREQS];
+#define OOK_DEFAULT_HZ	433920000u
+
 // A new memory: EV1527, code 0, OOK_TE_DEFAULT_US, on hz
 void ook_mem_default(ook_mem_t *m, uint32_t hz);
 // Puts its fields in range (nbits for the protocol, te_us, the code's unused bits clear). False: hz 0

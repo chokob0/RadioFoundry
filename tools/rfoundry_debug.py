@@ -248,6 +248,7 @@ OP_VFO_SFR = 38
 OP_P25 = 42
 OP_NXDN = 43
 OP_M17 = 44
+OP_OOK = 45
 P25_TALKAROUND = {"auto": 0, "on": 1, "off": 2}
 CHANNEL_MODES = {"fm": 0, "dmr": 1, "p25": 2, "nxdn": 3, "m17": 4}
 # The VFO's SFR role names (sfrRole_t, docs/spec/sfr.md 4): off, user, user of an ERDM repeater, repeater, ERDM style
@@ -2324,6 +2325,12 @@ def cmd_radio(link, a):
         if len(args) < 3:
             raise SystemExit("pa-keyrun KEY_MS GAP_MS DRIVE...")
         print("keys run:", link.pa_keyrun([num(i) for i in range(2, len(args))], num(0), num(1)))
+    elif op == "ook":                 # ook HOW TE_US REPEATS GAP_US CHIPS (01 string; keys nothing: FM must be on air)
+        how, te, rep, gap, chips = num(0), num(1), num(2), num(3), args[4]
+        n = len(chips)
+        b = int(chips, 2) << ((8 - n % 8) % 8)
+        link.radio(OP_OOK, struct.pack("<BBHHH", how, rep, te, gap, n) + b.to_bytes((n + 7) // 8, "big"))
+        print(f"ook: {n} chips of {te} us x{rep}")
     elif op == "pa-sweep":            # pa-sweep START STEP COUNT ON_MS OFF_MS [CEILING_PCT] [MARK_MS] (keys FM itself)
         runs = link.pa_sweep_grid(*[num(i) for i in range(len(args))])
         print("points", sum(n for _, n in runs), "sweeps", " ".join(f"{d}:{n}" for d, n in runs))
@@ -3243,7 +3250,7 @@ def main(argv=None):
                                   "monitor", "clear", "reply-cancel", "hotspot-exit", "target", "contact", "call-back",
                                   "target-clear", "privacy", "scan", "scan-vfo", "beep", "burst", "set", "usb",
                                   "usb-settings", "ppp", "vibrate", "mode", "cc", "ts", "sfr", "copy-vfo", "voice-test", "dtmf",
-                                  "tx-limit", "tx-drive", "pa-keyup", "pa-sweep", "pa-keyrun", "p25", "nxdn", "m17"])
+                                  "tx-limit", "tx-drive", "pa-keyup", "pa-sweep", "pa-keyrun", "p25", "nxdn", "m17", "ook"])
     p.add_argument("args", nargs="*")
     p = sub.add_parser("data", help="DMR data: sms, call alert, radio check, settings, inbox")
     p.add_argument("op", choices=["sms", "alert", "check", "settings", "inbox", "read", "emergency", "em-settings",

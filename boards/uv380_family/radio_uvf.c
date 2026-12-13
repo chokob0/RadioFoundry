@@ -112,6 +112,7 @@ static struct {
 	volatile uint16_t key_base_us;	// the point the timer last counted from
 	bool key_timed;		// this burst's drop is the timer's
 	volatile uint32_t key_apc;	// the drive now: what the PA point keys with
+	uint32_t fm_drive;		// the FM transmission's drive (tx_ook puts it back)
 	uint32_t rf_skipped, rf_unarmed, rf_rx_retries;
 } r = { .rf_page = 0xFF };
 
@@ -1089,6 +1090,7 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tx_to
 	count(at1846s_set_state(&r.rf, AT1846S_STATE_FM_TX));
 
 	uvf_backlight_tx(true);	// the TX rate before the PA comes on
+	r.fm_drive = drive;
 	apc_set(drive);
 	PIN_WRITE(PIN_PA_EN1, true);
 	PIN_WRITE(PIN_PA_BAND, uhf);
@@ -1372,6 +1374,50 @@ static void dmr_keying(hal_dmr_keying_t *k)
 	k->idle = r.keyed_n[0];
 }
 
+// The OOK bench test (hal_radio_t.tx_ook): the DWT cycle counter times each chip
+static void ook_level(uint8_t how, bool on)
+{
+	if (how & 1u)
+		PIN_WRITE(PIN_PA_EN1, on);
+	if (how & 2u)
+		PIN_WRITE(PIN_PA_EN2, on);
+	if (how & 4u)
+		apc_set(on ? r.fm_drive : 0u);
+}
+
+static void ook_wait_until(uint32_t t)
+{
+	while ((int32_t)(DWT->CYCCNT - t) < 0) {
+	}
+}
+
+static bool tx_ook(const uint8_t *bits, uint16_t nbits, uint16_t te_us, uint8_t how, uint8_t repeats, uint16_t gap_us)
+{
+	uint32_t cyc_us = SystemCoreClock / 1000000u;
+	uint8_t pins = how & 7u;
+
+	if (!r.tx_on || r.mode != RADIO_MODE_FM || pins == 0u || nbits == 0u || te_us < 20u || repeats == 0u)
+		return false;
+	for (uint8_t rep = 0; rep < repeats; rep++) {
+		uint32_t primask = __get_PRIMASK();
+		if (how & 0x80u)
+			__disable_irq();
+		uint32_t t = DWT->CYCCNT;
+		for (uint16_t i = 0; i < nbits; i++) {
+			ook_level(pins, ((bits[i >> 3] >> (7u - (i & 7u))) & 1u) != 0u);
+			t += te_us * cyc_us;
+			ook_wait_until(t);
+		}
+		ook_level(pins, false);
+		if (!primask)
+			__enable_irq();
+		if (gap_us)
+			hal_delay_us(gap_us);
+	}
+	ook_level(pins, true);
+	return true;
+}
+
 const hal_radio_t uvf_radio = {
 	.init = init,
 	.set_mode = set_mode,
@@ -1401,6 +1447,7 @@ const hal_radio_t uvf_radio = {
 	.dmr_keying = dmr_keying,
 	.tx_drive_level = tx_drive_level,
 	.tx_drive = tx_drive,
+	.tx_ook = tx_ook,
 	.mic_gain = mic_gain,
 };
 

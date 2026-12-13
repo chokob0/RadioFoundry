@@ -596,6 +596,24 @@ uint8_t debuglink_radio_feature_op(uint8_t op, const uint8_t *a, uint16_t len)
 		return pa_keyup_set(&c) ? DL_ST_OK : DL_ST_BAD_ARG;
 #endif
 	}
+	case DL_OP_OOK: {
+		// how u8, repeats u8, te_us u16, gap_us u16, nbits u16, the chips MSB first: on-off keying of the FM carrier the
+		// radio transmits now (hal_radio_t.tx_ook, a bench test). At most 3 s of keying
+		const hal_radio_t *r = board.radio;
+		if (len < 8) {
+			return DL_ST_BAD_ARG;
+		}
+		uint16_t te = (uint16_t)(a[2] | (a[3] << 8)), gap = (uint16_t)(a[4] | (a[5] << 8));
+		uint16_t nbits = (uint16_t)(a[6] | (a[7] << 8));
+		if (nbits == 0u || len != 8u + (nbits + 7u) / 8u ||
+		    ((uint32_t)nbits * te + gap) * a[1] > 3000000u) {
+			return DL_ST_BAD_ARG;
+		}
+		if (r == NULL || r->tx_ook == NULL) {
+			return DL_ST_UNAVAILABLE;
+		}
+		return r->tx_ook(a + 8, nbits, te, a[0], a[1], gap) ? DL_ST_OK : DL_ST_REFUSED;
+	}
 	case DL_OP_PA_SWEEP: {
 		// start u16, step i16, count u8, on_ms u8, off_ms u8, ceiling u8 (% of the top level's drive), mark_ms u8: the PA
 		// drive sweep on the FM carrier the radio transmits now (radio/pa_sweep.h). Returns when it is done (at most

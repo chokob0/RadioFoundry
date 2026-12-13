@@ -144,6 +144,12 @@ typedef struct {
 	uint16_t (*tx_drive_top)(void);
 	bool (*tx_drive_now)(uint16_t drive);
 	bool (*tx_mark)(int8_t step);
+	// Optional, a bench test (M17Forge, OOK remote controls): on-off keying of the FM carrier the radio transmits now.
+	// bits (MSB first) are chips of te_us each, 1 the carrier on; the pattern runs `repeats` times with gap_us off
+	// between. how: 1 the TX supply pin, 2 the APC loop enable, 3 both, 4 the APC drive (DAC) to 0; bit 7 masks the
+	// interrupts through each repeat. The carrier is back on at the end. false: not transmitting FM, or bad args.
+	// Called from the debug link's task; it returns when done
+	bool (*tx_ook)(const uint8_t *bits, uint16_t nbits, uint16_t te_us, uint8_t how, uint8_t repeats, uint16_t gap_us);
 } hal_radio_t;
 
 #endif

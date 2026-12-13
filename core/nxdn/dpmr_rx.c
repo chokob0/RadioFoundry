@@ -60,6 +60,9 @@ static void header(dpmr_call_rx_t *c, const air_frame_t *f)
 	if (ok) {
 		c->call.dpmr_called = mi.called;
 		c->call.dpmr_calling = mi.calling;
+		// The halves the CCH sends next build on these: a half alone never shows an ID made with zeros
+		c->id_part[0] = mi.called;
+		c->id_part[1] = mi.calling;
 		c->call.vcall.cc_opt = mi.emergency ? NXDN_CC_EMERGENCY : 0;
 		c->id_have = 0x0F;
 	}

@@ -119,6 +119,7 @@ function languageName(code) {
 const initialState = () => ({
 	task: null, step: 0, data: null, radio: null, board: null, selection: null, sim: null, fakeRadio: null,
 	firmware: null,		// {manifest, image, source}
+	release: null, loading: false, loadError: null,	// M17Forge's release step (releaseView): the pick, its download
 	now: null,		// what runs on the radio: {kind: "rfoundry", probe} | {kind: "stock", version} | {kind: "unknown"}, with
 			// openfw: true when the user chose "Another open firmware" (explain.js nowFor), plus radioType and git
 			// once a probe recognized it (openfwRecognized): then the step backs it up (openfw.js)
@@ -1164,6 +1165,8 @@ function selectRadio(r) {
 	S.selection.useVariant("full");
 	S.langAdded = null;
 	S.firmware = null;
+	S.release = null;
+	S.loadError = null;
 	S.buildOptions = {};
 	S.variant = null;	// the hardware variant is read from the radio again
 	S.stockRead = null;
@@ -1172,7 +1175,72 @@ function selectRadio(r) {
 // ---------------------------------------------------------------------------------------------------------------
 // install: the build (variant, a la carte)
 
+// M17Forge: no build service, so the build step lists this site's release images for the radio instead of features.
+// A release's build option values (POWER=10w) are in its file name, rfoundry-<board>-<value>-<version>.bin; none is
+// each option's first value
+function releaseOptions(r) {
+	const base = r.image.split("/").pop().replace(/\.bin$/, "");
+	const extra = base.slice(`rfoundry-${r.board}-`.length, base.length - r.version.length).replace(/-$/, "").split("-").filter(Boolean);
+	const out = {};
+	for (const o of buildOptions()) out[o.name] = (o.values.find((v) => extra.includes(v.id)) || o.values[0]).id;
+	return out;
+}
+
+function releaseView() {
+	const wrap = h("div", { class: "flasher" });
+	const rels = S.data.releases.filter((x) => x.board === S.radio.id).reverse();	// newest first
+	const optionTexts = (r) => buildOptions().map((o) => {
+		const v = o.values.find((x) => x.id === releaseOptions(r)[o.name]);
+		return v ? [v.title, v.text].filter(Boolean).join(" · ") : null;
+	}).filter(Boolean);
+	const same = (r) => buildOptions().every((o) => !S.buildOptions?.[o.name] || S.buildOptions[o.name] === releaseOptions(r)[o.name]);
+	// the newest release that matches what the radio said it is (5 W or 10 W), else the newest
+	if (!S.release || !rels.includes(S.release)) S.release = rels.find(same) || rels[0] || null;
+	const draw = () => {
+		if (S.firmware && S.firmware.release !== S.release) S.firmware = null;
+		const cards = rels.map((r) => h("button", { class: "choice", type: "button", role: "radio",
+			"aria-checked": String(S.release === r), onclick: () => { S.release = r; draw(); } },
+			h("strong", {}, `M17Forge ${r.version}`),
+			...optionTexts(r).map((x) => h("span", { class: "small" }, x)),
+			h("span", { class: "small muted" }, `${Math.round(r.size / 1024)} KB · ${r.git}`)));
+		const help = buildOptions().map((o) => o.help).filter(Boolean);
+		S.forward(button(t(`flash.nav.to_${stepsFor()[S.step + 1]}`), go, { primary: true, disabled: !S.release || !!S.loading }), null);
+		wrap.replaceChildren(panel(t("flash.release.title"),
+			rels.length ? h("p", {}, t("flash.release.intro")) : notice(t("flash.build.no_image"), "bad"),
+			help.length ? h("p", { class: "small muted" }, help.join(" ")) : null,
+			h("div", { class: "choice-grid", role: "radiogroup" }, cards),
+			S.loading ? h("p", { class: "muted", role: "status" }, spinner(), t("flash.release.loading"))
+				: S.firmware ? notice(t("flash.build.image_ready", { what: S.firmware.source }), "ok")
+				: S.loadError ? notice(S.loadError, "bad") : null));
+	};
+	const go = async () => {
+		const r = S.release;
+		if (!r) return;
+		if (!S.firmware) {
+			S.loading = true;
+			S.loadError = null;
+			draw();
+			try {
+				const [m, img] = await Promise.all([fetch(ROOT + r.manifest).then((x) => x.json()),
+					fetch(ROOT + r.image).then((x) => x.arrayBuffer()).then((x) => new Uint8Array(x))]);
+				await verify(m, img, fb(), S.board.id);
+				S.buildOptions = { ...S.buildOptions, ...releaseOptions(r) };
+				S.firmware = { manifest: m, image: img, source: `${r.version} (${r.image.split("/").pop()})`, origin: "release",
+					variant: r.variant, release: r };
+			} catch (e) {
+				S.loadError = t("flash.release.failed", { error: errorText(e) });
+			}
+			S.loading = false;
+		}
+		if (S.firmware) next();
+		else draw();
+	};
+	draw();
+	return wrap;
+}
+
 function buildView() {
+	if (!API && !S.sim) return releaseView();
 	const sel = S.selection;
 	const wrap = h("div", { class: "flasher" });
 	const vtitle = (v) => (t(`variant.${v.id}.title`) !== `variant.${v.id}.title` ? t(`variant.${v.id}.title`) : v.title);

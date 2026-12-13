@@ -2408,5 +2408,9 @@
  "editor.sig.play": "播放",
  "editor.sig.roll": "链路的音高随时间变化，{ms} 毫秒",
  "editor.sig.no_audio": "此处无法播放",
- "editor.sig.empty": "无步骤:使用标准声音"
+ "editor.sig.empty": "无步骤:使用标准声音",
+ "flash.release.title": "选择固件",
+ "flash.release.intro": "本机型可用的 M17Forge 版本，最新的在前。固件映像从本站下载，写入前会按其清单校验。",
+ "flash.release.loading": "正在下载并校验映像…",
+ "flash.release.failed": "无法获取映像：{error}"
 }

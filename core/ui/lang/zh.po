@@ -3587,7 +3587,7 @@ msgstr "收到的区域/信道"
 #: core/ui/ui_menus.c core/ui/ui_ook.c
 msgctxt "OOK_TITLE"
 msgid "OOK remote"
-msgstr ""
+msgstr "OOK开关"
 
 #: core/ui/ui_menus.c
 msgctxt "WORD_DUAL_WATCH"
@@ -4662,122 +4662,122 @@ msgstr "旧电台频率"
 #: core/ui/ui_ook.c
 msgctxt "OOK_WHY_FOREIGN"
 msgid "Another firmware's codeplug: not saved"
-msgstr ""
+msgstr "其他固件的码表：未保存"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_WHY_BUSY"
 msgid "Busy saving: try again"
-msgstr ""
+msgstr "正在保存：请重试"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_ROW_EMPTY"
 msgid "(empty)"
-msgstr ""
+msgstr "（空）"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_WHY_NO_BOARD"
 msgid "This radio can't send OOK"
-msgstr ""
+msgstr "本机不能发送OOK"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_BODY_PICK"
 msgid "OK arms for PTT"
-msgstr ""
+msgstr "OK：PTT发送此项"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_BODY_EDIT"
 msgid "# edits or deletes"
-msgstr ""
+msgstr "#：编辑或删除"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_BODY_SENDING"
 msgid "Sending..."
-msgstr ""
+msgstr "发送中..."
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_BODY_CUT"
 msgid "10 s reached: release PTT"
-msgstr ""
+msgstr "已达10秒：请松开PTT"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_BODY_ARMED"
 msgid "PTT sends "
-msgstr ""
+msgstr "PTT发送 "
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_BODY_MAX"
 msgid " (10 s max)"
-msgstr ""
+msgstr " （最长10秒）"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_HINT_LIST"
 msgid "OK arm  # edit  Back"
-msgstr ""
+msgstr "OK选用  #编辑  返回"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_LABEL_FREQ"
 msgid "Frequency"
-msgstr ""
+msgstr "频率"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_LABEL_PROTOCOL"
 msgid "Protocol"
-msgstr ""
+msgstr "类型"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_LABEL_TE"
 msgid "Chip (us)"
-msgstr ""
+msgstr "码元(us)"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_LABEL_BITS"
 msgid "Bits"
-msgstr ""
+msgstr "位数"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_LABEL_CODE"
 msgid "Code"
-msgstr ""
+msgstr "编码"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_ROW_SAVE"
 msgid "Save"
-msgstr ""
+msgstr "保存"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_ROW_DELETE"
 msgid "Delete"
-msgstr ""
+msgstr "删除"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_WHY_FREQ"
 msgid "Pick a remote frequency"
-msgstr ""
+msgstr "请选择列表中的频率"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_WHY_NO_FREQ"
 msgid "No frequency"
-msgstr ""
+msgstr "无频率"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_TOAST_DELETED"
 msgid "Deleted"
-msgstr ""
+msgstr "已删除"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_HINT_EDIT"
 msgid "OK change  Back"
-msgstr ""
+msgstr "OK修改  返回"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_HINT_TRITS"
 msgid "0 1 2=F set  Up/Dn move  OK"
-msgstr ""
+msgstr "0 1 2=F  上/下  OK"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_HINT_BITS"
 msgid "0 1 set  Up/Dn move  OK"
-msgstr ""
+msgstr "0 1  上/下  OK"
 
 #: core/ui/ui_position.c
 msgctxt "POS_LABEL_LATITUDE"

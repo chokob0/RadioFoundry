@@ -3585,7 +3585,7 @@ msgstr "Zones/Canaux reçus"
 #: core/ui/ui_menus.c core/ui/ui_ook.c
 msgctxt "OOK_TITLE"
 msgid "OOK remote"
-msgstr ""
+msgstr "Télécommande OOK"
 
 #: core/ui/ui_menus.c
 msgctxt "WORD_DUAL_WATCH"
@@ -4660,122 +4660,122 @@ msgstr "Ancien codeplug"
 #: core/ui/ui_ook.c
 msgctxt "OOK_WHY_FOREIGN"
 msgid "Another firmware's codeplug: not saved"
-msgstr ""
+msgstr "Codeplug d'un autre firmware : non enregistré"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_WHY_BUSY"
 msgid "Busy saving: try again"
-msgstr ""
+msgstr "Enregistrement en cours : réessayez"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_ROW_EMPTY"
 msgid "(empty)"
-msgstr ""
+msgstr "(vide)"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_WHY_NO_BOARD"
 msgid "This radio can't send OOK"
-msgstr ""
+msgstr "Cette radio ne peut pas émettre en OOK"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_BODY_PICK"
 msgid "OK arms for PTT"
-msgstr ""
+msgstr "OK arme pour le PTT"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_BODY_EDIT"
 msgid "# edits or deletes"
-msgstr ""
+msgstr "# modifie ou supprime"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_BODY_SENDING"
 msgid "Sending..."
-msgstr ""
+msgstr "Émission..."
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_BODY_CUT"
 msgid "10 s reached: release PTT"
-msgstr ""
+msgstr "10 s atteintes : relâchez le PTT"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_BODY_ARMED"
 msgid "PTT sends "
-msgstr ""
+msgstr "Le PTT envoie "
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_BODY_MAX"
 msgid " (10 s max)"
-msgstr ""
+msgstr " (10 s max)"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_HINT_LIST"
 msgid "OK arm  # edit  Back"
-msgstr ""
+msgstr "OK armer  # modif.  Retour"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_LABEL_FREQ"
 msgid "Frequency"
-msgstr ""
+msgstr "Fréquence"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_LABEL_PROTOCOL"
 msgid "Protocol"
-msgstr ""
+msgstr "Protocole"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_LABEL_TE"
 msgid "Chip (us)"
-msgstr ""
+msgstr "Bit (us)"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_LABEL_BITS"
 msgid "Bits"
-msgstr ""
+msgstr "Bits"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_LABEL_CODE"
 msgid "Code"
-msgstr ""
+msgstr "Code"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_ROW_SAVE"
 msgid "Save"
-msgstr ""
+msgstr "Enregistrer"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_ROW_DELETE"
 msgid "Delete"
-msgstr ""
+msgstr "Supprimer"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_WHY_FREQ"
 msgid "Pick a remote frequency"
-msgstr ""
+msgstr "Choisissez une fréquence de télécommande"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_WHY_NO_FREQ"
 msgid "No frequency"
-msgstr ""
+msgstr "Pas de fréquence"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_TOAST_DELETED"
 msgid "Deleted"
-msgstr ""
+msgstr "Supprimée"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_HINT_EDIT"
 msgid "OK change  Back"
-msgstr ""
+msgstr "OK changer  Retour"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_HINT_TRITS"
 msgid "0 1 2=F set  Up/Dn move  OK"
-msgstr ""
+msgstr "0 1 2=F  Haut/Bas  OK"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_HINT_BITS"
 msgid "0 1 set  Up/Dn move  OK"
-msgstr ""
+msgstr "0 1  Haut/Bas  OK"
 
 #: core/ui/ui_position.c
 msgctxt "POS_LABEL_LATITUDE"

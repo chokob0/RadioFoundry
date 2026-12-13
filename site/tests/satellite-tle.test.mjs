@@ -247,8 +247,9 @@ test("accepts bulletin satellites with manually supplied frequency profiles", ()
 		now: new Date("2026-11-14T00:00:00Z"), profiles: [profile],
 	});
 	assert.deepEqual(bundle.profiles, [profile]);
-	assert.throws(() => buildTleBundle(catalog, [99001], { profiles: [] }), /enter valid RX/);
+	assert.throws(() => buildTleBundle(catalog, [99001], { now: new Date("2026-11-14T00:00:00Z"), profiles: [] }),
+		/enter valid RX/);
 	assert.throws(() => buildTleBundle(catalog, [99001], {
-		profiles: [{ ...profile, tx_hz: 1000000000 }],
+		now: new Date("2026-11-14T00:00:00Z"), profiles: [{ ...profile, tx_hz: 1000000000 }],
 	}), /enter valid RX/);
 });

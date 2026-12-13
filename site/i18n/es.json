@@ -2410,7 +2410,7 @@
  "editor.sig.no_audio": "Sin audio aquí",
  "editor.sig.empty": "Sin pasos: el sonido estándar",
  "flash.release.title": "Elegir el firmware",
- "flash.release.intro": "Las versiones de M17Forge para esta radio, la más reciente primero. La imagen se descarga de este sitio y se comprueba con su manifiesto antes de escribir nada.",
+ "flash.release.intro": "La última versión de M17Forge para esta radio. La imagen se descarga de este sitio y se comprueba con su manifiesto antes de escribir nada.",
  "flash.release.loading": "Descargando y comprobando la imagen…",
  "flash.release.failed": "No se pudo obtener la imagen: {error}"
 }

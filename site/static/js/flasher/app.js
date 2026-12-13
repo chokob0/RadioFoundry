@@ -1191,7 +1191,10 @@ function releaseOptions(r) {
 
 function releaseView() {
 	const wrap = h("div", { class: "flasher" });
-	const rels = S.data.releases.filter((x) => x.board === S.radio.id).reverse();	// newest first
+	// the newest release only (5 W and 10 W are two images of it): older ones are on GitHub, not a choice to make here
+	const all = S.data.releases.filter((x) => x.board === S.radio.id);
+	const newest = all.reduce((a, x) => (!a || x.git_time > a.git_time ? x : a), null)?.version;
+	const rels = all.filter((x) => x.version === newest);
 	const optionTexts = (r) => buildOptions().map((o) => {
 		const v = o.values.find((x) => x.id === releaseOptions(r)[o.name]);
 		return v ? [v.title, v.text].filter(Boolean).join(" · ") : null;

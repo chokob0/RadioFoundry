@@ -170,15 +170,15 @@ class SecondLanguage(unittest.TestCase):
 				 r'data-no="[^"]+">English</a>')
 		self.assertRegex(sw, r'href="\.\./\.\./es/radios/index\.html" aria-current="true" lang="es" hreflang="es" '
 				 r'data-hint="[^"]+"[^>]*>Español</a>')
-		self.assertIn('<link rel="alternate" hreflang="en" href="https://radiofoundry.org/radios/">', page)
-		self.assertIn('<link rel="alternate" hreflang="es" href="https://radiofoundry.org/es/radios/">', page)
-		self.assertIn('<link rel="alternate" hreflang="x-default" href="https://radiofoundry.org/radios/">', page)
+		self.assertIn('<link rel="alternate" hreflang="en" href="https://pyopower.github.io/M17Forge/radios/">', page)
+		self.assertIn('<link rel="alternate" hreflang="es" href="https://pyopower.github.io/M17Forge/es/radios/">', page)
+		self.assertIn('<link rel="alternate" hreflang="x-default" href="https://pyopower.github.io/M17Forge/radios/">', page)
 		self.assertIn('<meta property="og:locale" content="es_ES">', page)
 		self.assertIn('lang-switch', self.read("radios/index.html"))
 
 	def test_translated_and_fallback(self):
 		page = self.read("es/index.html")
-		self.assertIn("<title>Inicio · RadioFoundry</title>", page)
+		self.assertIn("<title>Inicio · M17Forge</title>", page)
 		self.assertIn(">Radios (es)</a>", page)
 		self.assertIn(">Features</a>", page)	# not in the catalog: English
 		# links between pages stay in the language

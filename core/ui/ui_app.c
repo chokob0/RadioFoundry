@@ -1508,7 +1508,11 @@ static void quick_activate(int tile)
 		// host simulator). dPMR runs on NXDN's engine: NXDN with the NXDN settings' dPMR on
 		uint32_t feat = ui_svc_features();
 		bool p25 = (feat & UI_FEAT_P25) != 0, nxdn = (feat & UI_FEAT_NXDN) != 0, m17 = CONFIG_M17 && (feat & UI_FEAT_M17) != 0;
+#if CONFIG_DPMR
 		bool dpmr_now = view->ch.mode == RADIO_MODE_NXDN && view->nxdn.dpmr;
+#else
+		bool dpmr_now = false;
+#endif
 		uint8_t to = view->ch.mode == RADIO_MODE_FM ? RADIO_MODE_DMR :
 			view->ch.mode == RADIO_MODE_DMR && p25 ? RADIO_MODE_P25 :
 			(view->ch.mode == RADIO_MODE_DMR || view->ch.mode == RADIO_MODE_P25) && nxdn ? RADIO_MODE_NXDN :

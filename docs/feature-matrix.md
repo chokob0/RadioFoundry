@@ -315,6 +315,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `DPMR` | ● | ● | ● | ● | ○ | ● | ● | ● |
 | `M17` | ○ | ● | ○ | ○ | ○ | ● | ● | ○ |
 | `OOK` | ○ | ● | ○ | ○ | ○ | ● | ○ | ○ |
+| `POCSAG` | ○ | ● | ○ | ○ | ○ | ● | ● | ○ |
 | `AIR_RAW` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `MBE2400` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | Voltage reading (board, no switch) | Battery | Battery | Battery | None | Battery | Battery | Supply | Battery |

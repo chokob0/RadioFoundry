@@ -134,7 +134,10 @@ p25EngineTest: p25EngineTest.c $(CORE)/p25/p25_engine.c $(CORE)/p25/p25_engine.h
 
 # NXDN frames, their FEC and calls through the framer (core/nxdn); the engine on two made-up providers
 NXDN    := $(CORE)/nxdn/nxdn_frame.c $(CORE)/nxdn/nxdn_rx.c $(CORE)/nxdn/nxdn_call.c $(CORE)/nxdn/dpmr_frame.c $(CORE)/nxdn/dpmr_rx.c
-TESTS   += nxdnTest nxdnEngineTest m17EngineTest
+TESTS   += nxdnTest nxdnEngineTest m17EngineTest pocsagTest
+# POCSAG paging (core/pocsag): the code words, pages both ways through the soft modem on a made-up provider
+pocsagTest: pocsagTest.c $(CORE)/pocsag/pocsag.c $(CORE)/pocsag/pocsag_engine.c $(wildcard $(CORE)/pocsag/*.h) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ pocsagTest.c $(CORE)/pocsag/pocsag.c $(CORE)/pocsag/pocsag_engine.c $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c -lm
 TESTS   += nxdnScrambleTest
 nxdnScrambleTest: nxdnScrambleTest.c $(CORE)/nxdn/nxdn_scramble.c $(CORE)/nxdn/nxdn_scramble.h $(CORE)/dmr/ambe/ambeFec.c
 	$(CC) $(CFLAGS) -Wshadow -o $@ nxdnScrambleTest.c $(CORE)/nxdn/nxdn_scramble.c $(CORE)/dmr/ambe/ambeFec.c

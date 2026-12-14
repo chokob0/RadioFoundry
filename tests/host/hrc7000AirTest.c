@@ -302,7 +302,14 @@ static void test_pure(void)
 	p.sym_rate = 2400;
 	CHECK(hrc7000_air_tx_fit(&p) == (AIR_FIT_TX | AIR_FIT_SHAPE_APPROX | AIR_FIT_RATE_DOUBLED));
 	p.sym_rate = 1200;
-	CHECK(hrc7000_air_tx_fit(&p) == 0);
+	CHECK(hrc7000_air_tx_fit(&p) == 0);	// four levels at 1200: no
+	p.levels = 2;
+	p.shape = AIR_SHAPE_NRZ;
+	p.dev_outer_hz = 4500;
+	CHECK(hrc7000_air_tx_fit(&p) == (CONFIG_POCSAG ? (AIR_FIT_TX | AIR_FIT_SHAPE_APPROX | AIR_FIT_RATE_QUAD | AIR_FIT_UNTESTED) : 0u));
+	p.levels = 4;
+	p.shape = AIR_SHAPE_C4FM;
+	p.dev_outer_hz = 1944;
 	p.sym_rate = 4800;
 	p.timing = AIR_TIMING_TDMA;
 	CHECK(hrc7000_air_tx_fit(&p) == 0);

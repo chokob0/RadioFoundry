@@ -494,7 +494,7 @@ void air_framer_tx_start(air_framer_t *fr, uint32_t fit)
 	fr->txc.nsyms = 0;
 	fr->txc.flags = 0;
 	fr->txc.at_slot = 0;
-	fr->tx_double = (fit & AIR_FIT_RATE_DOUBLED) != 0;
+	fr->tx_rep = (fit & AIR_FIT_RATE_QUAD) ? 4u : (fit & AIR_FIT_RATE_DOUBLED) ? 2u : 1u;
 }
 
 uint16_t air_framer_tx_space(const air_framer_t *fr, const hal_air_t *air)
@@ -506,15 +506,15 @@ uint16_t air_framer_tx_space(const air_framer_t *fr, const hal_air_t *air)
 	if (!chunks)
 		return 0;
 	n = (uint16_t)(chunks * air->tx_chunk_syms - fr->txc.nsyms);
-	return fr->tx_double ? n / 2 : n;
+	return (uint16_t)(n / fr->tx_rep);
 }
 
 bool air_framer_tx(air_framer_t *fr, const hal_air_t *air, const uint8_t *syms, uint16_t first, uint16_t nsyms)
 {
 	if (nsyms > air_framer_tx_space(fr, air))
 		return false;
-	for (uint16_t i = 0; i < (fr->tx_double ? 2 * nsyms : nsyms); i++) {
-		air_sym_put(fr->txc.syms, fr->txc.nsyms++, air_sym_get(syms, (uint16_t)(first + (fr->tx_double ? i / 2 : i))));
+	for (uint16_t i = 0; i < fr->tx_rep * nsyms; i++) {
+		air_sym_put(fr->txc.syms, fr->txc.nsyms++, air_sym_get(syms, (uint16_t)(first + i / fr->tx_rep)));
 		if (fr->txc.nsyms == air->tx_chunk_syms) {
 			air->tx_queue(&fr->txc);
 			fr->txc.nsyms = 0;

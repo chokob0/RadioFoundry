@@ -69,6 +69,7 @@ enum {
 	AIR_FIT_NEEDS_SYNC	= 1u << 6,	// receive starts only at a 24-symbol pattern: no late entry on shorter syncs
 	AIR_FIT_TDMA		= 1u << 7,	// slot clock and per-slot keying
 	AIR_FIT_FULL_DUPLEX	= 1u << 8,
+	AIR_FIT_RATE_QUAD	= 1u << 9,	// carries a quarter of the provider's rate: the framer sends each symbol 4 times
 	AIR_FIT_UNTESTED	= 1u << 15,	// from register facts, never checked on air on this board
 };
 

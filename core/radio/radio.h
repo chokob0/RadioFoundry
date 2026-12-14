@@ -43,6 +43,9 @@ typedef struct {
 #include "radio/radio_p25.h"
 #include "radio/radio_nxdn.h"
 #include "radio/radio_m17.h"
+#if CONFIG_POCSAG
+#include "radio/radio_pocsag.h"
+#endif
 #include "ook/ook.h"
 
 typedef enum {
@@ -572,6 +575,9 @@ typedef struct {
 #if CONFIG_M17
 	radio_m17_view_t m17;	// M17 stream voice: the same
 #endif
+#if CONFIG_POCSAG
+	radio_pocsag_view_t pocsag;	// POCSAG (docs/spec/pocsag.md 5)
+#endif
 #if CONFIG_DMR_TRUNK
 	radio_t3_brief_t t3;
 #endif
@@ -720,6 +726,11 @@ enum { RADIO_OOK_OFF, RADIO_OOK_ARMED, RADIO_OOK_SENDING, RADIO_OOK_CUT };
 void radio_req_ook(const ook_mem_t *m);
 #endif
 #if CONFIG_DMR
+#if CONFIG_POCSAG
+// Send text as an alphanumeric page to ric on the POCSAG channel tuned to rx_hz (radio_pocsag.h): false when it can't
+// be queued; refused later (another channel, busy, TX not allowed) nothing goes out
+bool radio_req_pocsag_page(uint32_t ric, const char *text, uint32_t rx_hz);
+#endif
 void radio_req_reply_cancel(void);		// BACK on Home: end the DMR reply window
 // Talk to someone else for now (until the channel changes or radio_req_dmr_target_clear): a typed ID or talkgroup,
 // a codeplug contact, or back to whoever was heard last (their ID for a private call, the talkgroup for a group call).

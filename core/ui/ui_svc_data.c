@@ -11,6 +11,9 @@
 #include "dmr/dmr_data_api.h"
 #include "codeplug/codeplug.h"
 #include "hal_time.h"
+#if CONFIG_POCSAG
+#include "radio/radio.h"
+#endif
 
 static dmrDataMessage_t inbox_message;	// shared by the UI task; too big for its stack
 
@@ -69,6 +72,11 @@ bool ui_svc_msg_delete(uint16_t i)
 
 bool ui_svc_msg_send(uint32_t dst, bool group, const char *text)
 {
+#if CONFIG_POCSAG
+	// On a POCSAG channel a message is a page: the number typed is the pager's RIC (pocsag.md 5)
+	if (CONFIG_POCSAG && ui_svc_view.ch.mode == RADIO_MODE_POCSAG)
+		return !group && radio_req_pocsag_page(dst, text, ui_svc_view.ch.rx_hz);
+#endif
 	// A message to a person asks for the acknowledgment ("Delivered") where its format has one; a group message
 	// can't. The format (ETSI IP text, ETSI short data or TMS) is the radio's setting (dmrDataSettings_t smsFormat)
 	return sms_send(dst, group, text, !group, DMR_SMS_FORMAT_DEFAULT);

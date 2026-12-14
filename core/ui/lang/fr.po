@@ -2413,6 +2413,11 @@ msgid "NXDN IDs go up to 65519"
 msgstr "ID NXDN: 65519 max"
 
 #: core/ui/ui_menus.c
+msgctxt "CHAN_TOAST_POCSAG_RIC_MAX"
+msgid "RICs go up to 2097151"
+msgstr "RIC maximum : 2097151"
+
+#: core/ui/ui_menus.c
 msgctxt "CHAN_TOAST_NO_CHANGES"
 msgid "No changes to save"
 msgstr "Rien à enregistrer"

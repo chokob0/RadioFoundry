@@ -454,6 +454,17 @@ dPMR (Mode 1 voice) runs on the NXDN engine, on radios with NXDN ([Radio referen
 - **On a channel**: make it NXDN (above), then press **OK** on **Rate** until it says dPMR (9600, 4800, dPMR), and save.
 - Your dPMR ID is your DMR ID read as a 7-digit number; PTT calls the TX contact's ID the same way, or all stations.
 
+### POCSAG
+
+POCSAG pages (1200 bit/s) on a channel, on radios with `CONFIG_POCSAG` ([Radio reference](23-radios.md)). Not tried
+on air yet.
+
+- **Make one**: in the channel editor press **OK** on **Mode** until it says **POCSAG**, set the RX frequency, and
+  **RIC** (the pager address, up to 2097151; empty is **All**, every page heard). Save.
+- **Receive**: pages for the RIC (or every page) arrive in **Messages**; the sender shown is the RIC.
+- **Send**: clear **RX only** on the channel first. Then, on that channel, write a message as for DMR: the number you
+  send it to is the pager's RIC. PTT alone sends nothing. Sends simplex on the RX frequency.
+
 ### Leaving the VFO
 
 Press **OK**, **4**, then **OK** on the VFO row again ("Back to channels"). Or pick a zone or channel. A **VFO/MR** key

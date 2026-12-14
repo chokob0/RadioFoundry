@@ -2716,7 +2716,7 @@ static const struct { uint8_t off, len, bit; } ced_fields[CE_ZONES] = {
 // The Mode row's steps, in the order OK goes through them (channel-modes.md 2.4): the plain modes, the air modes, then
 // a kind of its own (a trunked channel). Each is offered where it can run; the step back to the one the channel was
 // opened with restores it as stored (its system, its NAC or RAN), so a slip never costs a channel its mode
-enum { CED_FM, CED_DMR, CED_P25, CED_NXDN, CED_KIND, CED_STEPS };
+enum { CED_FM, CED_DMR, CED_P25, CED_NXDN, CED_POCSAG, CED_KIND, CED_STEPS };
 
 static uint8_t ced_step_of(const channel_t *ch)
 {
@@ -2724,6 +2724,8 @@ static uint8_t ced_step_of(const channel_t *ch)
 		return CED_P25;
 	if (ced_is_nxdn(ch))
 		return CED_NXDN;
+	if (CONFIG_POCSAG && ch->kind == CODEPLUG_KIND_POCSAG)
+		return CED_POCSAG;
 	if (ch->kind != CODEPLUG_KIND_NONE)
 		return CED_KIND;
 	return CONFIG_DMR && ch->mode == RADIO_MODE_DMR ? CED_DMR : CED_FM;
@@ -2747,6 +2749,10 @@ static bool ced_step_ok(uint8_t s, bool listen)
 		return !listen && (orig || (!into && (feats() & UI_FEAT_P25) != 0));
 	case CED_NXDN:
 		return !listen && (orig || (!into && (feats() & UI_FEAT_NXDN) != 0));
+#if CONFIG_POCSAG
+	case CED_POCSAG:
+		return !listen && (orig || (!into && radio_pocsag_fits()));
+#endif
 	default:
 		return !listen && orig;
 	}
@@ -2780,6 +2786,16 @@ static void ced_step_set(channel_t *c, uint8_t s)
 		c->kind = CODEPLUG_KIND_NXDN;
 		c->mode = RADIO_MODE_NXDN;
 		ced_air_default(RADIO_MODE_NXDN);
+	}
+#endif
+#if CONFIG_POCSAG
+	if (s == CED_POCSAG) {
+		// Simplex, receive only until cleared; the ID row is the RIC (0 = every page)
+		c->kind = CODEPLUG_KIND_POCSAG;
+		c->mode = RADIO_MODE_POCSAG;
+		c->rx_only = true;
+		c->tx_hz = c->rx_hz;
+		c->dmr_id = 0;
 	}
 #endif
 }
@@ -2958,6 +2974,15 @@ static void ced_build(void)
 				       (r == CE_CODE && !into) || (r == CE_RATE && nxdn && !into));
 		if (r == CE_CODE || r == CE_RATE ? !air_row : air && (fm_only || (dmr_only && !air_row)))
 			continue;
+		// POCSAG: simplex on its RX frequency, the RIC in the ID row; no tones, width or DMR rows
+		if (CONFIG_POCSAG && ced_ch.kind == CODEPLUG_KIND_POCSAG && r < CE_ZONES &&
+		    !(r == CE_NAME || r == CE_NUMBER || r == CE_MODE || r == CE_RX || r == CE_RX_ONLY || r == CE_ID ||
+		      r == CE_TOT || r == CE_SCAN || (r == CE_POWER && !ced_ch.rx_only)))
+			continue;
+		if (CONFIG_POCSAG && ced_ch.kind == CODEPLUG_KIND_POCSAG && r < CE_ZONES) {
+			ced_rows[ced_n++] = r;
+			continue;
+		}
 		if (!air_row && ((fm_only && dmr) || (tone && listen) || (dmr_only && !dmr) || (r == CE_MODE && !CONFIG_DMR)))
 			continue;
 		// The radio core skips the burst on a board with no TX tone, so no row for it there (a host board
@@ -3172,7 +3197,8 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 		it->flags |= UI_ITEM_TEMP;
 #endif
 	str_copy(it->label, sizeof it->label, r == CE_DMO && ced_is_p25(ch) ? TR(CHAN_LABEL_TALKAROUND, "Talkaround") :
-		r == CE_CODE && ced_is_nxdn(ch) ? "RAN" : tr(labels[r]));
+		r == CE_CODE && ced_is_nxdn(ch) ? "RAN" :
+		r == CE_ID && CONFIG_POCSAG && ch->kind == CODEPLUG_KIND_POCSAG ? "RIC" : tr(labels[r]));
 #if CONFIG_ZONE_SHARE
 	if (r == CE_SHARE && !(feats() & UI_FEAT_ZONE_SHARE))
 		it->flags |= UI_ITEM_DIM;
@@ -3303,6 +3329,8 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 	case CE_ID:
 		if (ch->dmr_id != 0)
 			sb_u32(&b, ch->dmr_id, 1);
+		else if (CONFIG_POCSAG && ch->kind == CODEPLUG_KIND_POCSAG)
+			sb_str(&b, TR(QUICK_VALUE_ALL, "All"));		// every page heard
 		else
 			sb_str(&b, TR(CHAN_VALUE_RADIO_DEFAULT, "Radio's"));
 		break;
@@ -3628,8 +3656,14 @@ static void ced_commit(void)
 			return;
 		}
 #endif
+#if CONFIG_POCSAG
+		if (ced_len > 0 && c->kind == CODEPLUG_KIND_POCSAG && ced_val > (int32_t)POCSAG_PAGE_RIC_MAX) {
+			ui_toast(TR(CHAN_TOAST_POCSAG_RIC_MAX, "RICs go up to 2097151"));
+			return;
+		}
+#endif
 		if (ced_len > 0)
-			c->dmr_id = (uint32_t)ced_val;	// 0 = the radio's
+			c->dmr_id = (uint32_t)ced_val;	// 0 = the radio's (POCSAG: every page)
 		break;
 #if CONFIG_P25 || CONFIG_NXDN
 	case CE_CODE:

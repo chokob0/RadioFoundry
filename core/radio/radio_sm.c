@@ -164,7 +164,7 @@ static bool m17_restore_ok(void)
 static inline bool air_mode(uint8_t mode)
 {
 	return (CONFIG_P25 && mode == RADIO_MODE_P25) || (CONFIG_NXDN && mode == RADIO_MODE_NXDN) ||
-	       (CONFIG_M17 && mode == RADIO_MODE_M17);
+	       (CONFIG_M17 && mode == RADIO_MODE_M17) || (CONFIG_POCSAG && mode == RADIO_MODE_POCSAG);
 }
 // What a scan stop hears of an air mode's call (air_heard)
 enum { AIR_HEARD_NONE, AIR_HEARD_PENDING, AIR_HEARD_PLAYED, AIR_HEARD_OTHER };
@@ -825,7 +825,7 @@ static bool parked(const channel_t *ch)
 	if (ch->kind == CODEPLUG_KIND_DMR_AES)
 		return ch->mode != RADIO_MODE_DMR;
 	return ch->kind != CODEPLUG_KIND_DMR_TRUNK && ch->mode != RADIO_MODE_P25 && ch->mode != RADIO_MODE_NXDN &&
-	       ch->mode != RADIO_MODE_M17;
+	       ch->mode != RADIO_MODE_M17 && !(CONFIG_POCSAG && ch->mode == RADIO_MODE_POCSAG);
 }
 
 // Channel number from the codeplug as the radio runs it: the mode module of its kind takes it
@@ -839,6 +839,9 @@ static bool channel_read(uint16_t number, channel_t *ch)
 #endif
 #if CONFIG_NXDN
 	radio_nxdn_take(ch);
+#endif
+#if CONFIG_POCSAG
+	radio_pocsag_take(ch);
 #endif
 	return true;
 }
@@ -1708,7 +1711,8 @@ static uint8_t tx_check(const radio_sm_t *sm)
 		return TXDENY_RX_ONLY;
 	}
 	if (ch->mode == RADIO_MODE_DMR ? !CONFIG_DMR : ch->mode == RADIO_MODE_P25 ? !CONFIG_P25 :
-	    ch->mode == RADIO_MODE_NXDN ? !CONFIG_NXDN : ch->mode == RADIO_MODE_M17 ? !CONFIG_M17 : !CONFIG_FM) {
+	    ch->mode == RADIO_MODE_NXDN ? !CONFIG_NXDN : ch->mode == RADIO_MODE_M17 ? !CONFIG_M17 :
+	    ch->mode == RADIO_MODE_POCSAG ? !CONFIG_POCSAG : !CONFIG_FM) {
 		return TXDENY_MODE;
 	}
 	if (!trunk && !board_in_band(ch->tx_hz, true)) {
@@ -6232,6 +6236,27 @@ static void aprs_rf_service(radio_sm_t *sm, const radio_status_t *st, uint32_t n
 static inline void aprs_rf_abort(radio_sm_t *sm, uint32_t now_ms) { (void)sm; (void)now_ms; }
 #endif
 
+#if CONFIG_POCSAG
+// A page from the message composer, for the POCSAG channel it was written on: keyed as a transmission of the channel
+// (tx_check: TX allowed, band, inhibit), its page staged for the engine's tx_prepare
+static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz);
+static void pocsag_page_request(radio_sm_t *sm, const radio_req_t *req, bool busy, uint32_t now_ms)
+{
+	if (sm->view.ch.mode != RADIO_MODE_POCSAG || req->arg2 != sm->view.ch.rx_hz || busy || sm->ptt ||
+	    sm->power_off_req || sm->air_tx || sm->view.state != RS_IDLE || sm->view.scan || dual_running(sm) ||
+	    tx_check(sm) != TXDENY_NONE || !radio_pocsag_stage((uint32_t)req->arg, radio_pocsag_text())) {
+		sm->view.pocsag.refused++;
+	} else {
+		air_key(sm, now_ms, sm->view.ch.tx_hz);
+		if (sm->view.state == RS_TX)
+			sm->view.pocsag.sent++;
+		else
+			sm->view.pocsag.refused++;
+	}
+	changed(sm);
+}
+#endif
+
 #if CONFIG_OOK
 // OOK remote controls (core/ook, docs/spec/ook.md). Armed from the OOK screen, PTT leaves the channel for the memory's
 // frequency and sends its frame over and over on the lowest power until PTT is up, OOK_TX_MAX_MS at most: past it the
@@ -6348,6 +6373,7 @@ static void ook_service(radio_sm_t *sm, uint32_t now_ms)
 		beep(sm, BEEP_TX_DENY);
 	}
 }
+
 
 static void ook_request(radio_sm_t *sm, const radio_req_t *req)
 {
@@ -6832,8 +6858,20 @@ static bool m17_now(const radio_sm_t *sm)
 }
 #endif
 
+#if CONFIG_POCSAG
+// POCSAG is the mode whose engine runs, or the channel's
+static bool pocsag_now(const radio_sm_t *sm)
+{
+	return radio_pocsag_running() || sm->view.ch.mode == RADIO_MODE_POCSAG;
+}
+#endif
+
 static const radio_air_ops_t *air_ops(const radio_sm_t *sm)
 {
+#if CONFIG_POCSAG
+	if (pocsag_now(sm))
+		return &radio_pocsag_air;
+#endif
 #if CONFIG_M17
 	if (m17_now(sm))
 		return &radio_m17_air;
@@ -6864,12 +6902,19 @@ static bool air_running(void)
 #if CONFIG_M17
 	on = on || radio_m17_running();
 #endif
+#if CONFIG_POCSAG
+	on = on || radio_pocsag_running();
+#endif
 	return on;
 }
 
 // The engine's view into the radio view. True when it changed
 static bool air_poll(radio_sm_t *sm)
 {
+#if CONFIG_POCSAG
+	if (pocsag_now(sm))
+		return radio_pocsag_poll(&sm->view.pocsag, sm->led_now);
+#endif
 #if CONFIG_M17
 	if (m17_now(sm)) {
 		return radio_m17_poll(&sm->view.m17);
@@ -6890,6 +6935,10 @@ static bool air_poll(radio_sm_t *sm)
 // A call on the channel (our NAC or RAN): it shows as a reception, whether or not it plays
 static bool air_rx(const radio_sm_t *sm)
 {
+#if CONFIG_POCSAG
+	if (pocsag_now(sm))
+		return sm->view.pocsag.rx;
+#endif
 #if CONFIG_M17
 	if (m17_now(sm)) {
 		return (sm->view.m17.flags & RADIO_M17_RX) != 0;
@@ -6913,6 +6962,11 @@ static bool air_rx(const radio_sm_t *sm)
 static uint8_t air_heard(const radio_sm_t *sm)
 {
 	bool rx = false, played = false, pending = false;
+#if CONFIG_POCSAG
+	if (pocsag_now(sm)) {
+		rx = played = sm->view.pocsag.rx;	// a page for us stops a scan, as a call that plays
+	} else
+#endif
 #if CONFIG_M17
 	if (m17_now(sm)) {
 		rx = (sm->view.m17.flags & RADIO_M17_RX) != 0;
@@ -6943,6 +6997,13 @@ static uint8_t air_heard(const radio_sm_t *sm)
 // On an air mode's channel, the board in its digital mode and tuned: the engine starts (dmr_end stopped any before)
 static void air_begin(radio_sm_t *sm)
 {
+#if CONFIG_POCSAG
+	if (sm->view.ch.mode == RADIO_MODE_POCSAG) {
+		radio_pocsag_begin(&sm->view.ch, air_number(sm));
+		radio_pocsag_poll(&sm->view.pocsag, sm->led_now);
+		return;
+	}
+#endif
 #if CONFIG_M17
 	if (sm->view.ch.mode == RADIO_MODE_M17) {
 		radio_m17_begin(&sm->view.ch, air_number(sm));
@@ -6975,6 +7036,10 @@ static void air_stop(radio_sm_t *sm)
 #endif
 #if CONFIG_M17
 	radio_m17_end();
+#endif
+#if CONFIG_POCSAG
+	radio_pocsag_end();
+	memset(&sm->view.pocsag, 0, sizeof(sm->view.pocsag));
 #endif
 	if (sm->air_keyed) {
 		sm->air_keyed = false;
@@ -7046,6 +7111,10 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
 // The settings sent while it transmitted (RREQ_P25_SET, RREQ_NXDN_SET): the engine takes them now
 static void air_apply(radio_sm_t *sm)
 {
+#if CONFIG_POCSAG
+	if (pocsag_now(sm))
+		return;
+#endif
 #if CONFIG_M17
 	if (m17_now(sm)) {
 		return;		// radio_m17_poll takes the settings when it can
@@ -9784,6 +9853,9 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 	case RREQ_SPLIT: split_request(sm, req, busy, now_ms); break;
 #if CONFIG_OOK
 	case RREQ_OOK: ook_request(sm, req); break;
+#endif
+#if CONFIG_POCSAG
+	case RREQ_POCSAG_PAGE: pocsag_page_request(sm, req, busy, now_ms); break;
 #endif
 	case RREQ_RETUNE:	// a board that applies its reference trim when it tunes (hal_radio_t.ref_trim)
 		sm->retune_due = true;	// radio_sm_poll: once the trim stops changing

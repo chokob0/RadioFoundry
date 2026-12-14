@@ -375,6 +375,9 @@ static void test_fit(void)
 	q = p;
 	q.sym_rate = 1200;
 	CHECK(hrc6000_air_fit(&q) == 0);
+	q.levels = 2;		// two levels at 1200 (POCSAG): each bit four symbols at 4800
+	CHECK(hrc6000_air_fit(&q) == (CONFIG_POCSAG ? (AIR_FIT_TX | AIR_FIT_RATE_QUAD | AIR_FIT_UNTESTED |
+		(hrc6000_air_fit(&q) & (AIR_FIT_SHAPE_APPROX | AIR_FIT_DEV_APPROX))) : 0u));
 	q = p;
 	q.timing = AIR_TIMING_TDMA;
 	CHECK(hrc6000_air_fit(&q) == 0);

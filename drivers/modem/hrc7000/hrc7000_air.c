@@ -55,6 +55,9 @@ uint32_t hrc7000_air_tx_fit(const air_profile_t *p)
 	uint32_t f = AIR_FIT_TX;
 	if (p->sym_rate == 2400u) {
 		f |= AIR_FIT_RATE_DOUBLED | AIR_FIT_SHAPE_APPROX;	// the pulse filter is the 4800 one
+	} else if (CONFIG_POCSAG && p->sym_rate == 1200u && p->levels == 2) {
+		// Two-level only (POCSAG): each bit four symbols at 4800, the outer level, so the pulse only rounds the edges
+		f |= AIR_FIT_RATE_QUAD | AIR_FIT_SHAPE_APPROX | AIR_FIT_UNTESTED;
 	} else if (p->sym_rate != 4800u) {
 		return 0;
 	}

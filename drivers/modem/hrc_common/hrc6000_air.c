@@ -163,6 +163,10 @@ uint32_t hrc6000_air_fit(const air_profile_t *p)
 		}
 	} else if (p->sym_rate == 2400) {
 		f = AIR_FIT_TX | AIR_FIT_RATE_DOUBLED;	// receive at half rate never synced reliably
+	} else if (CONFIG_POCSAG && p->sym_rate == 1200 && p->levels == 2) {
+		// Two-level only (POCSAG): each bit four symbols at 4800, the outer level, so the pulse only rounds the edges.
+		// Receive is the soft modem's (hrc6000_air_fit_tap)
+		f = AIR_FIT_TX | AIR_FIT_RATE_QUAD | AIR_FIT_UNTESTED;
 	} else {
 		return 0;
 	}

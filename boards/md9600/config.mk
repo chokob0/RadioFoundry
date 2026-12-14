@@ -71,5 +71,8 @@ BOARD_NOT_WRITTEN += RX_EXT	# no receive range in its chip documents (a PLL and 
 # (built and stack-checked only). Its room: the USB network
 # adapter and the DMR IP gateway that needs it are off (with them the RAM runs short)
 CONFIG_M17 ?= y
+# M17Forge: POCSAG paging channels (docs/spec/pocsag.md): pages to the message inbox, messages sent as pages. The
+# engine borrows the DMR vocoder's memory while it runs. NOT YET TRIED ON AIR (host tests only)
+CONFIG_POCSAG ?= y
 CONFIG_DMR_IP_GATEWAY ?= n
 CONFIG_USB_NETWORK ?= n

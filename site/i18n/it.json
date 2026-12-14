@@ -2168,6 +2168,7 @@
  "editor.problem.t3_net_range": "Il NET deve essere tra 0 e {max} per questo modello di rete.",
  "editor.problem.t3_ctrl_extra": "Più di {max} canali di controllo: la radio cerca sui primi {max}.",
  "editor.problem.p25_nac_repeat": "F7F è un NAC da ripetitore, mai da radio: la radio usa 293.",
+ "editor.problem.mode_pocsag_ric": "Il RIC POCSAG arriva al massimo a 2097151.",
  "editor.problem.p25_nac_any_tx": "F7E e F7F non si possono inviare: la radio invia il NAC RX.",
  "editor.problem.p25_unit_long": "L'ID unità P25 supera {max}: verifica che il sistema accetti un ID così lungo.",
  "editor.problem.p25_tg_range": "Un gruppo P25 va da 1 a 65535: l'ID di questo contatto chiama il gruppo 1.",

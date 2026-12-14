@@ -23,6 +23,9 @@
 #include "storage/storage.h"
 #include "codeplug/codeplug.h"
 #include "codeplug/codeplug_kv.h"
+#if CONFIG_POCSAG
+#include "codeplug/codeplug_tag.h"
+#endif
 #include "radio/radio_keys.h"
 #include "dmr/dmr_emergency.h"	// the emergency tone (Settings > Sound); stubs without CONFIG_DMR_EMERGENCY
 #include "hal_time.h"
@@ -1305,6 +1308,21 @@ static bool air_conv_save(uint16_t number, uint16_t from, const channel_t *ch, c
 // use is decided here on the UI task: the job runs on the housekeeping task, which must not touch ui_svc_view. A copy
 // of a channel of a kind takes its source's tag (job.id: the source); a plain channel in P25 or NXDN becomes a stored
 // one of that kind
+#if CONFIG_POCSAG
+// A POCSAG channel: the base record in its safe stand-in shape (DMR, receive only, simplex; the RIC in its ID), then
+// the tag, which has no parameter block; its TX flag says whether the channel may send pages (channel-modes.md 2.3)
+static bool pocsag_save(uint16_t number, const channel_t *ch)
+{
+	channel_t base = *ch;
+	base.mode = RADIO_MODE_DMR;
+	base.rx_only = true;
+	base.tx_hz = base.rx_hz;
+	codeplug_tag_t t = { .kind = CODEPLUG_KIND_POCSAG, .system = CODEPLUG_SYSTEM_NONE,
+			     .flags = ch->rx_only ? 0u : CODEPLUG_TAG_TX };
+	return codeplug_set_channel(number, &base) && codeplug_tag_write(number, base.name, &t, NULL, 0);
+}
+#endif
+
 static void write_channel_job(void *ctx)
 {
 	(void)ctx;
@@ -1313,6 +1331,12 @@ static void write_channel_job(void *ctx)
 	bool done = false;
 #if CONFIG_P25 || CONFIG_NXDN
 	done = job.air_set && air_conv_save(job.channel, from, &job.now, &job.air, &ok);
+#endif
+#if CONFIG_POCSAG
+	if (!done && job.now.kind == CODEPLUG_KIND_POCSAG) {
+		ok = pocsag_save(job.channel, &job.now);
+		done = true;
+	}
 #endif
 	if (!done && !air_save_now(job.channel, &job.now, &ok))
 		ok = codeplug_set_channel(job.channel, &job.now) &&

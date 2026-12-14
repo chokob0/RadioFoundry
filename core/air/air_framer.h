@@ -91,7 +91,7 @@ typedef struct {
 	uint32_t t_sym;			// time of the symbol in hand
 	air_framer_stats_t stats;
 	// Transmit: the chunk being filled
-	bool tx_double;			// each symbol goes out twice (a profile at half the provider's rate)
+	uint8_t tx_rep;			// each symbol goes out this often: 2 (AIR_FIT_RATE_DOUBLED), 4 (_QUAD), else 1
 	air_tx_chunk_t txc;
 } air_framer_t;
 

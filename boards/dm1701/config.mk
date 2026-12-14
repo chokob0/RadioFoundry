@@ -16,6 +16,9 @@ CONFIG_APRS_IGATE ?= n
 # (built and stack-checked only). Its room: the USB network
 # adapter and the DMR IP gateway that needs it are off (with them the RAM runs short)
 CONFIG_M17 ?= y
+# M17Forge: POCSAG paging channels (docs/spec/pocsag.md): pages to the message inbox, messages sent as pages. The
+# engine borrows the DMR vocoder's memory while it runs. NOT YET TRIED ON AIR (host tests only)
+CONFIG_POCSAG ?= y
 # M17Forge: OOK remote controls (Tools > OOK remote): the board family's TX supply pin keys the carrier
 # (PIN_PA_EN1, radio_uvf.c). NOT YET TRIED ON THIS RADIO (built only)
 CONFIG_OOK ?= y

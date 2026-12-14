@@ -74,6 +74,9 @@ static radio_p25_settings_t pending_p25;	// radio_req_p25_settings -> the radio 
 #if CONFIG_NXDN
 static radio_nxdn_settings_t pending_nxdn;	// radio_req_nxdn_settings -> the radio task, under view_lock
 #endif
+#if CONFIG_POCSAG
+static char pending_page[POCSAG_PAGE_TEXT_MAX + 1];	// radio_req_pocsag_page -> the radio task, under view_lock
+#endif
 #if CONFIG_OOK
 static ook_mem_t pending_ook;		// radio_req_ook -> the radio task, under view_lock
 #endif
@@ -305,6 +308,15 @@ static void radio_task(void *arg)
 					n = pending_nxdn;
 					xSemaphoreGive(view_lock);
 					radio_nxdn_set_settings(&n);
+					radio_sm_request(&sm, &req, hal_millis());
+#endif
+#if CONFIG_POCSAG
+				} else if (req.type == RREQ_POCSAG_PAGE) {
+					char text[POCSAG_PAGE_TEXT_MAX + 1];
+					xSemaphoreTake(view_lock, portMAX_DELAY);
+					memcpy(text, pending_page, sizeof text);
+					xSemaphoreGive(view_lock);
+					radio_pocsag_set_text(text);
 					radio_sm_request(&sm, &req, hal_millis());
 #endif
 #if CONFIG_OOK
@@ -804,6 +816,21 @@ void radio_req_nxdn_settings(const radio_nxdn_settings_t *s)
 	pending_nxdn = *s;
 	xSemaphoreGive(view_lock);
 	post(RREQ_NXDN_SET, 0, pdMS_TO_TICKS(50));
+}
+#endif
+
+#if CONFIG_POCSAG
+bool radio_req_pocsag_page(uint32_t ric, const char *text, uint32_t rx_hz)
+{
+	radio_req_t req = { .type = RREQ_POCSAG_PAGE, .arg = (int32_t)ric, .arg2 = rx_hz };
+
+	if (view_lock == NULL || requests == NULL || ric > POCSAG_PAGE_RIC_MAX || text == NULL || text[0] == '\0')
+		return false;
+	xSemaphoreTake(view_lock, portMAX_DELAY);
+	strncpy(pending_page, text, POCSAG_PAGE_TEXT_MAX);
+	pending_page[POCSAG_PAGE_TEXT_MAX] = '\0';
+	xSemaphoreGive(view_lock);
+	return send(&req, pdMS_TO_TICKS(50));
 }
 #endif
 

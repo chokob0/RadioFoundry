@@ -2168,6 +2168,7 @@
  "editor.problem.t3_net_range": "The NET must be between 0 and {max} for this network model.",
  "editor.problem.t3_ctrl_extra": "More than {max} control channels: the radio hunts the first {max}.",
  "editor.problem.p25_nac_repeat": "F7F is a repeater's NAC, never a radio's: the radio uses 293.",
+ "editor.problem.mode_pocsag_ric": "A POCSAG RIC goes up to 2097151.",
  "editor.problem.p25_nac_any_tx": "F7E and F7F can't be sent: the radio sends the RX NAC.",
  "editor.problem.p25_unit_long": "The P25 unit ID is above {max}: check that the system takes an ID this long.",
  "editor.problem.p25_tg_range": "A P25 talk group is 1 to 65535: this contact's ID calls talk group 1.",

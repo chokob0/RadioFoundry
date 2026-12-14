@@ -358,6 +358,10 @@
 #define CONFIG_DPMR			0
 #endif
 // OOK remote controls (core/ook, docs/spec/ook.md)
+// POCSAG paging (core/pocsag, docs/spec/pocsag.md); runs on the air interface
+#ifndef CONFIG_POCSAG
+#define CONFIG_POCSAG			0
+#endif
 #ifndef CONFIG_OOK
 #define CONFIG_OOK			0
 #endif

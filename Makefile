@@ -133,6 +133,9 @@ endif
 ifeq ($(CONFIG_NXDN),y)
 CORE_DIRS += core/nxdn
 endif
+ifeq ($(CONFIG_POCSAG),y)
+CORE_DIRS += core/pocsag
+endif
 ifeq ($(CONFIG_OOK),y)
 CORE_DIRS += core/ook
 endif

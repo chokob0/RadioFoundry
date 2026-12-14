@@ -15,6 +15,14 @@ wrong.
 copied files or functions), follow [FORKING.md](FORKING.md): keep `LICENSE`, `AUTHORS` and every SPDX and copyright
 line, add the user's copyright below ours, never in place of it, and tell the user so.
 
+## M17Forge
+
+M17Forge is a fork of RadioFoundry, **GPL-3.0-or-later as a whole** ([COPYING](COPYING)); RadioFoundry's files stay MIT
+([LICENSE](LICENSE)). Rule 1 (clean room) below is RadioFoundry's and does not bind this fork: GPL-3-compatible code
+may be read and brought in, with every SPDX line, copyright notice and author's credit kept, a new file from GPL code
+headed `// SPDX-License-Identifier: GPL-3.0-or-later` with its authors' copyright lines. Never move GPL-derived code
+into a file whose header says MIT. Proprietary code (vendor firmware, disassembly, the AMBE codec) stays out as before.
+
 ## Hard rules
 
 1. **Clean room.** Never open, read, search or copy another radio firmware's source (the aftermarket firmware,

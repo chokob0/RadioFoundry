@@ -5557,7 +5557,7 @@ static uint16_t about_max;	// the largest first line (from the last draw)
 // the labels, and 35 for a translation's longer ones). A fixed size cut the last lines off where the lists are long.
 // The support info: the source and image lines and six hardware lines of a label and up to 30 characters
 // (a board with more loses the last license lines, not the support info)
-#define ABOUT_TEXT_MAX (352u + /* M17Forge: +18 "Based on RadioFoundry", +27 its repo */ RFOUNDRY_ABOUT_LIST_BYTES + (CONFIG_FONT_AA ? 32u : 0u) + (CONFIG_LANG_ZH ? 48u : 0u) + \
+#define ABOUT_TEXT_MAX (380u + /* M17Forge: +18 "Based on RadioFoundry", +27 its repo, +28 the GPL line */ RFOUNDRY_ABOUT_LIST_BYTES + (CONFIG_FONT_AA ? 32u : 0u) + (CONFIG_LANG_ZH ? 48u : 0u) + \
 	(CONFIG_SUPPORT_INFO ? 352u : 0u))
 
 #if CONFIG_SUPPORT_INFO
@@ -5639,7 +5639,7 @@ static const char *about_text(void)
 	about_support(&b);
 #endif
 	sb_str(&b, TR(ABOUT_BODY_LICENSE, "License: "));
-	sb_str(&b, "MIT, (c) 2026 The RadioFoundry Authors\n");
+	sb_str(&b, "GPL-3.0-or-later (M17Forge)\nMIT, (c) 2026 The RadioFoundry Authors\n");
 	// The authors (the copyright line above) are everyone who has contributed: too many to list here, so the page
 	// names the maintainers (AUTHORS) and says where the contributors are listed. One maintainer per line, in AUTHORS
 	// order: a comma-joined list wraps mid-name on every display

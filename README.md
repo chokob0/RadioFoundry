@@ -70,9 +70,13 @@ gateway are off on the radios above. Everything else follows RadioFoundry and it
 
 ## Licenses and reports
 
-RadioFoundry's code and M17Forge's own code are MIT. Codec 2 ([third_party/codec2](third_party/codec2)) is LGPL 2.1
+**M17Forge as a whole is GPL-3.0-or-later** ([COPYING](COPYING)), since v26.12.5: that lets it carry GPL code such
+as other projects' digital modes. Each file keeps the license its SPDX line names: RadioFoundry's files stay MIT
+([LICENSE](LICENSE), copyright The RadioFoundry Authors), and so do the files M17Forge wrote before the change; new
+GPL files say so in their header. Codec 2 ([third_party/codec2](third_party/codec2)) is LGPL 2.1
 ([LICENSES/LGPL-2.1-only.txt](LICENSES/LGPL-2.1-only.txt)): its source, with our changes, is in that submodule, so you
-can rebuild and relink the firmware with your own copy. Images never contain the AMBE codec: the installer keeps the
+can rebuild and relink the firmware with your own copy. RadioFoundry's clean-room rule ([docs/CLEANROOM.md](docs/CLEANROOM.md))
+does not bind M17Forge: GPL code may come in with every notice and its authors' credit kept. Images never contain the AMBE codec: the installer keeps the
 one already in your radio.
 
 Report M17Forge problems [here](https://github.com/pyopower/M17Forge/issues), not to RadioFoundry. The text below is

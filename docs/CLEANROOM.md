@@ -1,5 +1,10 @@
 <!-- SPDX-License-Identifier: MIT -->
 
+
+> **M17Forge:** this fork is GPL-3.0-or-later as a whole ([COPYING](../COPYING)), and this page's rules are
+> RadioFoundry's: in M17Forge, GPL-3-compatible code may be read and brought in with its notices and credits kept
+> ([AGENTS.md](../AGENTS.md)). Proprietary code and disassembly stay out.
+
 # Clean-room rules
 
 Some of RadioFoundry's authors also worked on a popular alternative aftermarket firmware for these radios ("the aftermarket firmware" in these docs), whose license forbids commercial use. RadioFoundry is a separate project, not a fork or a successor. None of the aftermarket firmware's code, or code derived from it, may enter this repository or its history. These rules say how the work is split so that holds.

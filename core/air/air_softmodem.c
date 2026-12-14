@@ -29,6 +29,9 @@
 // A fit's error: 256 x the mean square distance of the samples from the fitted line, in symbol levels. 92 is 0.6
 // of a level RMS, where slicing already fails often: a sync worse than that gives no timing worth taking
 #define Q_MAX		92
+// A two-level Gaussian pulse (GMSK) reaches the discriminator already smoothed, and its two levels are six units
+// apart: its fit may be worse before a symbol's sign is in doubt
+#define Q_MAX_GMSK	180
 #define LVL_NOM		(LINE_LVL * 256)
 #define LVL_MAX		(LVL_NOM * 3 / 2)
 #define LVL_MIN_KNOWN	(LVL_NOM * 7 / 12)	// as the framer's limits
@@ -158,7 +161,9 @@ bool air_softmodem_rx_open(air_softmodem_t *m, const air_profile_t *p, uint32_t 
 	m->den = den;
 	// The integrate and dump over a symbol is the receive filter the C4FM pulse is made for, and close to a matched
 	// one for a 2-level square pulse. A root raised cosine or Gaussian pulse gets a shorter one: it only smooths
-	m->box = (p->shape == AIR_SHAPE_C4FM || p->shape == AIR_SHAPE_NRZ) ? SPS : 3;
+	// A two-level Gaussian pulse is taken as it comes (no box): a sum would blur its short sync transitions
+	m->box = (p->shape == AIR_SHAPE_C4FM || p->shape == AIR_SHAPE_NRZ) ? SPS :
+		 (p->levels == 2 && p->shape == AIR_SHAPE_GAUSS) ? 1 : 3;
 	m->gain_known = counts_per_khz != 0;
 	if (m->gain_known) {
 		// The outer symbol (dev_outer_hz) to 3 x LINE_LVL, after the sum over box samples
@@ -435,6 +440,7 @@ static bool sync_may_end(const air_softmodem_t *m)
 // One filtered sample v (summed input counts, before the gain) into the line; t_us as emit's
 static void filtered(air_softmodem_t *m, int32_t v, uint32_t t_us)
 {
+	uint16_t q_max = m->box == 1 ? Q_MAX_GMSK : Q_MAX;
 	int32_t y = fxp_clamp(fxp_scale16(v, m->gain), -127, 127);
 	unsigned at = m->line_at, ph = m->phase;
 	unsigned steps = ((unsigned)m->steps[ph] << 1 | (unsigned)(y > m->line[at >= SPS ? at - SPS : at + LINE - SPS])) & 0xFFFFu;
@@ -455,7 +461,7 @@ static void filtered(air_softmodem_t *m, int32_t v, uint32_t t_us)
 	// near side is the sample before, fitted now if it was not then
 	if (!m->hold && (m->cand_q != Q_NONE || (sync_may_end(m) && gate(m, steps)))) {
 		q = search(m, 0, &which, &lvl, &off);
-		if (!m->fitted && q <= Q_MAX) {
+		if (!m->fitted && q <= q_max) {
 			uint8_t w;
 			int16_t l, o;
 
@@ -478,7 +484,7 @@ static void filtered(air_softmodem_t *m, int32_t v, uint32_t t_us)
 		} else {
 			commit(m, 1, q);
 		}
-	} else if (q <= Q_MAX) {
+	} else if (q <= q_max) {
 		m->cand_prev_q = m->last_q;
 		m->cand_q = q;
 		m->cand_sync = which;

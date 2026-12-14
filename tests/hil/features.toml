@@ -118,6 +118,12 @@ spec = "docs/spec/ook.md"
 source = ["core/ook", "core/ui/ui_ook.c", "core/radio/radio_sm.c"]
 planned_tests = ["tests/hil/test_ook.py::test_ook_frame"]
 
+[feature.dstar]
+switch = "DSTAR"
+spec = "docs/spec/dstar.md"
+source = ["core/dstar", "core/radio/radio_dstar.c", "core/radio/radio_dstar.h"]
+planned_tests = ["tests/hil/test_dstar.py::test_dstar_voice"]
+
 [feature.pocsag]
 switch = "POCSAG"
 spec = "docs/spec/pocsag.md"

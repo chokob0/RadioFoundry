@@ -1205,6 +1205,12 @@ static void draw_talk(const radio_view_t *v, bool label_first)
 		sb_str(&b, GLYPH_ARROW " ");
 		sb_str(&b, v->m17.tx_dst[0] ? v->m17.tx_dst : "@ALL");
 #endif
+#if CONFIG_DSTAR
+	} else if (v->ch.mode == RADIO_MODE_DSTAR) {
+		// Where PTT goes: UR
+		sb_str(&b, GLYPH_ARROW " ");
+		sb_str(&b, v->dstar.tx_ur[0] ? v->dstar.tx_ur : "CQCQCQ");
+#endif
 #if CONFIG_NXDN
 	} else if (v->ch.mode == RADIO_MODE_NXDN && v->nxdn.dpmr) {
 		// dPMR: the ID called, as its dial string ("*******" the all call)
@@ -2203,6 +2209,14 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
 		c->played = (v->m17.flags & RADIO_M17_PLAYED) != 0;
 		c->src_cs = v->m17.src;
 		c->dst_cs = v->m17.dst;
+		return true;
+	}
+#endif
+#if CONFIG_DSTAR
+	if (v->ch.mode == RADIO_MODE_DSTAR && (v->dstar.flags & RADIO_DSTAR_RX) != 0) {
+		c->played = (v->dstar.flags & RADIO_DSTAR_PLAYED) != 0;
+		c->src_cs = v->dstar.src[0] ? v->dstar.src : "?";
+		c->dst_cs = "CQCQCQ";
 		return true;
 	}
 #endif

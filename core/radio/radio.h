@@ -46,6 +46,7 @@ typedef struct {
 #if CONFIG_POCSAG
 #include "radio/radio_pocsag.h"
 #endif
+#include "radio/radio_dstar.h"
 #include "ook/ook.h"
 
 typedef enum {
@@ -577,6 +578,9 @@ typedef struct {
 #endif
 #if CONFIG_POCSAG
 	radio_pocsag_view_t pocsag;	// POCSAG (docs/spec/pocsag.md 5)
+#endif
+#if CONFIG_DSTAR
+	radio_dstar_view_t dstar;	// D-STAR DV voice: as M17's
 #endif
 #if CONFIG_DMR_TRUNK
 	radio_t3_brief_t t3;

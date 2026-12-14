@@ -143,3 +143,7 @@ site/tests/stocklayouts.test.mjs a build named by its stock file in a comment
 
 # One section of a generic doc that names radios on purpose (owner-approved): path#anchor, that section only.
 docs/spec/sfr.md#6-known-issues-by-radio the per-radio known issues of the experimental standalone SFR
+
+# M17Forge's own release: the radios it builds images for and the notes of each release.
+.github/workflows/m17forge-release.yml M17Forge's release builds one image for each of its radios
+.github/release-notes/* M17Forge's release notes say which radios got what

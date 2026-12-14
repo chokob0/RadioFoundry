@@ -136,6 +136,9 @@ endif
 ifeq ($(CONFIG_POCSAG),y)
 CORE_DIRS += core/pocsag
 endif
+ifeq ($(CONFIG_DSTAR),y)
+CORE_DIRS += core/dstar
+endif
 ifeq ($(CONFIG_OOK),y)
 CORE_DIRS += core/ook
 endif
@@ -484,7 +487,7 @@ endif
 OPT_HOT ?= -O2
 HOT_SRC := core/dmr/fec/dmrFec.c core/dmr/fec/dmrSoftBptc.c
 # M17's softmodem shares the CPU with Codec2: there it is worth the flash -O2 costs (about 1.3 KB)
-HOT_SRC += $(if $(filter y,$(CONFIG_M17)),core/air/air_softmodem.c)
+HOT_SRC += $(if $(filter y,$(CONFIG_M17) $(CONFIG_DSTAR)),core/air/air_softmodem.c)
 $(filter $(HOT_SRC:%.c=$(BUILD)/%.o),$(APP_OBJ)): CFLAGS_APP += $(OPT_HOT)
 
 $(filter %.o,$(APP_SRC:%.c=$(BUILD)/%.o)): $(BUILD)/%.o: %.c

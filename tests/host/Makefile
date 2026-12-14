@@ -162,6 +162,13 @@ mbeTest: mbeTest.c $(MBE) $(wildcard $(CORE)/mbe/*.h) $(CORE)/dsp/fxp.h
 
 # The 2400 bit/s front end (core/mbe/mbe2400*): its frame, FEC and quantizer, and the test voice set through it
 TESTS   += mbe2400Test
+# D-STAR (core/dstar, lyra's GPL-3.0-or-later): a transmission end to end through the receiver, and late entry
+TESTS   += dstarTest dstarLateHeaderTest
+DSTAR_SRC := $(CORE)/dstar/dv_stream.c $(CORE)/dstar/dv_frame.c
+dstarTest: dstarTest.c $(DSTAR_SRC) $(wildcard $(CORE)/dstar/*.h) $(MBE) $(MBE2400) $(FEC) $(wildcard $(CORE)/mbe/*.h)
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_MBE2400=1 -o $@ dstarTest.c $(DSTAR_SRC) $(MBE) $(MBE2400) $(FEC) -lm
+dstarLateHeaderTest: dstarLateHeaderTest.c $(DSTAR_SRC) $(wildcard $(CORE)/dstar/*.h)
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ dstarLateHeaderTest.c $(DSTAR_SRC)
 mbe2400Test: mbe2400Test.c $(MBE) $(MBE2400) $(FEC) $(wildcard $(CORE)/mbe/*.h) $(CORE)/dsp/fxp.h
 	$(CC) $(CFLAGS) -Wshadow -DCONFIG_MBE2400=1 -o $@ mbe2400Test.c $(MBE) $(MBE2400) $(FEC) -lm
 
@@ -277,6 +284,8 @@ run: $(TESTS)
 	./mbeTest | tail -1
 	./imbeEncTest | tail -1
 	./mbe2400Test | tail -1
+	./dstarTest | tail -1
+	./dstarLateHeaderTest | tail -1
 	for v in $(VOICE_SETS); do ./imbeVoiceGen --check $(VOICE)/$$v.pcm $(VOICE)/$$v.imbe || exit 1; done
 	./airSoftmodemTest | tail -1
 	./p25EngineTest

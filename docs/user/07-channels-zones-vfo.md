@@ -449,7 +449,7 @@ squelch and the group (when a contact has that group; else group 1).
 
 dPMR (Mode 1 voice) runs on the NXDN engine, on radios with NXDN ([Radio reference](23-radios.md)).
 
-- **In the VFO**: the Mode tile (**\***, **4**) steps FM, DMR, P25, NXDN, **dPMR**, M17. The VFO stays in dPMR after
+- **In the VFO**: the Mode tile (**\***, **4**) steps FM, DMR, P25, NXDN, **dPMR**, M17, **D-STAR**. The VFO stays in dPMR after
   a power cycle. Home shows "dPMR CC n" (the channel code, from the frequency) and what PTT calls.
 - **On a channel**: make it NXDN (above), then press **OK** on **Rate** until it says dPMR (9600, 4800, dPMR), and save.
 - Your dPMR ID is your DMR ID read as a 7-digit number; PTT calls the TX contact's ID the same way, or all stations.
@@ -464,6 +464,18 @@ on air yet.
 - **Receive**: pages for the RIC (or every page) arrive in **Messages**; the sender shown is the RIC.
 - **Send**: clear **RX only** on the channel first. Then, on that channel, write a message as for DMR: the number you
   send it to is the pager's RIC. PTT alone sends nothing. Sends simplex on the RX frequency.
+
+### D-STAR
+
+D-STAR DV voice on radios with `CONFIG_DSTAR` ([Radio reference](23-radios.md)). Not tried on air yet.
+
+- **Callsign**: your MY callsign is the M17 callsign (**Settings > M17**), or the radio name when that is empty. It
+  must be letters and digits; otherwise PTT is refused.
+- **Simplex**: in the VFO, the Mode tile steps to **D-STAR**. PTT calls CQCQCQ direct.
+- **Hotspot or repeater**: make a D-STAR channel in the web codeplug editor with **RPT1** the hotspot's callsign and
+  module (for example `N0CALL B`) and **RPT2** its gateway (`N0CALL G`). **URCALL** blank calls CQCQCQ; `E` asks the
+  hotspot for an echo.
+- **Receive**: the caller's callsign shows on the call line.
 
 ### Leaving the VFO
 

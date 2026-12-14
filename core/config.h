@@ -359,6 +359,10 @@
 #endif
 // OOK remote controls (core/ook, docs/spec/ook.md)
 // POCSAG paging (core/pocsag, docs/spec/pocsag.md); runs on the air interface
+// D-STAR DV voice (core/dstar, docs/spec/dstar.md); runs on the air interface with the 2400 bit/s MBE codec
+#ifndef CONFIG_DSTAR
+#define CONFIG_DSTAR			0
+#endif
 #ifndef CONFIG_POCSAG
 #define CONFIG_POCSAG			0
 #endif
@@ -370,7 +374,7 @@
 #define CONFIG_M17			0
 #endif
 #ifndef CONFIG_AIR
-#define CONFIG_AIR			(CONFIG_P25 || CONFIG_NXDN || CONFIG_M17)
+#define CONFIG_AIR			(CONFIG_P25 || CONFIG_NXDN || CONFIG_M17 || CONFIG_DSTAR)
 #endif
 // P25 trunked: the codec of its systems and channels (docs/spec/p25-codeplug.md 3), the control channel decoded, voice
 // channel grants followed and, where the system allows it, registration and transmit on a grant (core/p25/p25_follow.c)

@@ -18,6 +18,9 @@ CONFIG_M17 ?= y
 # M17Forge: POCSAG paging channels (docs/spec/pocsag.md): pages to the message inbox, messages sent as pages. The
 # engine borrows the DMR vocoder's memory while it runs. NOT YET TRIED ON AIR (host tests only)
 CONFIG_POCSAG ?= y
+# M17Forge: D-STAR DV voice (docs/spec/dstar.md): the VFO's mode tile and D-STAR channels. Runs in P25's idle memory,
+# as M17. NOT YET TRIED ON AIR (host tests only)
+CONFIG_DSTAR ?= y
 # M17Forge: OOK remote controls (Tools > OOK remote; the TX supply keys the carrier, radio_uvf.c)
 CONFIG_OOK ?= y
 CONFIG_DMR_IP_GATEWAY ?= n

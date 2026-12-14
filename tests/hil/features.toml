@@ -118,6 +118,12 @@ spec = "docs/spec/ook.md"
 source = ["core/ook", "core/ui/ui_ook.c", "core/radio/radio_sm.c"]
 planned_tests = ["tests/hil/test_ook.py::test_ook_frame"]
 
+[feature.pocsag]
+switch = "POCSAG"
+spec = "docs/spec/pocsag.md"
+source = ["core/pocsag", "core/radio/radio_pocsag.c", "core/radio/radio_pocsag.h"]
+planned_tests = ["tests/hil/test_pocsag.py::test_pocsag_page"]
+
 [feature.mbe2400]
 switch = "MBE2400"
 spec = "docs/spec/mbe-2400.md"

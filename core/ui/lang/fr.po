@@ -2372,6 +2372,11 @@ msgctxt "VALUE_NO"
 msgid "No"
 msgstr "Non"
 
+#: core/ui/ui_menus.c core/ui/ui_screens.c
+msgctxt "QUICK_VALUE_ALL"
+msgid "All"
+msgstr "Tous"
+
 #: core/ui/ui_menus.c
 msgctxt "CHAN_VALUE_SCAN_SKIPPED"
 msgid "Skipped"
@@ -2413,11 +2418,6 @@ msgid "NXDN IDs go up to 65519"
 msgstr "ID NXDN: 65519 max"
 
 #: core/ui/ui_menus.c
-msgctxt "CHAN_TOAST_POCSAG_RIC_MAX"
-msgid "RICs go up to 2097151"
-msgstr "RIC maximum : 2097151"
-
-#: core/ui/ui_menus.c
 msgctxt "CHAN_TOAST_NO_CHANGES"
 msgid "No changes to save"
 msgstr "Rien à enregistrer"
@@ -2446,6 +2446,11 @@ msgstr "Codes DCS: 0 à 7"
 msgctxt "CHAN_TOAST_NAC_REPEATER"
 msgid "F7F is for repeaters"
 msgstr "F7F: pour relais"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_TOAST_POCSAG_RIC_MAX"
+msgid "RICs go up to 2097151"
+msgstr "RIC maximum : 2097151"
 
 #: core/ui/ui_menus.c
 msgctxt "CHAN_TOAST_TIMEOUT_RANGE"
@@ -5846,11 +5851,6 @@ msgstr "Tonalité RX"
 msgctxt "QUICK_VALUE_COPY"
 msgid "Copy"
 msgstr "Copier"
-
-#: core/ui/ui_screens.c
-msgctxt "QUICK_VALUE_ALL"
-msgid "All"
-msgstr "Tous"
 
 #: core/ui/ui_screens.c
 msgctxt "QUICK_HINT_SPLIT"

@@ -9,12 +9,12 @@ POCSAG paging on a channel. The code is in three places:
 - `core/pocsag/pocsag_engine.c`: the engine on an air interface session.
 - `core/radio/radio_pocsag.c`: the radio core's side.
 
-It is built with `CONFIG_POCSAG`, off by default and on in M17Forge's MD-UV380, DM-1701 and MD-9600 images
+It is built with `CONFIG_POCSAG`, off by default and on where [feature-matrix.md](../feature-matrix.md) says
 ([build-config.md](../build-config.md)). It runs on the air interface ([air-interface.md](air-interface.md)) of an
 air-framed mode, so it also needs `P25` or `NXDN`, and `DMR_SMS` for the message inbox and composer.
 
 Memory: the engine (`pocsag_engine_t`) lives in the DMR vocoder's state block, which the vocoder lends while no DMR
-voice runs (`hal_vocoder_t.lend`); only the page ring and the staged page are static. On the HR_C6000 boards the
+voice runs (`hal_vocoder_t.lend`); only the page ring and the staged page are static. On a board whose modem is the HR_C6000 the
 provider sends 1200 bit/s as four 4800-symbol/s symbols per bit (`AIR_FIT_RATE_QUAD`) and receives through the soft
 modem on the FM copy.
 

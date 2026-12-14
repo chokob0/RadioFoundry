@@ -58,6 +58,7 @@ is `tools/bringup.py list --radio <id>`.
 | `m17` | off | not recorded | off | off | off | not recorded | not recorded | off |
 | `dpmr` | not recorded | not recorded | not recorded | not recorded | off | not recorded | not recorded | not recorded |
 | `ook` | off | not recorded | off | off | off | not recorded | off | off |
+| `pocsag` | off | not recorded | off | off | off | not recorded | not recorded | off |
 | `mbe2400` | off | off | off | off | off | off | off | off |
 | `dmr_voice` | pass (seed) | pass (seed) | pass (seed) | pass (seed) | pass (seed) | not recorded | partial, needs re-run | partial, needs re-run |
 | `dmr_privacy` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | partial, needs re-run |
@@ -343,6 +344,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | M17 stream voice, Codec2 3200 in software: the frames, the engine on the air interface, the voice task and Settings > M17 | `M17` | — | — | Needs `DMR` and a board with an air interface provider (`board.air`); off by default and left out of CI's maximal build, as it fits only beside a trimmed set (the MD-UV380's `m17` CI configuration: no `SATELLITE_TLE`, `DMR_IP_GATEWAY`, `USB_NETWORK`). Receive and transmit checked against an MMDVM hotspot's echo on the MD-UV380 ([m17.md](spec/m17.md)). On the MD-UV380: 39,244 B flash, 21,068 B RAM (the 16 KB Codec2 stack included) |
 | dPMR Mode 1 voice (ETSI TS 102 658) on the NXDN engine: the frames, receive with late entry, the dial-string IDs, the VFO's dPMR mode and the channel editor's rate | `DPMR` | ~4,000 | — | Needs `NXDN`. Checked on air on the MD-UV380: transmit against dsd-fme, receive from an SDR ([dpmr.md](spec/dpmr.md)) |
 | OOK remote controls: fixed-code 433 MHz remotes (EV1527, PT2262, binary) in named memories, sent with PTT (Tools > OOK remote) | `OOK` | ~4,600 | ~700 | Needs a board that keys its carrier fast enough (`hal_radio_t.ook_start`). Checked on the MD-UV380 against a real receiver ([ook.md](spec/ook.md)) |
+| POCSAG paging channels (1200 bit/s, ITU-R M.584): pages for the channel's RIC to the message inbox, messages sent as pages | `POCSAG` | ~3,800 | — | Needs an air-framed mode and DMR SMS; the engine borrows the DMR vocoder's memory while it runs. Host tests only, not yet tried on air ([pocsag.md](spec/pocsag.md)) |
 | The 2400 bit/s MBE voice codec, compatible with D-STAR's voice frames | `MBE2400` | ~0* | ~0* | No mode uses the codec yet, so the link leaves the codec out; the code is about 6 KB, more without P25 (the MBE core) ([mbe-2400.md](spec/mbe-2400.md)) |
 | Basic privacy, 8-bit and 16-bit keys | `DMR_PRIVACY` | 6,260 | 7,340 |  |
 | AES-256 DMR voice, PI header and late-entry signaling | `DMR_AES` | 3,484 | 4,692 | Requires `DMR_PRIVACY`. DM-1701: 480 B RAM. TX to a receiver of another make needs the modem driver's burst F field (`set_burst_f`, [dmr-voice.md](spec/dmr-voice.md) 5.1): only the HR_C7000 driver has it (DM-32UV); on the HR_C6000 and other radios our AES overs reach radios running RadioFoundry only (#864). |

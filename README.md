@@ -1,9 +1,15 @@
 # M17Forge
 
-**M17 digital voice for the TYT MD-UV380 and similar radios.** M17Forge is
-[RadioFoundry](https://github.com/radiofoundry/radiofoundry) (free multi-mode firmware: DMR, FM and more) with
-**M17** added: [Codec 2](https://github.com/pyopower/codec2-rforge) 3200 runs in software on the radio's own CPU,
-so no extra hardware is needed. It is not an official RadioFoundry release.
+**M17, dPMR and OOK remotes for the TYT MD-UV380 and similar radios.** M17Forge is
+[RadioFoundry](https://github.com/radiofoundry/radiofoundry) (free multi-mode firmware: DMR, FM, P25, NXDN and more)
+with new modes added:
+
+- **M17** digital voice: [Codec 2](https://github.com/pyopower/codec2-rforge) 3200 runs in software on the radio's own
+  CPU, so no extra hardware is needed.
+- **dPMR** Mode 1 voice (ETSI TS 102 658), in the VFO and on channels.
+- **OOK remote**: the radio stands in for a fixed-code 433 MHz remote (garage doors, lamps, sockets).
+
+It is not an official RadioFoundry release.
 
 ### 🌐 [Install it from your browser: pyopower.github.io/M17Forge](https://pyopower.github.io/M17Forge/)
 
@@ -17,12 +23,12 @@ Your files never leave your computer: the installer and the tools send nothing t
 
 ## Radios
 
-| Radio | M17 | Tried on air |
-|---|---|---|
-| TYT MD-UV380 / MD-UV390 / Retevis RT3S (5 W) | ✅ | ✅ voice, through a hotspot to an M17 echo |
-| TYT MD-UV390 Plus (10 W) | ✅ | same firmware as the 5 W radio |
-| Baofeng DM-1701 | ✅ | ⚠️ not yet: built and checked only |
-| TYT MD-9600 | ✅ | ⚠️ not yet: built and checked only |
+| Radio | M17 | dPMR | OOK remote | Tried on air |
+|---|---|---|---|---|
+| TYT MD-UV380 / MD-UV390 / Retevis RT3S (5 W) | ✅ | ✅ | ✅ | ✅ M17 voice through a hotspot to an M17 echo; dPMR TX and RX against an SDR; OOK with a real lamp receiver |
+| TYT MD-UV390 Plus (10 W) | ✅ | ✅ | ✅ | same firmware as the 5 W radio |
+| Baofeng DM-1701 | ✅ | ✅ | ✅ | ⚠️ not yet: built and checked only |
+| TYT MD-9600 | ✅ | ✅ | — | ⚠️ not yet: built and checked only |
 
 Other RadioFoundry radios get the rest of RadioFoundry, without M17. If you try a DM-1701 or an MD-9600,
 please tell us how it went in [Issues](https://github.com/pyopower/M17Forge/issues).
@@ -38,6 +44,26 @@ please tell us how it went in [Issues](https://github.com/pyopower/M17Forge/issu
 What works: voice TX and RX, source and destination callsigns, CAN, settings kept across power cycles, mic AGC
 (Settings > Mic AGC), pre-emphasis. Codec 2 3200 is a low-rate codec and can sound slightly synthetic. Packet mode,
 Codec 2 1600 and encryption are not handled (an encrypted call is not played). Details: [docs/spec/m17.md](docs/spec/m17.md).
+
+## Using dPMR
+
+dPMR (Mode 1 voice) runs on the NXDN engine.
+
+- **In the VFO**: **\*** (quick settings) **> Mode** steps FM, DMR, P25, NXDN, **dPMR**, M17. The VFO stays in dPMR
+  after a power cycle. Home shows "dPMR CC n" (the channel code) and the ID that PTT calls.
+- **On a channel**: make it NXDN, then press **OK** on **Rate** until it says **dPMR** (9600, 4800, dPMR), and save.
+
+IDs are the 7-digit dPMR numbers; receive picks up a call already under way (late entry). Details:
+[docs/user/07-channels-zones-vfo.md](docs/user/07-channels-zones-vfo.md#dpmr), [docs/spec/dpmr.md](docs/spec/dpmr.md).
+
+## Using the OOK remote
+
+**Tools > OOK remote**: 16 named memories, each a fixed-code 433 MHz remote (EV1527, PT2262 or a plain 1-32 bit binary
+code) on one of the remote frequencies the radio can transmit on (418.000, 433.420, 433.920, 433.930 MHz). Press **OK**
+on a memory to arm it, then hold **PTT** to send it: the radio uses its lowest power and stops after 10 seconds.
+Rolling-code remotes (most cars, modern garage doors) can't be copied. Short-range devices have power and duty-cycle
+limits that depend on the country; even the lowest power can be above them. Guide:
+[docs/user/18-ook-remote.md](docs/user/18-ook-remote.md).
 
 **Changed from RadioFoundry** to make room for M17 beside the satellite passes: the USB network adapter and the DMR IP
 gateway are off on the radios above. Everything else follows RadioFoundry and its manual, merged in regularly.

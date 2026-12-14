@@ -57,7 +57,7 @@ is `tools/bringup.py list --radio <id>`.
 | `nxdn_scrambler` | not recorded | not recorded | not recorded | not recorded | not written | not recorded | not recorded | not recorded |
 | `m17` | off | not recorded | off | off | off | not recorded | not recorded | off |
 | `dpmr` | not recorded | not recorded | not recorded | not recorded | off | not recorded | not recorded | not recorded |
-| `ook` | off | off | off | off | off | not recorded | off | off |
+| `ook` | off | not recorded | off | off | off | not recorded | off | off |
 | `mbe2400` | off | off | off | off | off | off | off | off |
 | `dmr_voice` | pass (seed) | pass (seed) | pass (seed) | pass (seed) | pass (seed) | not recorded | partial, needs re-run | partial, needs re-run |
 | `dmr_privacy` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | partial, needs re-run |
@@ -314,7 +314,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `NXDN_SCRAMBLER` | ● | ● | ● | ● | … | ● | ● | ● |
 | `DPMR` | ● | ● | ● | ● | ○ | ● | ● | ● |
 | `M17` | ○ | ● | ○ | ○ | ○ | ● | ● | ○ |
-| `OOK` | ○ | ○ | ○ | ○ | ○ | ● | ○ | ○ |
+| `OOK` | ○ | ● | ○ | ○ | ○ | ● | ○ | ○ |
 | `AIR_RAW` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `MBE2400` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | Voltage reading (board, no switch) | Battery | Battery | Battery | None | Battery | Battery | Supply | Battery |

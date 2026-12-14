@@ -16,6 +16,9 @@ CONFIG_APRS_IGATE ?= n
 # (built and stack-checked only). Its room: the USB network
 # adapter and the DMR IP gateway that needs it are off (with them the RAM runs short)
 CONFIG_M17 ?= y
+# M17Forge: OOK remote controls (Tools > OOK remote): the board family's TX supply pin keys the carrier
+# (PIN_PA_EN1, radio_uvf.c). NOT YET TRIED ON THIS RADIO (built only)
+CONFIG_OOK ?= y
 CONFIG_DMR_IP_GATEWAY ?= n
 CONFIG_USB_NETWORK ?= n
 MAXIMAL_VARS := LTO=1
@@ -23,8 +26,8 @@ MAXIMAL_VARS := LTO=1
 # (docs/spec/ppp.md), and this one has the adapter; the APRS iGate is off by default (above); French, off by
 # default, so that the maximal build keeps satellite tracking and still fits the app region; Chinese stays out too
 # (its glyph table does not fit beside the rest)
-# OOK: not built on this board by default (untested here); with it the maximal build overflows the flash. Italian
-# (off by default, about 20 KB) goes too, for the room the dPMR VFO mode took
+# OOK stays out of the maximal build (with it that build overflows the flash). Italian (off by default, about 20 KB)
+# goes too, for the room the dPMR VFO mode took
 MAXIMAL_SKIP := NET_PPP APRS_IGATE LANG_FR LANG_IT LANG_DEFAULT_IT LANG_ZH LANG_DEFAULT_ZH OOK
 
 # What the radio's hardware can't do, one switch per line with the reason (tools/boards.py checks there is one;

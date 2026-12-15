@@ -598,9 +598,9 @@ msgid "No privacy key: set one in Settings > Privacy"
 msgstr "Définir clé de chiff. (Reglages)"
 
 #: core/ui/ui_app.c
-msgctxt "QUICK_TOAST_POWER"
-msgid "Power "
-msgstr "Puissance "
+msgctxt "QUICK_TOAST_POWER_LEVELS"
+msgid "Power: Up/Down, or 1 to the highest level"
+msgstr "Puissance : Haut/Bas, ou 1 au niveau le plus haut"
 
 #: core/ui/ui_app.c
 msgctxt "QUICK_TOAST_ALL_DIGITS_TYPED"

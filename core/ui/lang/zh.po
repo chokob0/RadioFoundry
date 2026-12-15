@@ -600,9 +600,9 @@ msgid "No privacy key: set one in Settings > Privacy"
 msgstr "无密钥：在设置 > 加密 中设置"
 
 #: core/ui/ui_app.c
-msgctxt "QUICK_TOAST_POWER"
-msgid "Power "
-msgstr "功率 "
+msgctxt "QUICK_TOAST_POWER_LEVELS"
+msgid "Power: Up/Down, or 1 to the highest level"
+msgstr "功率: 上下, 或按 1 至最高级"
 
 #: core/ui/ui_app.c
 msgctxt "QUICK_TOAST_ALL_DIGITS_TYPED"

@@ -598,9 +598,9 @@ msgid "No privacy key: set one in Settings > Privacy"
 msgstr "Sin clave: defínela en Ajustes > Privacidad"
 
 #: core/ui/ui_app.c
-msgctxt "QUICK_TOAST_POWER"
-msgid "Power "
-msgstr "Potencia "
+msgctxt "QUICK_TOAST_POWER_LEVELS"
+msgid "Power: Up/Down, or 1 to the highest level"
+msgstr "Potencia: Arriba/Abajo, o de 1 al nivel más alto"
 
 #: core/ui/ui_app.c
 msgctxt "QUICK_TOAST_ALL_DIGITS_TYPED"

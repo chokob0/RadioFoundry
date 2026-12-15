@@ -339,7 +339,7 @@ clean:
 
 # The radio core's state machine and the input gesture engine, against a fake board and codeplug (no RTOS)
 CORE_HAL := -I$(ROOT)/hal -Wshadow
-TESTS   += radioCoreTest inputTest switchFollowTest quadratureTest serialmicTest
+TESTS   += radioCoreTest radioCoreDvTest inputTest switchFollowTest quadratureTest serialmicTest
 
 # A Tier III trunked system on the radio (radio_sm.c's trunk block): the engine and what it reads PDUs with
 T3RADIO := $(CORE)/radio/radio_trunk.c $(CORE)/radio/radio_trunk_cp.c $(CORE)/codeplug/codeplug_tag.c $(CORE)/codeplug/codeplug_records.c \
@@ -368,6 +368,12 @@ radioCoreTest: $(RCORE) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/cal
                $(CORE)/ui/ui_svc.h
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
 		-DCONFIG_SATELLITE_TLE=1 -o $@ $(RCORE) -lm
+
+# Stored D-STAR and YSF channels (their modules stubbed, sim/dv_stub.c): the radio core keys them, never parks them
+radioCoreDvTest: $(RCORE) sim/dv_stub.c $(wildcard $(CORE)/radio/*.h) $(CORE)/ui/ui_svc.h
+	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
+		-DCONFIG_SATELLITE_TLE=1 -DCONFIG_DSTAR=1 -DCONFIG_YSF=1 -DRCORE_DV_ONLY=1 -Wno-unused-function -Wno-unused-const-variable \
+		-o $@ $(RCORE) sim/dv_stub.c $(CORE)/radio/radio_callsign.c -lm
 
 # The same with the DMR VFO off (CONFIG_VFO_DMR=0): the VFO stays analog and nothing about it changes
 TESTS   += radioCoreTestNoVfoDmr

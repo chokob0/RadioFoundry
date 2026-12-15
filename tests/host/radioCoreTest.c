@@ -12187,6 +12187,11 @@ static void test_detour(void)
 
 int main(void)
 {
+#if RCORE_DV_ONLY
+	test_stored_dv_not_parked();
+	printf("# radioCoreDvTest: %d checks, %s\n", checks, failures ? "FAILED" : "PASSED");
+	return failures != 0;
+#endif
 	test_tx_limit_op();
 	test_startup();
 #if CONFIG_SATELLITE_TLE

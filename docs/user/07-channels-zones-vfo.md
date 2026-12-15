@@ -467,12 +467,13 @@ on air yet.
 
 ### D-STAR
 
-D-STAR DV voice on radios with `CONFIG_DSTAR` ([Radio reference](23-radios.md)). Not tried on air yet.
+D-STAR DV voice on radios with `CONFIG_DSTAR` ([Radio reference](23-radios.md)).
 
 - **Callsign**: your MY callsign is the M17 callsign (**Settings > M17 / D-STAR / YSF**: one callsign for the three modes), or the radio name when that is empty. It
   must be letters and digits; otherwise PTT is refused.
-- **Simplex**: in the VFO, the Mode tile steps to **D-STAR**. PTT calls CQCQCQ direct.
-- **Hotspot or repeater**: make a D-STAR channel in the web codeplug editor with **RPT1** the hotspot's callsign and
+- **VFO**: the Mode tile steps to **D-STAR**. PTT calls CQCQCQ through your own hotspot (RPT1 your callsign and module
+  B, RPT2 your callsign and G); other radios in simplex hear it too.
+- **Another hotspot or a repeater**: make a D-STAR channel in the web codeplug editor with **RPT1** the hotspot's callsign and
   module (for example `N0CALL B`) and **RPT2** its gateway (`N0CALL G`). **URCALL** blank calls CQCQCQ; `E` asks the
   hotspot for an echo.
 - **Receive**: the caller's callsign shows on the call line.

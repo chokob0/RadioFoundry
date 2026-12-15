@@ -63,8 +63,9 @@ IDs are the 7-digit dPMR numbers; receive picks up a call already under way (lat
 ## Using D-STAR
 
 1. Your callsign is the M17 one (**Settings > M17 / D-STAR / YSF**, shared by the three modes), or the radio name when that is empty: letters and digits only. Without one, PTT is refused and the screen says where to set it.
-2. **Simplex**: in the VFO, **\*** (quick settings) **> Mode** until it shows **D-STAR**. PTT calls CQCQCQ direct.
-3. **Hotspot or repeater**: in the [codeplug editor](https://pyopower.github.io/M17Forge/codeplug/) make a D-STAR
+2. **VFO**: **\*** (quick settings) **> Mode** until it shows **D-STAR**. PTT calls CQCQCQ through your own hotspot
+   (your callsign, module B); other radios in simplex hear it too.
+3. **Another hotspot or a repeater**: in the [codeplug editor](https://pyopower.github.io/M17Forge/codeplug/) make a D-STAR
    channel with **RPT1** the hotspot's callsign and module (`N0CALL B`) and **RPT2** its gateway (`N0CALL G`).
    **URCALL** empty calls CQCQCQ; `E` asks the hotspot for an echo.
 

@@ -83,8 +83,10 @@ static bool my_call(uint8_t my[8])
 
 static void header_load(dstar_header_t *header, const channel_t *ch, uint16_t number)
 {
+	bool routed = dstar_channel_route(number, ch, header);
+
 	// No route (the VFO, or a channel's tag without one): CQCQCQ direct
-	if (!dstar_channel_route(number, ch, header)) {
+	if (!routed) {
 		memset(header, 0, sizeof *header);
 		memcpy(header->rpt1, "DIRECT  ", 8);
 		memcpy(header->rpt2, "DIRECT  ", 8);
@@ -92,6 +94,15 @@ static void header_load(dstar_header_t *header, const channel_t *ch, uint16_t nu
 		memset(header->suffix, ' ', sizeof header->suffix);
 	}
 	src_ok = my_call(header->my);
+	// ... through the user's own hotspot when MY leaves room for the module: an MMDVM hotspot drops a header without
+	// the repeater flag and its own RPT1 (MY, module B) and RPT2 (MY, gateway G). A radio in simplex plays it the same
+	if (!routed && src_ok && header->my[7] == ' ') {
+		header->flags[0] = DSTAR_FLAG_REPEATER;
+		memcpy(header->rpt1, header->my, 8);
+		memcpy(header->rpt2, header->my, 8);
+		header->rpt1[7] = 'B';
+		header->rpt2[7] = 'G';
+	}
 }
 
 static radio_dstar_mem_t *mem_get(void)

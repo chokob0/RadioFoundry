@@ -47,13 +47,15 @@ own syncs in the bit stream (`dv_stream.c`).
 | MY | the M17 callsign setting, else the codeplug's radio name: letters and digits, one of each at least, up to 8 |
 | Suffix | four spaces |
 | UR | the channel's UR, blank: `CQCQCQ` |
-| RPT1, RPT2 | the channel's; both blank, or the VFO: `DIRECT` with the repeater flag clear |
-| Flags | the repeater flag set when RPT1 and RPT2 are set |
+| RPT1, RPT2 | the channel's; both blank, or the VFO: MY with module `B` and MY with `G` (`N0CALL  B`, `N0CALL  G`), or `DIRECT` when MY takes all eight characters |
+| Flags | the repeater flag set unless RPT1 and RPT2 are `DIRECT` |
 
 PTT is refused when MY is not a callsign (`RADIO_DSTAR_NO_SRC`).
 
 A hotspot (MMDVM) takes only headers with the repeater flag, RPT1 its callsign and module (`N0CALL  B`) and RPT2 its
-gateway (`N0CALL  G`): use a D-STAR channel for it.
+gateway (`N0CALL  G`); it logs any other as a "non repeater RF header" and drops it. The VFO's default route is the
+user's own hotspot under their callsign, module B, the usual setup; a radio in simplex plays such a header the same.
+A hotspot under another callsign or module, or a repeater, needs a D-STAR channel.
 
 ## 3. Channel
 

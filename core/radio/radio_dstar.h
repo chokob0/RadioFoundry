@@ -28,11 +28,6 @@ typedef struct {
 	char tx_ur[9];		// where PTT goes (UR)
 } radio_dstar_view_t;
 
-typedef struct {
-	uint32_t begins, begin_fails, rx_calls, tx_calls;
-	uint32_t rx_chunks, tx_underruns, tx_syms;
-} radio_dstar_stats_t;
-
 #if CONFIG_DSTAR
 #include "radio/radio_air.h"
 #include "hal_audio.h"
@@ -43,6 +38,7 @@ typedef struct {
 typedef struct {
 	dstar_engine_t eng;
 	dstar_voice_mem_t voice;
+	dstar_header_t header;		// the next transmission's (radio task)
 } radio_dstar_mem_t;
 
 extern const radio_air_ops_t radio_dstar_air;
@@ -55,7 +51,6 @@ void radio_dstar_end(void);
 bool radio_dstar_running(void);
 void radio_dstar_retuned(void);
 bool radio_dstar_poll(radio_dstar_view_t *v);
-void radio_dstar_stats(radio_dstar_stats_t *out);
 #endif
 
 #endif

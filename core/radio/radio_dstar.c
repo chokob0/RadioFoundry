@@ -27,9 +27,6 @@ static radio_dstar_mem_t own_mem;
 #define DSTAR_PREAMBLE_MS	120u
 
 static radio_dstar_mem_t *mem;		// while running
-static radio_dstar_stats_t stats;
-static air_session_stats_t air_base;
-static dstar_header_t header;		// the next transmission's (radio task)
 static bool src_ok;			// MY is a callsign
 
 void radio_dstar_init(const hal_audio_t *audio)
@@ -92,17 +89,17 @@ static bool my_call(uint8_t my[8])
 	return callsign(my, name);
 }
 
-static void header_load(const channel_t *ch, uint16_t number)
+static void header_load(dstar_header_t *header, const channel_t *ch, uint16_t number)
 {
 	// No route (the VFO, or a channel's tag without one): CQCQCQ direct
-	if (!dstar_channel_route(number, ch, &header)) {
-		memset(&header, 0, sizeof header);
-		memcpy(header.rpt1, "DIRECT  ", 8);
-		memcpy(header.rpt2, "DIRECT  ", 8);
-		memcpy(header.ur, "CQCQCQ  ", 8);
-		memset(header.suffix, ' ', sizeof header.suffix);
+	if (!dstar_channel_route(number, ch, header)) {
+		memset(header, 0, sizeof *header);
+		memcpy(header->rpt1, "DIRECT  ", 8);
+		memcpy(header->rpt2, "DIRECT  ", 8);
+		memcpy(header->ur, "CQCQCQ  ", 8);
+		memset(header->suffix, ' ', sizeof header->suffix);
 	}
-	src_ok = my_call(header.my);
+	src_ok = my_call(header->my);
 }
 
 static radio_dstar_mem_t *mem_get(void)
@@ -122,22 +119,18 @@ static radio_dstar_mem_t *mem_get(void)
 bool radio_dstar_begin(const channel_t *ch, uint16_t number)
 {
 	radio_dstar_end();
-	stats.begins++;
-	header_load(ch, ch->kind == CODEPLUG_KIND_DSTAR ? number : 0);
 	mem = mem_get();
 	if (mem == NULL || !radio_dstar_fits()) {
 		mem = NULL;
-		stats.begin_fails++;
 		return false;
 	}
+	header_load(&mem->header, ch, ch->kind == CODEPLUG_KIND_DSTAR ? number : 0);
 	dstarVoiceBegin(&mem->voice);
 	if (!dstar_engine_open(&mem->eng, board.air, dstarVoiceHooks(), NULL)) {
 		dstarVoiceEnd();
 		mem = NULL;
-		stats.begin_fails++;
 		return false;
 	}
-	memset(&air_base, 0, sizeof air_base);
 	return true;
 }
 
@@ -161,16 +154,6 @@ void radio_dstar_retuned(void)
 		air_session_retuned(&mem->eng.session);
 }
 
-static void count(void)
-{
-	const air_session_stats_t *a = &mem->eng.session.stats;
-
-	stats.rx_chunks += a->rx_chunks - air_base.rx_chunks;
-	stats.tx_underruns += a->tx_underruns - air_base.tx_underruns;
-	stats.tx_syms += a->tx_syms - air_base.tx_syms;
-	air_base = *a;
-}
-
 bool radio_dstar_poll(radio_dstar_view_t *v)
 {
 	radio_dstar_view_t n = *v;
@@ -179,32 +162,25 @@ bool radio_dstar_poll(radio_dstar_view_t *v)
 	n.flags = 0;
 	n.tx = AIR_TX_IDLE;
 	if (mem != NULL) {
-		dstar_voice_stats_t vs;
-
 		dstarVoicePoll();
-		count();
 		n.flags = RADIO_DSTAR_ON;
 		n.tx = (uint8_t)air_session_tx_state(&mem->eng.session);
-		dstarVoiceGetStats(&vs);
 		if (n.tx == AIR_TX_IDLE && dstarVoiceRx())
 			n.flags |= RADIO_DSTAR_RX;
 		if (n.tx == AIR_TX_IDLE && dstarVoicePlaying())
 			n.flags |= RADIO_DSTAR_PLAYED;
-		if (n.flags & RADIO_DSTAR_RX) {
+		if (n.flags & RADIO_DSTAR_RX)
 			dstarVoiceHeard(n.src, NULL);
-			if (vs.rx_calls != stats.rx_calls)
-				stats.rx_calls = vs.rx_calls;
-		}
 		if (!src_ok)
 			n.flags |= RADIO_DSTAR_NO_SRC;
 	}
 	n.fit = board.air != NULL ? (uint16_t)air_session_fit(board.air, &dstar_air_mode) : 0;
-	{
+	if (mem != NULL) {
 		unsigned e = 8;
 
-		while (e && header.ur[e - 1] == ' ')
+		while (e && mem->header.ur[e - 1] == ' ')
 			e--;
-		memcpy(n.tx_ur, header.ur, e);
+		memcpy(n.tx_ur, mem->header.ur, e);
 		n.tx_ur[e] = 0;
 	}
 	changed = memcmp(&n, v, sizeof n) != 0;
@@ -221,7 +197,7 @@ static bool d_tx_prepare(void)
 {
 	if (mem == NULL)
 		return false;
-	src_ok = my_call(header.my);	// the setting may have changed since the channel started
+	src_ok = my_call(mem->header.my);	// the setting may have changed since the channel started
 	if (!src_ok)
 		return false;
 	char message[DSTAR_MESSAGE_CHARS + 1];
@@ -241,9 +217,8 @@ static bool d_tx_prepare(void)
 	}
 	mem->eng.tx_data.dprs_len = 0;
 	air_session_tx_preamble(&mem->eng.session, DSTAR_IDLE_DIBITS, DSTAR_PREAMBLE_MS);
-	if (!dstar_engine_prime(&mem->eng, &header))
+	if (!dstar_engine_prime(&mem->eng, &mem->header))
 		return false;
-	stats.tx_calls++;
 	dstarVoiceTx(true);	// the encoder runs from the preamble on: the first frames are ready when asked
 	return true;
 }
@@ -285,10 +260,5 @@ static void d_tx_clear(void)
 const radio_air_ops_t radio_dstar_air = {
 	radio_dstar_running, d_no_tx, d_tx_prepare, d_tx_go, d_tx_stop, d_tx_abort, d_tx_state, d_tx_clear,
 };
-
-void radio_dstar_stats(radio_dstar_stats_t *out)
-{
-	*out = stats;
-}
 
 #endif	// CONFIG_DSTAR

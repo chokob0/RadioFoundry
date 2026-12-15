@@ -23,12 +23,15 @@
 static const hal_audio_t *aud;
 static bool streaming;			// radio task only
 static dstar_voice_mem_t *mem;		// set before the stream starts, cleared after it stops
-static mbe2400_mem_t dec;		// the decoder's pointers into mem
-static mbe2400_enc_mem_t enc;		// the encoder's: the decoder's prediction state and scratch, its own history
+// The state below lives in mem (dstar_voice_mem_t): only used while it is set
+#define dec	(mem->v_dec)
+#define enc	(mem->v_enc)
+#define cb_limit	(mem->v_limit)
+#define stats	(mem->v_stats)
+#define rx_src	(mem->v_rx_src)
+#define rx_msg	(mem->v_rx_msg)
 // The caller and the message of the call heard last (provider's task writes, the radio task reads: a torn read shows
 // for one poll at most)
-static uint8_t rx_src[8];
-static char rx_msg[DSTAR_MESSAGE_CHARS + 1];
 
 // Queue: producer the provider's task (head), consumer the audio callback (tail)
 static uint8_t rx_head, rx_tail;
@@ -50,9 +53,7 @@ static bool cb_live, cb_primed, cb_playing, cb_speaker, cb_mixing;
 static bool cb_speaker_unsent;
 static uint8_t cb_lead;			// silent blocks left before the first frame plays
 static uint32_t cb_call_frames;
-static miclimit_t cb_limit;		// the mic gain's limiter, for the transmission cb_tx_gen
 
-static dstar_voice_stats_t stats;
 static dstar_voice_mixer_t mixer;
 static dstar_voice_mic_gate_t mic_gate;
 
@@ -342,8 +343,10 @@ void dstarVoiceBegin(dstar_voice_mem_t *m)
 	tx_gen = cb_tx_gen = 0;
 	cb_seq = 0;
 	cb_live = cb_primed = cb_playing = cb_speaker = cb_mixing = false;
-	memset(rx_src, ' ', sizeof rx_src);
-	rx_msg[0] = 0;
+	memset(&m->v_stats, 0, sizeof m->v_stats);
+	memset(m->v_rx_src, ' ', sizeof m->v_rx_src);
+	m->v_rx_msg[0] = 0;
+	mem = m;	// the macros above reach it; the stream and the engine are still stopped
 	dec.s = &m->st;
 	dec.p = &m->pr;
 	dec.mbe.s = &m->ms;
@@ -415,12 +418,16 @@ const dstar_engine_hooks_t *dstarVoiceHooks(void)
 
 void dstarVoiceGetStats(dstar_voice_stats_t *out)
 {
-	*out = stats;
+	if (LOAD(mem) != NULL)
+		*out = stats;
+	else
+		memset(out, 0, sizeof *out);
 }
 
 void dstarVoiceResetStats(void)
 {
-	memset(&stats, 0, sizeof(stats));
+	if (LOAD(mem) != NULL)
+		memset(&stats, 0, sizeof(stats));
 }
 
 bool dstarVoiceRx(void)
@@ -437,6 +444,12 @@ void dstarVoiceHeard(char src[9], char msg[DSTAR_MESSAGE_CHARS + 1])
 {
 	unsigned n = 8;
 
+	if (LOAD(mem) == NULL) {
+		src[0] = 0;
+		if (msg != NULL)
+			msg[0] = 0;
+		return;
+	}
 	for (unsigned i = 0; i < 8; i++)
 		src[i] = rx_src[i] >= ' ' && rx_src[i] <= '~' ? (char)rx_src[i] : ' ';
 	while (n && src[n - 1] == ' ')

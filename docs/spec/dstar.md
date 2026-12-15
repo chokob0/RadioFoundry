@@ -82,5 +82,5 @@ MY shows on the call line.
 | `tests/host/dstarEngineTest.c` | A call from one engine to another through the air: GMSK BT 0.5 (a D-STAR radio) and RRC 0.2 (a DMR modem chip's pulse) at ±1.2 kHz, an 8 kHz FM tap with noise, the soft modem; header, 60 voice frames and end right up to noise 600 counts against an outer level of 2400 |
 | `tests/host/dstarLateHeaderTest.c` | Late entry, the repeated header's CRC (lyra's) |
 
-On air: VFO voice from an MD-UV380 through an MMDVM_HS hotspot (WPSD), 0 % BER, header and late entry. Receive not yet
+On air: VFO voice through an MMDVM_HS hotspot (WPSD), 0 % BER, header and late entry. Receive not yet
 tried on air.

@@ -866,7 +866,8 @@ static bool parked(const channel_t *ch)
 	if (ch->kind == CODEPLUG_KIND_DMR_AES)
 		return ch->mode != RADIO_MODE_DMR;
 	return ch->kind != CODEPLUG_KIND_DMR_TRUNK && ch->mode != RADIO_MODE_P25 && ch->mode != RADIO_MODE_NXDN &&
-	       ch->mode != RADIO_MODE_M17 && !(CONFIG_POCSAG && ch->mode == RADIO_MODE_POCSAG);
+	       ch->mode != RADIO_MODE_M17 && !(CONFIG_POCSAG && ch->mode == RADIO_MODE_POCSAG) &&
+	       !(CONFIG_DSTAR && ch->mode == RADIO_MODE_DSTAR) && !(CONFIG_YSF && ch->mode == RADIO_MODE_YSF);
 }
 
 // Channel number from the codeplug as the radio runs it: the mode module of its kind takes it

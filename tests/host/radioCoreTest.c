@@ -1250,6 +1250,34 @@ static void test_parked_kind(void)
 	setup_codeplug();
 }
 
+// A stored D-STAR or YSF channel the build runs is not parked: PTT is never refused for its mode (a DM-1701 report:
+// "Mode: not in this build" on a D-STAR channel of the codeplug, while the VFO in D-STAR transmitted)
+static void test_stored_dv_not_parked(void)
+{
+#if CONFIG_DSTAR || CONFIG_YSF
+	static const struct { uint8_t kind; uint8_t mode; bool built; } dv[] = {
+		{ CODEPLUG_KIND_DSTAR, RADIO_MODE_DSTAR, CONFIG_DSTAR },
+		{ CODEPLUG_KIND_YSF, RADIO_MODE_YSF, CONFIG_YSF },
+	};
+	for (unsigned i = 0; i < sizeof dv / sizeof dv[0]; i++) {
+		if (!dv[i].built)
+			continue;
+		setup_codeplug();
+		chans[6].mode = dv[i].mode;
+		chans[6].kind = dv[i].kind;
+		chans[6].rx_only = false;
+		start();
+		req(RREQ_ZONE, 1);
+		CHECK(sm.view.channel_number == 6 && sm.view.ch.kind == dv[i].kind);
+		req(RREQ_PTT, 1);
+		CHECK(!(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_MODE));
+		req(RREQ_PTT, 0);
+		poll_for(500);
+	}
+	setup_codeplug();
+#endif
+}
+
 static void test_squelch(void)
 {
 	setup_codeplug();
@@ -12173,6 +12201,7 @@ int main(void)
 	test_squelch();
 	test_squelch_voice_peak();
 	test_parked_kind();
+	test_stored_dv_not_parked();
 	test_tx();
 	test_deny_flash_then_tx();
 	test_timeout();

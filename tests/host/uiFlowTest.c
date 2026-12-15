@@ -392,7 +392,7 @@ static const flow_t flows[] = {
 	{ "8 message refused on an encrypted channel", "datadeny:none,data_encrypted " CALLER, "ctx 3",
 	  "screen=actions toast=Encrypted_channels_can't_send_text", 2, false },
 	{ "9 power: the tile opens its editor, Up one level", "", "quick 1 up back", "power=5 screen=home", 4, false },
-	{ "9 power: Down one level", "", "quick 1 down down ok", "power=2 screen=quick", 4, false },
+	{ "9 power: Down one level", "", "quick 1 down down ok", "power=2 screen=quick", 5, false },
 	{ "9 power: a digit picks that level", "", "quick 1 3", "power=2 screen=quick", 3, false },
 	{ "9 power: the highest digit", "", "quick 1 9", "power=8 screen=quick", 3, false },
 	{ "9 power: Down stops at the lowest", "powercfg:4,0 power:0", "quick 1 down back", "power=0 screen=home", 4,

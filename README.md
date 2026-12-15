@@ -30,7 +30,7 @@ Your files never leave your computer: the installer and the tools send nothing t
 
 | Radio | M17 | D-STAR | YSF | dPMR | POCSAG | OOK remote | Tried on air |
 |---|---|---|---|---|---|---|---|
-| TYT MD-UV380 / MD-UV390 / Retevis RT3S (5 W) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ M17 voice through a hotspot to an M17 echo; dPMR TX and RX against an SDR; OOK with a real lamp receiver. ⚠️ D-STAR, YSF and POCSAG not yet |
+| TYT MD-UV380 / MD-UV390 / Retevis RT3S (5 W) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ M17 voice through a hotspot to an M17 echo; dPMR TX and RX against an SDR; OOK with a real lamp receiver; D-STAR and YSF voice and WIRES-X through an MMDVM hotspot. ⚠️ POCSAG not yet |
 | TYT MD-UV390 Plus (10 W) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | same firmware as the 5 W radio |
 | Baofeng DM-1701 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ not yet: built and checked only |
 | TYT MD-9600 | ✅ | ✅ | ✅ | ✅ | ✅ | — | ⚠️ not yet: built and checked only |
@@ -69,7 +69,7 @@ IDs are the 7-digit dPMR numbers; receive picks up a call already under way (lat
    channel with **RPT1** the hotspot's callsign and module (`N0CALL B`) and **RPT2** its gateway (`N0CALL G`).
    **URCALL** empty calls CQCQCQ; `E` asks the hotspot for an echo.
 
-Received calls show the caller's callsign. Not tried on air yet: reports welcome. Details:
+Received calls show the caller's callsign. Transmit tried on air through an MMDVM hotspot; receive not yet. Details:
 [docs/spec/dstar.md](docs/spec/dstar.md).
 
 ## Using YSF
@@ -84,7 +84,7 @@ Received calls show the caller's callsign. Not tried on air yet: reports welcome
    The node's answer shows on the same page.
 
 DN and V/D-1 calls play; VW (Voice FR) calls are shown but not played.
-Not tried on air yet: reports welcome. Details: [docs/spec/ysf.md](docs/spec/ysf.md).
+Voice transmit and WIRES-X tried on air through an MMDVM hotspot; receive not yet. Details: [docs/spec/ysf.md](docs/spec/ysf.md).
 
 ## Using the OOK remote
 

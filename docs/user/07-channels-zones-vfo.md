@@ -480,7 +480,7 @@ D-STAR DV voice on radios with `CONFIG_DSTAR` ([Radio reference](23-radios.md)).
 
 ### YSF
 
-YSF (System Fusion) voice on radios with `CONFIG_YSF` ([Radio reference](23-radios.md)). Not tried on air yet.
+YSF (System Fusion) voice on radios with `CONFIG_YSF` ([Radio reference](23-radios.md)). Voice transmit and WIRES-X tried on air through an MMDVM hotspot.
 
 - **Callsign**: the codeplug's YSF identity (Source call sign) if set, else the digital modes' callsign (**Settings >
   M17 / D-STAR / YSF**), else the radio name. Without one, PTT is refused.

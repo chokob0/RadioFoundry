@@ -28,6 +28,7 @@ static radio_dstar_mem_t own_mem;
 
 static radio_dstar_mem_t *mem;		// while running
 static bool src_ok;			// MY is a callsign
+static bool own_route;			// RPT1/RPT2 follow MY (the user's own hotspot)
 
 void radio_dstar_init(const hal_audio_t *audio)
 {
@@ -81,28 +82,38 @@ static bool my_call(uint8_t my[8])
 	return callsign(my, name);
 }
 
+// MY, and with no route of the channel's the user's own hotspot when MY leaves room for the module: an MMDVM hotspot
+// drops a header without the repeater flag and its own RPT1 (MY, module B) and RPT2 (MY, gateway G). A radio in
+// simplex plays it the same. An eight-character MY stays direct
+static bool load_my(dstar_header_t *header)
+{
+	src_ok = my_call(header->my);
+	if (!own_route)
+		return src_ok;
+	bool hotspot = src_ok && header->my[7] == ' ';
+
+	header->flags[0] = hotspot ? DSTAR_FLAG_REPEATER : 0u;
+	memcpy(header->rpt1, hotspot ? (const void *)header->my : "DIRECT  ", 8);
+	memcpy(header->rpt2, hotspot ? (const void *)header->my : "DIRECT  ", 8);
+	if (hotspot) {
+		header->rpt1[7] = 'B';
+		header->rpt2[7] = 'G';
+	}
+	return src_ok;
+}
+
 static void header_load(dstar_header_t *header, const channel_t *ch, uint16_t number)
 {
-	bool routed = dstar_channel_route(number, ch, header);
-
-	// No route (the VFO, or a channel's tag without one): CQCQCQ direct
-	if (!routed) {
+	// A broken tag: CQCQCQ direct; the VFO or a tag without a route comes back direct too
+	if (!dstar_channel_route(number, ch, header)) {
 		memset(header, 0, sizeof *header);
 		memcpy(header->rpt1, "DIRECT  ", 8);
 		memcpy(header->rpt2, "DIRECT  ", 8);
 		memcpy(header->ur, "CQCQCQ  ", 8);
 		memset(header->suffix, ' ', sizeof header->suffix);
 	}
-	src_ok = my_call(header->my);
-	// ... through the user's own hotspot when MY leaves room for the module: an MMDVM hotspot drops a header without
-	// the repeater flag and its own RPT1 (MY, module B) and RPT2 (MY, gateway G). A radio in simplex plays it the same
-	if (!routed && src_ok && header->my[7] == ' ') {
-		header->flags[0] = DSTAR_FLAG_REPEATER;
-		memcpy(header->rpt1, header->my, 8);
-		memcpy(header->rpt2, header->my, 8);
-		header->rpt1[7] = 'B';
-		header->rpt2[7] = 'G';
-	}
+	own_route = !(header->flags[0] & DSTAR_FLAG_REPEATER);
+	load_my(header);
 }
 
 static radio_dstar_mem_t *mem_get(void)
@@ -205,8 +216,7 @@ static bool d_tx_prepare(void)
 {
 	if (mem == NULL)
 		return false;
-	src_ok = my_call(mem->header.my);	// the setting may have changed since the channel started
-	if (!src_ok)
+	if (!load_my(&mem->header))	// the setting may have changed since the channel started
 		return false;
 	char message[DSTAR_MESSAGE_CHARS + 1];
 	unsigned len;

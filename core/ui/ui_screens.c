@@ -1456,6 +1456,13 @@ const char *ui_deny_text(const radio_view_t *v, uint8_t why, char *buf, size_t l
 	case TXDENY_BENCH: sb_str(&b, TR(DENY_WHY_AIR_BENCH, "Air bench: PTT off")); break;
 	case TXDENY_AIR_NO_TX: sb_str(&b, TR(DENY_WHY_AIR_NO_TX, "This mode: receive only")); break;
 	case TXDENY_NOT_DMR: sb_str(&b, TR(SHARE_BANNER_TRY_ON_DMR, "Try again on a DMR channel")); break;
+#if CONFIG_M17 && CONFIG_DSTAR
+	case TXDENY_NO_CALLSIGN: sb_str(&b, TR(DENY_WHY_NO_CALL_M17_DSTAR, "No callsign: Settings > M17 / D-STAR")); break;
+#elif CONFIG_M17
+	case TXDENY_NO_CALLSIGN: sb_str(&b, TR(DENY_WHY_NO_CALL_M17, "No callsign: Settings > M17")); break;
+#else
+	case TXDENY_NO_CALLSIGN: sb_str(&b, TR(DENY_WHY_NO_CALL_NAME, "No callsign: set the radio name")); break;
+#endif
 	case TXDENY_DATA_ENCRYPTED:
 		sb_str(&b, TR(DENY_WHY_DATA_ENCRYPTED, "Encrypted channels can't send text"));
 		break;

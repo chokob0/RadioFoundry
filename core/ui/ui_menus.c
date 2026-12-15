@@ -7091,7 +7091,7 @@ static const set_item_t s_my_radio[] = {
 #if CONFIG_M17
 // M17 (docs/spec/ui.md 4): our callsign, whom we call, the CAN sent and the one heard (kept in settings_t m17_*)
 static const set_item_t s_m17[] = {
-	ACTION(TRN(M17_ROW_CALLSIGN, "Callsign"), "M17 source my call", SA_M17_SRC),
+	ACTION(TRN(M17_ROW_CALLSIGN, "Callsign"), "M17 D-STAR source my call", SA_M17_SRC),
 	ACTION(TRN(M17_ROW_DESTINATION, "Destination"), "M17 reflector call ALL target", SA_M17_DST),
 	NUMBER(TRN(M17_ROW_TX_CAN, "TX CAN"), "M17 channel access number", UI_SET_M17_TX_CAN, 0, 15, 1, NULL),
 	NUMBER(TRN(M17_ROW_RX_CAN, "RX CAN"), "M17 channel access number filter", UI_SET_M17_RX_CAN, -1, 15, 1, NULL),
@@ -7165,7 +7165,10 @@ static const set_group_t groups[] = {
 		s_sigtones),
 #endif
 	GROUP(TRN(SET_ROW_ADVANCED, "Advanced"), s_advanced),
-#if CONFIG_M17
+#if CONFIG_M17 && CONFIG_DSTAR
+	// D-STAR's MY is the same callsign: the group says so (radio_dstar.c my_call)
+	GROUP(TRN(SET_ROW_M17_DSTAR, "M17 / D-STAR"), s_m17),	// last: the groups above keep their keys
+#elif CONFIG_M17
 	GROUP(TRN(SET_ROW_M17, "M17"), s_m17),	// last: the groups above keep their keys
 #endif
 };

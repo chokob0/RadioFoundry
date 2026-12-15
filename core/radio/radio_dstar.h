@@ -49,6 +49,8 @@ bool radio_dstar_take(channel_t *ch);
 bool radio_dstar_begin(const channel_t *ch, uint16_t number);
 void radio_dstar_end(void);
 bool radio_dstar_running(void);
+// Running without a valid MY callsign (the last PTT's check): PTT is refused for it
+bool radio_dstar_no_call(void);
 void radio_dstar_retuned(void);
 bool radio_dstar_poll(radio_dstar_view_t *v);
 #endif

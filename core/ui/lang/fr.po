@@ -4343,6 +4343,11 @@ msgid "Advanced"
 msgstr "Avancé"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_ROW_M17_DSTAR"
+msgid "M17 / D-STAR"
+msgstr "M17 / D-STAR"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_ROW_M17"
 msgid "M17"
 msgstr "M17"
@@ -5151,6 +5156,21 @@ msgstr "Banc air: PTT coupé"
 msgctxt "DENY_WHY_AIR_NO_TX"
 msgid "This mode: receive only"
 msgstr "Ce mode: réception seule"
+
+#: core/ui/ui_screens.c
+msgctxt "DENY_WHY_NO_CALL_M17_DSTAR"
+msgid "No callsign: Settings > M17 / D-STAR"
+msgstr "Pas d'indicatif : Paramètres > M17 / D-STAR"
+
+#: core/ui/ui_screens.c
+msgctxt "DENY_WHY_NO_CALL_M17"
+msgid "No callsign: Settings > M17"
+msgstr "Pas d'indicatif : Paramètres > M17"
+
+#: core/ui/ui_screens.c
+msgctxt "DENY_WHY_NO_CALL_NAME"
+msgid "No callsign: set the radio name"
+msgstr "Pas d'indicatif : nommez la radio"
 
 #: core/ui/ui_screens.c
 msgctxt "DENY_WHY_DATA_ENCRYPTED"

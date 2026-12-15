@@ -469,7 +469,7 @@ on air yet.
 
 D-STAR DV voice on radios with `CONFIG_DSTAR` ([Radio reference](23-radios.md)). Not tried on air yet.
 
-- **Callsign**: your MY callsign is the M17 callsign (**Settings > M17**), or the radio name when that is empty. It
+- **Callsign**: your MY callsign is the M17 callsign (**Settings > M17 / D-STAR**: one callsign for both modes), or the radio name when that is empty. It
   must be letters and digits; otherwise PTT is refused.
 - **Simplex**: in the VFO, the Mode tile steps to **D-STAR**. PTT calls CQCQCQ direct.
 - **Hotspot or repeater**: make a D-STAR channel in the web codeplug editor with **RPT1** the hotspot's callsign and

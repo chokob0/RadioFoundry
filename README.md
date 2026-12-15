@@ -38,7 +38,7 @@ please tell us how it went in [Issues](https://github.com/pyopower/M17Forge/issu
 
 ## Using M17
 
-1. **Settings > M17**: your callsign (empty uses the radio name), the destination (empty is `@ALL`; a reflector
+1. **Settings > M17** (**M17 / D-STAR** in builds with D-STAR): your callsign (empty uses the radio name), the destination (empty is `@ALL`; a reflector
    module such as `M17-XXX A`, or `ECHO` for a hotspot's echo), TX CAN and RX CAN.
 2. Go to the VFO (**OK**, **4** Zones, first row **VFO**), type the frequency, then **\*** (quick settings) **> Mode**
    until it shows **M17**. A channel can be M17 too.
@@ -60,7 +60,7 @@ IDs are the 7-digit dPMR numbers; receive picks up a call already under way (lat
 [docs/user/07-channels-zones-vfo.md](docs/user/07-channels-zones-vfo.md#dpmr), [docs/spec/dpmr.md](docs/spec/dpmr.md).
 ## Using D-STAR
 
-1. Your callsign is the M17 one (**Settings > M17**), or the radio name when that is empty: letters and digits only.
+1. Your callsign is the M17 one (**Settings > M17 / D-STAR**, shared by both modes), or the radio name when that is empty: letters and digits only. Without one, PTT is refused and the screen says where to set it.
 2. **Simplex**: in the VFO, **\*** (quick settings) **> Mode** until it shows **D-STAR**. PTT calls CQCQCQ direct.
 3. **Hotspot or repeater**: in the [codeplug editor](https://pyopower.github.io/M17Forge/codeplug/) make a D-STAR
    channel with **RPT1** the hotspot's callsign and module (`N0CALL B`) and **RPT2** its gateway (`N0CALL G`).

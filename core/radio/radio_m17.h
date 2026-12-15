@@ -72,6 +72,8 @@ void radio_m17_set_settings(const radio_m17_settings_t *s);
 bool radio_m17_begin(const channel_t *ch, uint16_t number);
 void radio_m17_end(void);
 bool radio_m17_running(void);
+// Running without a valid source callsign: PTT is refused for it
+bool radio_m17_no_call(void);
 void radio_m17_retuned(void);
 bool radio_m17_poll(radio_m17_view_t *v);
 void radio_m17_stats(radio_m17_stats_t *out);

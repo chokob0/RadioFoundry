@@ -7171,8 +7171,18 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
 	bool primed = o->tx_prepare();
 	sm->air_tx = o->tx_state() != AIR_TX_IDLE;
 	if (!primed) {
+		tx_deny_t why = TXDENY_REFUSED;
+
 		o->tx_abort();
-		deny(sm, TXDENY_REFUSED);
+#if CONFIG_DSTAR
+		if (dstar_now(sm) && radio_dstar_no_call())
+			why = TXDENY_NO_CALLSIGN;	// the user can fix this one: say how
+#endif
+#if CONFIG_M17
+		if (m17_now(sm) && radio_m17_no_call())
+			why = TXDENY_NO_CALLSIGN;
+#endif
+		deny(sm, why);
 		return;
 	}
 	sm->view.state = RS_TX;		// speaker off, red LED on, before keying

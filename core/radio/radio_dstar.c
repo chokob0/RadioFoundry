@@ -148,6 +148,11 @@ bool radio_dstar_running(void)
 	return mem != NULL;
 }
 
+bool radio_dstar_no_call(void)
+{
+	return mem != NULL && !src_ok;
+}
+
 void radio_dstar_retuned(void)
 {
 	if (mem != NULL)

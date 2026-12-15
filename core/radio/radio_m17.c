@@ -184,6 +184,11 @@ bool radio_m17_running(void)
 	return mem != NULL;
 }
 
+bool radio_m17_no_call(void)
+{
+	return mem != NULL && mem->eng.cfg.tx_inhibit;
+}
+
 void radio_m17_retuned(void)
 {
 	if (mem != NULL)

@@ -69,6 +69,8 @@ static const flow_t flows_ysf[] = {
 	  "screen=quick toast=WIRES-X:_not_while_a_hotspot_or_RX_only", 2, false },
 	{ "WIRES-X: connect to a room", "ysf dlmode:ysf quick 3", "down ok 2 1 2 3 4 ok",
 	  "screen=wiresx shows=Connected shows=SIM_ROOM shows=21234", 8, false },
+	{ "WIRES-X: a digit on Connect starts the room", "ysf dlmode:ysf quick 3", "down 2 1 2 3 4 ok",
+	  "screen=wiresx shows=Connected shows=SIM_ROOM shows=21234", 7, false },
 	{ "WIRES-X: a room is 5 digits", "ysf dlmode:ysf quick 3", "down ok 2 1 ok",
 	  "screen=wiresx toast=Type_the_room's_5_digits", 5, false },
 	{ "WIRES-X: Back takes a digit back", "ysf dlmode:ysf quick 3", "down ok 2 1 9 back",

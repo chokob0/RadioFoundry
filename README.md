@@ -4,15 +4,18 @@
 [RadioFoundry](https://github.com/radiofoundry/radiofoundry) (free multi-mode firmware: DMR, FM, P25, NXDN and more)
 with new modes added:
 
-- **M17** digital voice: [Codec 2](https://github.com/pyopower/codec2-rforge) 3200 runs in software on the radio's own
-  CPU, so no extra hardware is needed.
-- **D-STAR** DV voice, in the VFO and on channels (through a hotspot too). The frames and engine are by lyra XE1POC
-  (GPL-3.0); the voice codec is RadioFoundry's 2400 bit/s MBE codec, in software.
-- **YSF** (System Fusion) DN and V/D-1 voice, in the VFO and on channels with DG-IDs. The frames, FEC and engine are by
-  lyra XE1POC (GPL-3.0); the voice goes through the radio's DMR vocoder.
-- **dPMR** Mode 1 voice (ETSI TS 102 658), in the VFO and on channels.
-- **POCSAG** paging channels: pages to the message inbox, messages sent as pages.
-- **OOK remote**: the radio stands in for a fixed-code 433 MHz remote (garage doors, lamps, sockets).
+| Mode | What it is | VFO | Channels | Through a hotspot | How it works |
+|---|---|---|---|---|---|
+| **M17** | Open digital voice, Codec 2 3200 | ✅ | ✅ | ✅ reflectors and echo | [Codec 2](https://github.com/pyopower/codec2-rforge) in software on the radio's own CPU: no extra hardware |
+| **D-STAR** | DV voice, 4800 bit/s GMSK | ✅ via your own hotspot | ✅ UR, RPT1, RPT2 | ✅ reflectors, echo | Frames and engine by lyra XE1POC (GPL-3.0); RadioFoundry's 2400 bit/s MBE codec in software |
+| **YSF** (System Fusion) | DN and V/D-1 voice, DG-ID | ✅ | ✅ DG-ID, data type | ✅ rooms, **WIRES-X** from the radio | Frames, FEC, engine and WIRES-X by lyra XE1POC (GPL-3.0); voice through the radio's DMR vocoder |
+| **dPMR** | Mode 1 voice (ETSI TS 102 658) | ✅ | ✅ | — | On the NXDN engine; late entry |
+| **POCSAG** | 1200 bit/s paging | — | ✅ RIC | — | Pages land in Messages; messages go out as pages |
+| **OOK remote** | Fixed-code 433 MHz remotes | — | 16 memories | — | Garage doors, lamps, sockets (EV1527, PT2262, binary) |
+
+One callsign serves M17, D-STAR and YSF (**Settings > M17 / D-STAR / YSF**). In the VFO, **\*** (quick settings)
+**> Mode** steps FM, DMR, P25, NXDN, dPMR, M17, D-STAR, YSF. Every image carries every mode: nothing to choose when
+installing.
 
 It is not an official RadioFoundry release.
 
@@ -60,6 +63,7 @@ dPMR (Mode 1 voice) runs on the NXDN engine.
 
 IDs are the 7-digit dPMR numbers; receive picks up a call already under way (late entry). Details:
 [docs/user/07-channels-zones-vfo.md](docs/user/07-channels-zones-vfo.md#dpmr), [docs/spec/dpmr.md](docs/spec/dpmr.md).
+
 ## Using D-STAR
 
 1. Your callsign is the M17 one (**Settings > M17 / D-STAR / YSF**, shared by the three modes), or the radio name when that is empty: letters and digits only. Without one, PTT is refused and the screen says where to set it.
@@ -85,6 +89,17 @@ Received calls show the caller's callsign. Transmit tried on air through an MMDV
 
 DN and V/D-1 calls play; VW (Voice FR) calls are shown but not played.
 Voice transmit and WIRES-X tried on air through an MMDVM hotspot; receive not yet. Details: [docs/spec/ysf.md](docs/spec/ysf.md).
+
+## Using POCSAG
+
+1. **Make a channel**: in the channel editor press **OK** on **Mode** until it says **POCSAG**, set the RX frequency
+   and the **RIC** (the pager address, up to 2097151; empty is **All**: every page heard). Save.
+2. **Receive**: pages for the RIC (or every page) arrive in **Messages**; the sender shown is the RIC.
+3. **Send**: clear **RX only** on the channel, then write a message as for DMR, to the pager's RIC. PTT alone sends
+   nothing; pages go out simplex on the RX frequency.
+
+Not tried on air yet: reports welcome. Details: [docs/spec/pocsag.md](docs/spec/pocsag.md),
+[docs/user/07-channels-zones-vfo.md](docs/user/07-channels-zones-vfo.md#pocsag).
 
 ## Using the OOK remote
 

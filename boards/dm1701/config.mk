@@ -34,7 +34,7 @@ MAXIMAL_VARS := LTO=1
 # (its glyph table does not fit beside the rest)
 # OOK stays out of the maximal build (with it that build overflows the flash). Italian (off by default, about 20 KB)
 # goes too, for the room the dPMR VFO mode took
-MAXIMAL_SKIP := NET_PPP APRS_IGATE LANG_FR LANG_IT LANG_DEFAULT_IT LANG_ZH LANG_DEFAULT_ZH OOK
+MAXIMAL_SKIP := NET_PPP APRS_IGATE LANG_FR LANG_IT LANG_DEFAULT_IT LANG_ZH LANG_DEFAULT_ZH OOK DSTAR
 
 # What the radio's hardware can't do, one switch per line with the reason (tools/boards.py checks there is one;
 # docs/build-config.md, "Unsupported, not written, unconfirmed"): ci's maximal configuration leaves these off

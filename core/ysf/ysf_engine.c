@@ -456,6 +456,12 @@ static void pack_dibits(const uint8_t *frame, uint8_t *packed)
 // hold the transmitter on until the radio is switched off: the terminator is
 // forced and the rest of the ring is dropped. A normal over drains in at most
 // 3 frames, so the bound never fires there.
+// A data burst (WIRES-X) is a header, two data frames and a terminator: 400 ms.
+// A simplex hotspot with several modes on scans them while idle and holds YSF
+// only once it catches a sync in its YSF turn, so a lone header is mostly
+// missed (on the air, 1 in 5). Voice gets by with a late entry; data has none.
+// The header goes out this many times (1 s) to give the scan its turn.
+#define YSF_DATA_LEAD_HEADERS	10u
 #define YSF_TX_STOP_MAX_FRAMES	10u	// communication frames built after the key, at most
 static bool build_next(ysf_engine_t *e)
 {
@@ -464,7 +470,7 @@ static bool build_next(ysf_engine_t *e)
 	unsigned last_cc = total - 2;
 	unsigned seq;
 
-	if (e->frame_no == 0)
+	if (e->frame_no == 0 || e->lead_headers)
 		seq = 0;	// header
 	else if (!e->tx_burst && e->tx_stop && !e->tx_ended &&
 		 ((e->sq_n == 0 && e->stage_n == 0) || e->stop_frames >= YSF_TX_STOP_MAX_FRAMES))
@@ -481,6 +487,8 @@ static bool build_next(ysf_engine_t *e)
 	if (seq == 0) {
 		e->frame_no = 1;
 		e->tx_started = true;
+		if (e->lead_headers)
+			e->lead_headers--;
 	} else if (seq == terminator) {
 		e->tx_ended = true;
 	} else {
@@ -602,6 +610,7 @@ static bool tx_prepare(ysf_engine_t *e, const uint8_t *data, const uint8_t *stat
 		e->sq_head = 0;
 		e->sq_n = 0;
 		e->tx_burst = data;
+		e->lead_headers = data ? YSF_DATA_LEAD_HEADERS : 0;
 		refresh_txcfg(e);
 		e->txcfg.station = station;
 		e->txcfg.vw_subheader = !data && e->cfg.dt == YSF_DT_VOICE_FR;

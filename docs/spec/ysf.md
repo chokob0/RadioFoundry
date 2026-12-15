@@ -146,8 +146,13 @@ carry voice; a header or terminator holds DCHs where the voice would be.
 Voice PTT queues alternating outer symbols (0x77) before the first header.
 The default is 200 ms. A board may set `YSF_VOICE_PREAMBLE_MS` to account
 for its own RF startup. The provider's idle slots precede this interval.
-WIRES-X data keeps its separate 200 ms lead. Each frame still begins with
-the same 20-symbol sync and 100-symbol FICH.
+WIRES-X data keeps its separate 200 ms lead and then sends the header 10
+times (1 s) before its two data frames: a simplex hotspot with several modes
+scans them while idle and holds YSF only once it catches a sync in its YSF
+turn. A voice over that misses its header is still picked up by a late entry;
+a data burst has none, and one header alone was missed about 4 times in 5 on
+the air. Each frame still begins with the same 20-symbol sync and 100-symbol
+FICH.
 
 Transmit: the sequence builder (`ysf_tx_frame_build`) makes one frame at a
 time — header, then communication frames FN 0..7 repeating while PTT is
@@ -211,7 +216,7 @@ and uplink call signs), both written by the web editor (`mode_ysf.js`).
 
 WIRES-X (lyra's `ysf_wiresx.c` and her screen): Quick tile 3 in YSF (in place of Tone) opens it. Find node, Connect
 to room (five digits) and Disconnect each go out as one Data FR burst of the radio's own (`RREQ_YSF_WX`, keyed as a
-transmission of the channel: `tx_check`, 200 ms lead), with the request serial; the node's Data FR answer is
+transmission of the channel: `tx_check`, 200 ms lead, 10 headers), with the request serial; the node's Data FR answer is
 assembled in the provider's task and taken by the radio task's tick (`radio_ysf_wx_tick`), which drops a reply naming
 another room, and gives up after 6 s. Status, Node and Room show the answer. The exchange lives with the engine in
 P25's idle memory (`radio_ysf_mem_t`); only its state is in the radio view. The tile is dimmed where the radio can't

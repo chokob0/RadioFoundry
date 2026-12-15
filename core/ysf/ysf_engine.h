@@ -138,6 +138,7 @@ typedef struct {
 	uint8_t sq_head;	// next block to take from sq
 	uint8_t sq_n;		// blocks held in sq
 	uint8_t stop_frames;	// communication frames built since tx_stop: the terminator is forced past the bound
+	uint8_t lead_headers;	// headers still to send before the first communication frame
 	ysf_engine_view_t view;
 } ysf_engine_t;
 

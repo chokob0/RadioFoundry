@@ -8556,8 +8556,16 @@ static void wx_select(uint16_t i, bool hold)
 
 static bool wx_key(const input_event_t *ev)
 {
-	if (!wx_edit || ui_frame()->focus != WX_LINK)
+	if (ui_frame()->focus != WX_LINK)
 		return false;
+	if (!wx_edit) {
+		// A digit on the Connect row starts the room, as the hint says
+		if (ev->gesture != GESTURE_PRESS || ev->action < ACT_DIGIT_0 || ev->action > ACT_DIGIT_9 ||
+		    ui_view()->ysf.wx_state == RADIO_WX_WAITING)
+			return false;
+		wx_enter();
+		wx_edit = true;
+	}
 	if (ev->action == ACT_NAV_UP || ev->action == ACT_NAV_DOWN || ev->action == ACT_ENC_STEP)
 		return true;	// the row stays while typing
 	if (ev->gesture != GESTURE_PRESS)

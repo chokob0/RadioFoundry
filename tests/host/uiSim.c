@@ -43,7 +43,7 @@ static const struct { const char *name, *script; } gallery[] = {
 	{ "home_dmr_lastheard", "call:9991234,91,g wait:11000" },
 	{ "home_reply", "call:9991234,91,g" },
 	{ "home_fm", "down" },
-	{ "home_temporary", "down quick 1 2 up back" },
+	{ "home_temporary", "down quick 1 up ok 2 up back" },
 	{ "home_vfo", "ok 4 up ok" },
 	{ "home_vfo_entry", "ok 4 up ok 4 4 6" },
 	{ "home_vfo_dmr", "ok 4 up ok quick 4 back" },

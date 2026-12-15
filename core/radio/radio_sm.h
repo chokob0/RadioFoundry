@@ -202,6 +202,7 @@ typedef enum {
 	RREQ_SPLIT,		// arg: RADIO_SPLIT_*
 	RREQ_OOK,		// radio_task.c: arg 1 arm the pending OOK memory (radio_sm_ook_pending), 0 disarm
 	RREQ_POCSAG_PAGE,	// arg: the RIC, arg2: the channel's RX frequency; the text staged (radio_pocsag_set_text)
+	RREQ_YSF_WX,		// arg: the WIRES-X command | room << 8, arg2: the channel's RX frequency
 #if CONFIG_RADIO_DETOUR
 	RREQ_DETOUR,		// a detour: arg RADIO_DETOUR_MARK (arg2: backstop ms) or _RETURN
 #endif

@@ -58,6 +58,47 @@ typedef struct {
 	  "txid=9991234 txpriv=1", 1, false },
 #define TALK_BACK	"ok 7 3 down down down down down down down down down down ok long:back quick 7 ctx 3 5 ok "	// on, and A 3 / B 5
 
+#if UI_FLOW_YSF
+#pragma GCC diagnostic ignored "-Wunused-function"	// this build runs the YSF flows only
+#pragma GCC diagnostic ignored "-Wunused-const-variable"
+// YSF (uiFlowTestYsf, CONFIG_YSF): Quick tile 3 opens WIRES-X; the channel editor's DG-ID and data type. Its own
+// build: the callsign group, last in Settings, moves what the other flows reach with Up
+static const flow_t flows_ysf[] = {
+	{ "YSF: Quick tile 3 opens WIRES-X", "ysf dlmode:ysf", "quick 3", "screen=wiresx shows=Find_node", 2, false },
+	{ "YSF: no WIRES-X tile where the radio can't send", "dlmode:ysf", "quick 3",
+	  "screen=quick toast=WIRES-X:_not_while_a_hotspot_or_RX_only", 2, false },
+	{ "WIRES-X: connect to a room", "ysf dlmode:ysf quick 3", "down ok 2 1 2 3 4 ok",
+	  "screen=wiresx shows=Connected shows=SIM_ROOM shows=21234", 8, false },
+	{ "WIRES-X: a room is 5 digits", "ysf dlmode:ysf quick 3", "down ok 2 1 ok",
+	  "screen=wiresx toast=Type_the_room's_5_digits", 5, false },
+	{ "WIRES-X: Back takes a digit back", "ysf dlmode:ysf quick 3", "down ok 2 1 9 back",
+	  "screen=wiresx shows=21 hides=219", 6, false },
+	{ "WIRES-X: disconnect", "ysf dlmode:ysf quick 3 down ok 2 1 2 3 4 ok", "down ok",
+	  "screen=wiresx shows=Disconnected", 2, false },
+	{ "YSF new from current: DG-ID", "ysf dlmode:ysf", "ok 5 up up up ok down down down",
+	  "screen=channel shows=YSF focus=DG-ID shows=0 hides=Color_code hides=Own_ID hides=TX_contact", 9, false },
+	{ "YSF DG-ID: typed", "ysf dlmode:ysf ok 5 up up up ok down down down", "ok 4 2 ok", "focus=DG-ID shows=42", 4,
+	  false },
+	{ "YSF DG-ID: 99 at most", "ysf dlmode:ysf ok 5 up up up ok down down down", "ok down ok", "focus=DG-ID shows=99",
+	  3, false },
+	{ "YSF data type: DN, then narrow", "ysf dlmode:ysf ok 5 up up up ok down down down down", "ok",
+	  "focus=Data_type shows=DN_narrow", 1, false },
+	{ "YSF data type: V/D-1 after DN narrow", "ysf dlmode:ysf ok 5 up up up ok down down down down", "ok ok",
+	  "focus=Data_type shows=V/D-1 hides=narrow", 2, false },
+	{ "YSF DG-ID: saved with the channel", "ysf dlmode:ysf ok 5 up up up ok down down down ok 4 2 ok", "long:ok",
+	  "writes=1 toast=Saved_as_channel_41", 1, true },
+	{ "E Mode: DMR to YSF where the radio runs it", "ysf ok 5 ok down down", "ok",
+	  "focus=Mode shows=YSF shows=DG-ID shows=DN hides=Color_code", 1, false },
+	{ "E Mode: no YSF where the radio doesn't run it", "ok 5 ok down down", "ok", "focus=Mode shows=FM", 1, false },
+	{ "E Mode: DMR channel saved as YSF", "ysf ok 5 ok down down ok", "long:ok",
+	  "screen=channel writes=1 toast=Saved_channel_3 shows=YSF shows=DG-ID", 1, true },
+	{ "E Mode: the saved YSF channel opens as YSF", "ysf ok 5 ok down down ok long:ok back back back", "ok 5 ok",
+	  "screen=channel shows=YSF shows=DG-ID hides=Color_code", 3, false },
+	{ "stored YSF channel: its block", "chkind:3,ysf", "ok 5 ok", "screen=channel shows=YSF shows=DG-ID shows=DN", 3,
+	  false },
+};
+#endif
+
 static const flow_t flows[] = {
 #if CONFIG_SATELLITE_TLE
 	{ "Satellite asks to load TLEs when the store is empty", "satempty", "ok 6 9",
@@ -2446,6 +2487,15 @@ static int check_satellite_path_endpoint_colors(void)
 
 int main(void)
 {
+#if UI_FLOW_YSF
+	for (size_t i = 0; i < sizeof flows_ysf / sizeof flows_ysf[0]; i++)
+		run_flow(&flows_ysf[i], sim_geom_find("160x120i5"), SIM_MAP_K, "K DM-1701");
+	printf("# %d flows run\n", flows_run);
+	crawl(sim_geom_find("160x120i5"), SIM_MAP_K, "K DM-1701");
+	printf(fails ? "# FAILED uiFlowTestYsf: %d\n" : "# PASSED uiFlowTestYsf\n", fails);
+	return fails != 0;
+#else
+
 	if (check_name_is_id() != 0)
 		return 1;
 #if CONFIG_SATELLITE_TLE
@@ -2511,4 +2561,5 @@ int main(void)
 
 	printf(fails ? "# FAILED uiFlowTest: %d\n" : "# PASSED uiFlowTest\n", fails);
 	return fails != 0;
+#endif
 }

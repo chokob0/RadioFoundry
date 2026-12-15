@@ -47,6 +47,7 @@ typedef enum {
 	SCR_SATELLITE_TEXT,		// one 69-character TLE line
 	SCR_SIG_CHAIN,			// Settings > Signaling tones: one event's five steps (arg = sig_event_t)
 	SCR_OOK, SCR_OOK_EDIT, SCR_OOK_CODE,	// Tools > OOK remote: memories, one memory, its code (CONFIG_OOK)
+	SCR_YSF_WX,			// WIRES-X: the node's rooms (Quick tile 3 in YSF, CONFIG_YSF)
 #if CONFIG_BACKLIGHT_TEST
 	SCR_BL_TEST,			// Settings > Advanced > Backlight tests
 #endif

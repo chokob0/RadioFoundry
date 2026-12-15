@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Copyright (c) 2026 M17Forge contributors
+// Copyright (c) 2026 lyra XE1POC (the WIRES-X screen)
 // The list screens and the screen table (information-architecture.md 4, 6, 8): the Hub with its six destinations,
 // actions on a station, Contacts, Messages, Recent, Channels, Tools, Settings grouped by intent, the talk target
 // picker, information pages and the one confirmation (factory reset, P7).
@@ -1342,6 +1343,12 @@ static bool ced_is_nxdn(const channel_t *ch)
 {
 	return CONFIG_NXDN && (ch->kind == CODEPLUG_KIND_NXDN || (ch->kind == CODEPLUG_KIND_NONE && ch->mode == RADIO_MODE_NXDN));
 }
+
+// The same for YSF
+static bool ced_is_ysf(const channel_t *ch)
+{
+	return CONFIG_YSF && (ch->kind == CODEPLUG_KIND_YSF || (ch->kind == CODEPLUG_KIND_NONE && ch->mode == RADIO_MODE_YSF));
+}
 #endif
 
 // A trunked channel whose system isn't set up (dmr-trunking-codeplug.md 4) is locked out: selecting it says why
@@ -2639,13 +2646,14 @@ static uint16_t ced_num;		// its number, 0 = no such channel
 #if CONFIG_CHANNEL_EDIT
 static uint16_t ced_src;		// the stored channel it was read from (a copy's source), 0 = none (the VFO)
 #endif
-#if CONFIG_P25 || CONFIG_NXDN
-static ui_air_conv_t ced_air;		// a P25 or NXDN channel's own settings, read once on entry (the list redraws often)
+#if UI_AIR_CONV
+static ui_air_conv_t ced_air;		// a P25, NXDN or YSF channel's own settings, read once on entry (the list redraws often)
 #if CONFIG_CHANNEL_EDIT
 static ui_air_conv_t ced_air_orig;	// as stored
 #endif
 
-// A P25 or NXDN channel's settings where none are stored: the default NAC both ways; NXDN at 9600 bit/s on RAN 1
+// A P25, NXDN or YSF channel's settings where none are stored: the default NAC both ways; NXDN at 9600 bit/s on RAN 1;
+// YSF as the VFO sends
 static void ced_air_default(uint8_t mode)
 {
 	memset(&ced_air, 0, sizeof ced_air);
@@ -2662,6 +2670,13 @@ static void ced_air_default(uint8_t mode)
 		ced_air.nxdn.squelch = NXDN_SQUELCH_RAN;
 	}
 #endif
+#if CONFIG_YSF
+	if (mode == RADIO_MODE_YSF) {
+		// What the VFO sends: DN to ALL, DG-ID 0, wide
+		ced_air.ysf.dt = YSF_DT_VD_MODE2;
+		strcpy(ced_air.ysf.dest, YSF_CP_DEST_ALL);
+	}
+#endif
 	(void)mode;
 }
 #endif
@@ -2676,6 +2691,7 @@ static uint8_t ced_n;
 #define CE_DIGITS	UI_ENTRY_MAX	// a frequency, or an ID (8 digits too)
 #define CE_RAN_N	64		// NXDN RANs 0 (RX: every RAN) to 63
 #define CE_NAC_DIGITS	3
+#define CE_DGID_N	100		// YSF DG-IDs 0 (RX: every DG-ID) to 99
 
 // A hex digit's value ('0'-'9', 'A'-'F')
 static int hex_value(char c)
@@ -2716,7 +2732,7 @@ static const struct { uint8_t off, len, bit; } ced_fields[CE_ZONES] = {
 // The Mode row's steps, in the order OK goes through them (channel-modes.md 2.4): the plain modes, the air modes, then
 // a kind of its own (a trunked channel). Each is offered where it can run; the step back to the one the channel was
 // opened with restores it as stored (its system, its NAC or RAN), so a slip never costs a channel its mode
-enum { CED_FM, CED_DMR, CED_P25, CED_NXDN, CED_POCSAG, CED_KIND, CED_STEPS };
+enum { CED_FM, CED_DMR, CED_P25, CED_NXDN, CED_YSF, CED_POCSAG, CED_KIND, CED_STEPS };
 
 static uint8_t ced_step_of(const channel_t *ch)
 {
@@ -2724,6 +2740,8 @@ static uint8_t ced_step_of(const channel_t *ch)
 		return CED_P25;
 	if (ced_is_nxdn(ch))
 		return CED_NXDN;
+	if (ced_is_ysf(ch))
+		return CED_YSF;
 	if (CONFIG_POCSAG && ch->kind == CODEPLUG_KIND_POCSAG)
 		return CED_POCSAG;
 	if (ch->kind != CODEPLUG_KIND_NONE)
@@ -2749,6 +2767,8 @@ static bool ced_step_ok(uint8_t s, bool listen)
 		return !listen && (orig || (!into && (feats() & UI_FEAT_P25) != 0));
 	case CED_NXDN:
 		return !listen && (orig || (!into && (feats() & UI_FEAT_NXDN) != 0));
+	case CED_YSF:
+		return !listen && (orig || (!into && (feats() & UI_FEAT_YSF) != 0));
 #if CONFIG_POCSAG
 	case CED_POCSAG:
 		return !listen && (orig || (!into && radio_pocsag_fits()));
@@ -2766,7 +2786,7 @@ static void ced_step_set(channel_t *c, uint8_t s)
 		c->kind = ced_orig.kind;
 		c->system = ced_orig.system;
 		c->mode = ced_orig.mode;
-#if CONFIG_P25 || CONFIG_NXDN
+#if UI_AIR_CONV
 		ced_air = ced_air_orig;
 #endif
 		return;
@@ -2788,6 +2808,13 @@ static void ced_step_set(channel_t *c, uint8_t s)
 		ced_air_default(RADIO_MODE_NXDN);
 	}
 #endif
+#if CONFIG_YSF
+	if (s == CED_YSF) {
+		c->kind = CODEPLUG_KIND_YSF;
+		c->mode = RADIO_MODE_YSF;
+		ced_air_default(RADIO_MODE_YSF);
+	}
+#endif
 #if CONFIG_POCSAG
 	if (s == CED_POCSAG) {
 		// Simplex, receive only until cleared; the ID row is the RIC (0 = every page)
@@ -2800,7 +2827,7 @@ static void ced_step_set(channel_t *c, uint8_t s)
 #endif
 }
 
-#if CONFIG_P25 || CONFIG_NXDN
+#if UI_AIR_CONV
 // The NAC or RAN row (CE_CODE) and the rate's: what the block holds for them; all of it in a mode the channel wasn't
 // stored in
 static bool ced_air_changed(uint8_t r)
@@ -2816,6 +2843,11 @@ static bool ced_air_changed(uint8_t r)
 	if (ced_is_nxdn(&ced_ch))
 		return r == CE_CODE ? a->nxdn.rx_ran != b->nxdn.rx_ran || a->nxdn.tx_ran != b->nxdn.tx_ran :
 		       a->nxdn.rate9600 != b->nxdn.rate9600 || a->nxdn.dpmr != b->nxdn.dpmr;
+#endif
+#if CONFIG_YSF
+	if (ced_is_ysf(&ced_ch))
+		return r == CE_CODE ? a->ysf.rx_dgid != b->ysf.rx_dgid || a->ysf.tx_dgid != b->ysf.tx_dgid :
+		       a->ysf.dt != b->ysf.dt || a->ysf.narrow != b->ysf.narrow;
 #endif
 	(void)a;
 	(void)b;
@@ -2841,7 +2873,7 @@ static bool ced_changed(uint8_t r)
 	if (r == CE_AES)
 		return ced_ch.kind != ced_orig.kind || ced_ch.system != ced_orig.system || ced_ch.aes_ref != ced_orig.aes_ref;
 #endif
-#if CONFIG_P25 || CONFIG_NXDN
+#if UI_AIR_CONV
 	if (r == CE_CODE || r == CE_RATE)
 		return ced_air_changed(r);
 #endif
@@ -2868,7 +2900,7 @@ static void ced_rx_band(channel_t *c)
 	c->rx_only = true;
 	c->tx_hz = c->rx_hz;
 	if (radio_listen_band(c->rx_hz)) {
-		if (ced_is_p25(c) || ced_is_nxdn(c)) {
+		if (ced_is_p25(c) || ced_is_nxdn(c) || ced_is_ysf(c)) {
 			c->kind = CODEPLUG_KIND_NONE;
 			c->system = CODEPLUG_SYSTEM_NONE;
 		}
@@ -2898,7 +2930,7 @@ static void ced_from_view(void)
 #endif
 
 // ced_air for ch: a stored channel's block, read at number (before a copy's rename: the tag is the source's name's); a
-// plain channel in P25 or NXDN, the radio's settings from its view
+// plain channel in P25 or NXDN, the radio's settings from its view; in YSF, what the VFO sends
 static void ced_air_read(uint16_t number, const channel_t *ch)
 {
 #if CONFIG_DMR_AES && CONFIG_CHANNEL_EDIT
@@ -2906,10 +2938,21 @@ static void ced_air_read(uint16_t number, const channel_t *ch)
 	ui_svc_next_aes_key(&first);
 	ced_keys_available = first.kind == CODEPLUG_KIND_DMR_AES;
 #endif
-#if CONFIG_P25 || CONFIG_NXDN
+#if UI_AIR_CONV
 	const radio_view_t *v = ui_view();
 	bool here = ch->kind == CODEPLUG_KIND_NONE && (v->vfo ? number == 0 : v->channel_number == number);
+	(void)here;	// P25 and NXDN read the radio's settings here; YSF's are fixed
 	memset(&ced_air, 0, sizeof ced_air);
+#if CONFIG_NXDN || CONFIG_YSF
+	static union {		// static: not on the UI task's stack
+#if CONFIG_NXDN
+		nxdn_conv_cfg_t nxdn;
+#endif
+#if CONFIG_YSF
+		ysf_conv_cfg_t ysf;
+#endif
+	} cfg;
+#endif
 #if CONFIG_P25
 	if (ced_is_p25(ch)) {
 		p25_conv_t *c = &ced_air.p25;
@@ -2925,17 +2968,24 @@ static void ced_air_read(uint16_t number, const channel_t *ch)
 #if CONFIG_NXDN
 	if (ced_is_nxdn(ch)) {
 		nxdn_conv_t *c = &ced_air.nxdn;
-		static nxdn_conv_cfg_t cfg;	// static: not on the UI task's stack
 		if (v->ch.mode == RADIO_MODE_NXDN && here) {
 			c->rate9600 = (v->nxdn.flags & RADIO_NXDN_9600) != 0;
 			c->dpmr = v->nxdn.dpmr;
 			c->rx_ran = v->nxdn.rx_ran;
 			c->tx_ran = v->nxdn.tx_ran;
-		} else if (nxdn_conv_load(number, ch, &cfg)) {
-			*c = cfg.conv;
+		} else if (nxdn_conv_load(number, ch, &cfg.nxdn)) {
+			*c = cfg.nxdn.conv;
 		} else {
 			ced_air_default(RADIO_MODE_NXDN);
 		}
+	}
+#endif
+#if CONFIG_YSF
+	if (ced_is_ysf(ch)) {
+		if (ch->kind == CODEPLUG_KIND_YSF && ysf_conv_load(number, ch, &cfg.ysf))
+			ced_air.ysf = cfg.ysf.conv;
+		else
+			ced_air_default(RADIO_MODE_YSF);	// the VFO's: what it sends
 	}
 #endif
 #if CONFIG_CHANNEL_EDIT
@@ -2950,7 +3000,7 @@ static void ced_air_read(uint16_t number, const channel_t *ch)
 static void ced_build(void)
 {
 	bool listen = radio_listen_band(ced_ch.rx_hz);
-	bool p25 = ced_is_p25(&ced_ch), nxdn = ced_is_nxdn(&ced_ch), air = p25 || nxdn;
+	bool p25 = ced_is_p25(&ced_ch), nxdn = ced_is_nxdn(&ced_ch), ysf = ced_is_ysf(&ced_ch), air = p25 || nxdn || ysf;
 	bool dmr = CONFIG_DMR && ced_ch.mode == RADIO_MODE_DMR && !listen && !air;
 	bool edit = CONFIG_CHANNEL_EDIT;
 	bool fresh = false, changed = false, into = false;
@@ -2970,8 +3020,9 @@ static void ced_build(void)
 		bool tone = r == CE_RX_TONE || r == CE_TX_TONE;
 		// P25 and NXDN: no sub-audio tones or width; of the digital rows the talk target and unit ID, P25's
 		// talkaround; the NAC or RAN, NXDN's rate
-		bool air_row = air && ((r == CE_CONTACT && CONFIG_DMR) || r == CE_ID || (r == CE_DMO && p25) ||
-				       (r == CE_CODE && !into) || (r == CE_RATE && nxdn && !into));
+		// YSF: the DG-ID, the data type with the deviation; it calls its destination, it has no unit ID
+		bool air_row = air && (((r == CE_CONTACT && CONFIG_DMR) || r == CE_ID) ? !ysf : (r == CE_DMO && p25) ||
+				       (r == CE_CODE && !into) || (r == CE_RATE && (nxdn || ysf) && !into));
 		if (r == CE_CODE || r == CE_RATE ? !air_row : air && (fm_only || (dmr_only && !air_row)))
 			continue;
 		// POCSAG: simplex on its RX frequency, the RIC in the ID row; no tones, width or DMR rows
@@ -3131,7 +3182,7 @@ static int32_t ced_val_or(int32_t stored)
 #endif
 }
 
-#if CONFIG_P25 || CONFIG_NXDN
+#if UI_AIR_CONV
 // The NAC (hex) or RAN, received then sent where they differ ("F7E/293"); editing, the value on the spinner
 static void sb_ced_code(sbuf_t *b, const channel_t *ch, bool editing)
 {
@@ -3147,6 +3198,12 @@ static void sb_ced_code(sbuf_t *b, const channel_t *ch, bool editing)
 	if (!hex) {
 		rx = ced_air.nxdn.rx_ran;
 		tx = ced_air.nxdn.tx_ran;
+	}
+#endif
+#if CONFIG_YSF
+	if (ced_is_ysf(ch)) {
+		rx = ced_air.ysf.rx_dgid;
+		tx = ced_air.ysf.tx_dgid;
 	}
 #endif
 #if CONFIG_CHANNEL_EDIT
@@ -3197,7 +3254,8 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 		it->flags |= UI_ITEM_TEMP;
 #endif
 	str_copy(it->label, sizeof it->label, r == CE_DMO && ced_is_p25(ch) ? TR(CHAN_LABEL_TALKAROUND, "Talkaround") :
-		r == CE_CODE && ced_is_nxdn(ch) ? "RAN" :
+		r == CE_CODE && ced_is_nxdn(ch) ? "RAN" : r == CE_CODE && ced_is_ysf(ch) ? "DG-ID" :
+		r == CE_RATE && ced_is_ysf(ch) ? TR(CHAN_LABEL_DATA_TYPE, "Data type") :
 		r == CE_ID && CONFIG_POCSAG && ch->kind == CODEPLUG_KIND_POCSAG ? "RIC" : tr(labels[r]));
 #if CONFIG_ZONE_SHARE
 	if (r == CE_SHARE && !(feats() & UI_FEAT_ZONE_SHARE))
@@ -3230,6 +3288,8 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 			sb_str(&b, "P25");
 		else if (ced_is_nxdn(ch))
 			sb_str(&b, "NXDN");
+		else if (ced_is_ysf(ch))
+			sb_str(&b, "YSF");
 		else if (ch->kind != CODEPLUG_KIND_NONE)
 			sb_str(&b, codeplug_kind_name(ch->kind));
 		else if (radio_am_tx_refused(ch->rx_hz))
@@ -3237,11 +3297,20 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 		else
 			sb_str(&b, ch->mode == RADIO_MODE_DMR && !radio_listen_band(ch->rx_hz) ? "DMR" : "FM");
 		break;
-#if CONFIG_P25 || CONFIG_NXDN
+#if UI_AIR_CONV
 	case CE_CODE:
 		sb_ced_code(&b, ch, editing);
 		break;
 	case CE_RATE:
+#if CONFIG_YSF
+		if (ced_is_ysf(ch)) {
+			// The voice mode and the deviation: "DN", "V/D-1 narrow"
+			sb_str(&b, ced_air.ysf.dt == YSF_DT_VD_MODE1 ? "V/D-1" : "DN");
+			if (ced_air.ysf.narrow)
+				sb_str(&b, TR(CHAN_VALUE_YSF_NARROW, " narrow"));
+			break;
+		}
+#endif
 #if CONFIG_NXDN
 		sb_str(&b, ced_air.nxdn.dpmr ? "dPMR" : ced_air.nxdn.rate9600 ? "9600 bit/s" : "4800 bit/s");
 #endif
@@ -3423,11 +3492,12 @@ static bool ced_write(uint16_t num, bool as_new)
 	}
 #endif
 	(void)as_new;
-#if CONFIG_P25 || CONFIG_NXDN
+#if UI_AIR_CONV
 	// A changed NAC, RAN or rate goes with the channel, as does the whole block of one the Mode row made P25 or
 	// NXDN; unchanged, the tag is written as without the editor (a plain channel in P25 or NXDN takes the radio's
 	// settings, a copy its source's tag)
-	if ((ced_is_p25(&ced_ch) || ced_is_nxdn(&ced_ch)) && (ced_air_changed(CE_CODE) || ced_air_changed(CE_RATE)))
+	if ((ced_is_p25(&ced_ch) || ced_is_nxdn(&ced_ch) || ced_is_ysf(&ced_ch)) &&
+	    (ced_air_changed(CE_CODE) || ced_air_changed(CE_RATE)))
 		return ui_svc_write_channel_air(num, &ced_ch, ced_src, &ced_air);
 #endif
 	return ui_svc_write_channel(num, &ced_ch, ced_src);
@@ -3466,7 +3536,7 @@ static void ced_save(bool as_new)
 	ced_src = num;
 	ui_frame()->arg = num;
 	ced_orig = ced_ch;
-#if CONFIG_P25 || CONFIG_NXDN
+#if UI_AIR_CONV
 	ced_air_orig = ced_air;
 #endif
 	sbuf_t b;
@@ -3509,7 +3579,9 @@ static void ced_spin(int dir)
 		ced_val = (ced_val + dir + 16) % 16;
 		break;
 	case CE_CODE:
-		if (!ced_is_p25(&ced_ch)) {
+		if (ced_is_ysf(&ced_ch)) {
+			ced_val = (ced_val + dir + CE_DGID_N) % CE_DGID_N;
+		} else if (!ced_is_p25(&ced_ch)) {
 			ced_val = (ced_val + dir + CE_RAN_N) % CE_RAN_N;
 		} else if (ced_len > 0) {
 			// The last hex digit typed steps through 0-F: the keys type 0-9 only
@@ -3577,11 +3649,12 @@ static void ced_digit(char d)
 			ced_digits[ced_len] = 0;
 			break;
 		}
-		// An NXDN RAN is typed as a color code
+		// An NXDN RAN or a YSF DG-ID is typed as a color code
 		// fall through
 	case CE_CC:
 	case CE_TOT: {
-		int32_t hi = ced_edit == CE_CC ? 15 : ced_edit == CE_CODE ? CE_RAN_N - 1 : CE_TOT_MAX;
+		int32_t hi = ced_edit == CE_CC ? 15 : ced_edit != CE_CODE ? CE_TOT_MAX :
+			     ced_is_ysf(&ced_ch) ? CE_DGID_N - 1 : CE_RAN_N - 1;
 		v = ced_typed ? v : d - '0';
 		ced_val = v > hi ? d - '0' : v;
 		ced_typed = true;
@@ -3592,7 +3665,7 @@ static void ced_digit(char d)
 	}
 }
 
-#if CONFIG_P25 || CONFIG_NXDN
+#if UI_AIR_CONV
 // The NAC or RAN into the block, both ways; the NAC that takes every NAC (F7E) and RAN 0 for receiving only. False:
 // not one a radio uses (a toast says so)
 static bool ced_commit_code(void)
@@ -3613,6 +3686,13 @@ static bool ced_commit_code(void)
 		if (v != P25_NAC_ANY)
 			ced_air.p25.tx_nac = v;
 		ced_len = 0;
+		return true;
+	}
+#endif
+#if CONFIG_YSF
+	if (ced_is_ysf(&ced_ch)) {
+		// One DG-ID both ways: 0 receives every DG-ID and sends none
+		ced_air.ysf.rx_dgid = ced_air.ysf.tx_dgid = (uint8_t)v;
 		return true;
 	}
 #endif
@@ -3665,7 +3745,7 @@ static void ced_commit(void)
 		if (ced_len > 0)
 			c->dmr_id = (uint32_t)ced_val;	// 0 = the radio's (POCSAG: every page)
 		break;
-#if CONFIG_P25 || CONFIG_NXDN
+#if UI_AIR_CONV
 	case CE_CODE:
 		if (!ced_commit_code())
 			return;
@@ -3823,7 +3903,7 @@ static void chinfo_select(uint16_t i, bool hold)
 		ced_val = r == CE_CC ? c->color_code : c->tot_s;
 		ced_typed = false;
 		break;
-#if CONFIG_P25 || CONFIG_NXDN
+#if UI_AIR_CONV
 	case CE_CODE:
 		ced_edit = r;
 		ced_len = 0;
@@ -3836,9 +3916,26 @@ static void chinfo_select(uint16_t i, bool hold)
 		if (ced_is_nxdn(c))
 			ced_val = ced_air.nxdn.rx_ran;
 #endif
+#if CONFIG_YSF
+		if (ced_is_ysf(c))
+			ced_val = ced_air.ysf.rx_dgid;
+#endif
 		break;
-#if CONFIG_NXDN
+#if CONFIG_NXDN || CONFIG_YSF
 	case CE_RATE:
+#if CONFIG_YSF
+		if (ced_is_ysf(c)) {
+			// DN, DN narrow, V/D-1, V/D-1 narrow
+			if (!ced_air.ysf.narrow) {
+				ced_air.ysf.narrow = true;
+			} else {
+				ced_air.ysf.narrow = false;
+				ced_air.ysf.dt = ced_air.ysf.dt == YSF_DT_VD_MODE1 ? YSF_DT_VD_MODE2 : YSF_DT_VD_MODE1;
+			}
+			break;
+		}
+#endif
+#if CONFIG_NXDN
 		// 9600, 4800, then dPMR (the 4800 modulation with dPMR framing) where the build has it
 		if (ced_air.nxdn.dpmr) {
 			ced_air.nxdn.dpmr = false;
@@ -3849,6 +3946,7 @@ static void chinfo_select(uint16_t i, bool hold)
 			ced_air.nxdn.dpmr = CONFIG_DPMR;
 			ced_air.nxdn.rate9600 = !CONFIG_DPMR;
 		}
+#endif
 		break;
 #endif
 #endif
@@ -8372,7 +8470,128 @@ static const ui_scr_def_t cpf_screen = {
 	.count = cpf_count, .item = cpf_item, .select = cpf_select, .body = cpf_body,
 };
 
+#if CONFIG_YSF
+// ======================= WIRES-X (lyra's screen): the node's rooms, from Quick tile 3 in YSF =======================
+// Each command goes out as a short data burst of the radio's own; the node's answer fills Status, Node and Room
+enum { WX_FIND, WX_LINK, WX_UNLINK, WX_STATUS, WX_NODE, WX_ROOM, WX_ROWS };
+
+static uint32_t wx_id;		// the room typed so far
+static uint8_t wx_digits;
+static bool wx_edit;		// typing a room in the Connect row
+
+static void wx_enter(void)
+{
+	wx_edit = false;
+	wx_digits = 0;
+	wx_id = 0;
+}
+
+static uint16_t wx_count(void)
+{
+	return WX_ROWS;
+}
+
+static void wx_item(uint16_t i, ui_item_t *it)
+{
+	static const tr_id_t labels[] = {
+		TRN(YSF_WX_FIND, "Find node"), TRN(YSF_WX_CONNECT, "Connect to room"),
+		TRN(YSF_WX_DISCONNECT, "Disconnect"), TRN(YSF_WX_STATUS, "Status"),
+		TRN(YSF_WX_NODE, "Node"), TRN(YSF_WX_ROOM, "Room"),
+	};
+	static const tr_id_t states[] = {
+		[RADIO_WX_IDLE] = TRN(YSF_WX_READY, "Ready"), [RADIO_WX_WAITING] = TRN(YSF_WX_WAITING, "Waiting for node"),
+		[RADIO_WX_LINKED] = TRN(YSF_WX_LINKED, "Connected"), [RADIO_WX_UNLINKED] = TRN(YSF_WX_UNLINKED, "Disconnected"),
+		[RADIO_WX_BUSY] = TRN(YSF_WX_BUSY, "Node busy"), [RADIO_WX_OFFLINE] = TRN(YSF_WX_OFFLINE, "Unavailable"),
+		[RADIO_WX_TIMEOUT] = TRN(YSF_WX_NO_REPLY, "No reply"), [RADIO_WX_REFUSED] = TRN(YSF_WX_REFUSED, "TX refused"),
+	};
+	uint8_t state = ui_view()->ysf.wx_state;
+	sbuf_t b;
+
+	str_copy(it->label, sizeof it->label, tr(labels[i]));
+	sb_init(&b, it->value, sizeof it->value);
+	if (i == WX_LINK && (wx_edit || wx_digits)) {
+		if (wx_digits)
+			sb_u32(&b, wx_id, wx_digits);
+		if (wx_edit)
+			sb_chr(&b, '_');
+	}
+	if (i == WX_STATUS && state < sizeof states / sizeof states[0])
+		sb_str(&b, tr(states[state]));
+	if (i == WX_NODE || (i == WX_ROOM && state == RADIO_WX_LINKED)) {
+		radio_ysf_wx_view_t info;
+
+		ui_svc_ysf_wx_info(&info);
+		if (i == WX_ROOM || info.node[0]) {
+			sb_u32(&b, i == WX_NODE ? info.node_id : info.room, 5);
+			sb_chr(&b, ' ');
+			sb_str(&b, i == WX_NODE ? info.node : info.name);
+		}
+	}
+	if (i >= WX_STATUS || state == RADIO_WX_WAITING)
+		it->flags |= UI_ITEM_DIM;
+	if (i == WX_LINK && wx_edit)
+		it->flags |= UI_ITEM_EDIT;
+}
+
+static void wx_select(uint16_t i, bool hold)
+{
+	if (hold || i >= WX_STATUS || ui_view()->ysf.wx_state == RADIO_WX_WAITING)
+		return;
+	if (i == WX_LINK) {
+		if (!wx_edit) {
+			wx_enter();
+			wx_edit = true;
+			return;
+		}
+		if (wx_digits != 5) {
+			ui_toast(TR(YSF_WX_ENTER_ID, "Type the room's 5 digits"));
+			return;
+		}
+		wx_edit = false;
+	}
+	uint8_t command = i == WX_FIND ? YSF_WX_DX : i == WX_LINK ? YSF_WX_LINK : YSF_WX_UNLINK;
+	if (!ui_svc_ysf_wx(command, i == WX_LINK ? wx_id : 0, ui_view()->ch.rx_hz))
+		ui_toast(TR(YSF_WX_REFUSED, "TX refused"));
+}
+
+static bool wx_key(const input_event_t *ev)
+{
+	if (!wx_edit || ui_frame()->focus != WX_LINK)
+		return false;
+	if (ev->action == ACT_NAV_UP || ev->action == ACT_NAV_DOWN || ev->action == ACT_ENC_STEP)
+		return true;	// the row stays while typing
+	if (ev->gesture != GESTURE_PRESS)
+		return false;
+	if (ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9) {
+		if (wx_digits < 5) {
+			wx_id = wx_id * 10u + (uint32_t)(ev->action - ACT_DIGIT_0);
+			wx_digits++;
+		}
+		return true;
+	}
+	if (ev->action == ACT_BACK) {
+		if (wx_digits) {
+			wx_id /= 10u;
+			wx_digits--;
+		} else {
+			wx_edit = false;
+		}
+		return true;
+	}
+	return false;
+}
+
+static const ui_scr_def_t wx_screen = {
+	.name = "wiresx", .flags = SF_LIST | SF_FIELD, .prefix = TRX(YSF_WX_TITLE, "WIRES-X"),
+	.hint = TRN(YSF_WX_HINT, "OK send  0-9 room  Back"), .count = wx_count, .item = wx_item,
+	.enter = wx_enter, .select = wx_select, .key = wx_key,
+};
+#endif
+
 const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+#if CONFIG_YSF
+	[SCR_YSF_WX] = &wx_screen,
+#endif
 	[SCR_HOME] = &home_screen, [SCR_QUICK] = &quick_screen, [SCR_HUB] = &hub_screen,
 	[SCR_FIND] = &ui_find_screen, [SCR_ACTIONS] = &actions_screen, [SCR_CONTACTS] = &contacts_screen,
 	[SCR_MESSAGES] = &messages_screen, [SCR_MESSAGE] = &message_screen, [SCR_COMPOSE] = &compose_screen,

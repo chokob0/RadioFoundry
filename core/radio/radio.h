@@ -747,6 +747,12 @@ void radio_req_ook(const ook_mem_t *m);
 // be queued; refused later (another channel, busy, TX not allowed) nothing goes out
 bool radio_req_pocsag_page(uint32_t ric, const char *text, uint32_t rx_hz);
 #endif
+#if CONFIG_YSF
+// WIRES-X: send command (YSF_WX_*, room for a link) to the node on the YSF channel tuned to rx_hz, as a data burst of
+// the radio's own; its answer comes in the view (ysf.wx_state) and here. False: the request couldn't be posted
+bool radio_req_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz);
+void radio_get_ysf_wx(radio_ysf_wx_view_t *out);
+#endif
 void radio_req_reply_cancel(void);		// BACK on Home: end the DMR reply window
 // Talk to someone else for now (until the channel changes or radio_req_dmr_target_clear): a typed ID or talkgroup,
 // a codeplug contact, or back to whoever was heard last (their ID for a private call, the talkgroup for a group call).

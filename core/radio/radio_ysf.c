@@ -21,15 +21,17 @@
 #define YSF_MEM_SHARED	1	// P25's memory is idle while YSF runs, and made large enough for it (radio_p25.c)
 #else
 #define YSF_MEM_SHARED	0
-static ysf_engine_t own_mem;
+static radio_ysf_mem_t own_mem;
 #endif
 
-static ysf_engine_t *eng;		// while running
+static radio_ysf_mem_t *mem;		// while running
+static ysf_engine_t *eng;		// &mem->eng while running
 static bool src_ok;			// the source callsign is set
 static volatile bool rx_ambe;		// the call in hand plays through the vocoder (provider task)
 
 void radio_ysf_init(void)
 {
+	mem = NULL;
 	eng = NULL;
 }
 
@@ -166,7 +168,103 @@ static bool v_tx(uint8_t vch[9], void *ctx)
 	return s->next(vch, s->ctx);
 }
 
+// ── WIRES-X (lyra's radio_ysf.c): a command goes out as one Data FR burst; the node answers in Data FR, assembled
+// here in the provider's task and taken by the radio task's tick ──
+static void wx_frame(const ysf_rx_frame_t *f, void *ctx)
+{
+	uint8_t expected = mem->wx.expected;
+
+	(void)ctx;
+	if (f == NULL || expected == 0 ||
+	    (f->fich.sc != 0 && f->fich.sc != eng->cfg.rx_dgid && f->fich.sc != eng->cfg.tx_dgid)) {
+		mem->wx.rx.next = 0;
+		return;
+	}
+	if (mem->wx.ready)
+		return;
+	if (ysf_wx_rx_frame(&mem->wx.rx, f, &mem->wx.reply) &&
+	    mem->wx.reply.command == (expected == YSF_WX_DX ? YSF_WX_DX : YSF_WX_LINK)) {
+		__atomic_thread_fence(__ATOMIC_RELEASE);
+		mem->wx.ready = true;
+	}
+}
+
+bool radio_ysf_wx_stage(uint8_t command, uint32_t room, uint32_t now_ms)
+{
+	if (eng == NULL || mem->wx.view.state == RADIO_WX_WAITING ||
+	    (eng->session.fit & (AIR_FIT_RX | AIR_FIT_TX)) != (AIR_FIT_RX | AIR_FIT_TX))
+		return false;
+	ysf_identity_t id;
+	ysf_identity_load(&id);
+	src_ok = callsigns(&id, &eng->cfg);
+	if (!src_ok || !ysf_wx_request(command, room, mem->wx.sequence, mem->wx.unit))
+		return false;
+	mem->wx.sequence++;
+	mem->wx.command = command;
+	mem->wx.room = room;
+	mem->wx.started_ms = now_ms;
+	mem->wx.view.state = RADIO_WX_WAITING;
+	mem->wx.staged = true;
+	mem->wx.ready = false;
+	return true;
+}
+
+bool radio_ysf_wx_transmitting(void)
+{
+	return eng != NULL && mem->wx.transmitting;
+}
+
+void radio_ysf_wx_refused(void)
+{
+	if (eng == NULL)
+		return;
+	mem->wx.staged = false;
+	mem->wx.view.state = RADIO_WX_REFUSED;
+	mem->wx.expected = 0;
+}
+
+void radio_ysf_wx_tick(uint32_t now_ms)
+{
+	if (eng == NULL || mem->wx.view.state != RADIO_WX_WAITING || mem->wx.transmitting)
+		return;
+	if (mem->wx.ready) {
+		static const uint8_t states[] = {
+			[YSF_WX_OFFLINE] = RADIO_WX_OFFLINE, [YSF_WX_BUSY] = RADIO_WX_BUSY,
+			[YSF_WX_UNLINKED] = RADIO_WX_UNLINKED, [YSF_WX_LINKED] = RADIO_WX_LINKED,
+		};
+		uint8_t command = mem->wx.expected, status = mem->wx.reply.status;
+
+		__atomic_thread_fence(__ATOMIC_ACQUIRE);
+		// A link answered with another room, or an unlink with "linked", is the node's old state: wait on
+		if (status != YSF_WX_LINKED ||
+		    (command != YSF_WX_UNLINK && (command != YSF_WX_LINK || mem->wx.room == mem->wx.reply.room))) {
+			memcpy(mem->wx.view.node, mem->wx.reply.node, sizeof mem->wx.view.node);
+			memcpy(mem->wx.view.name, mem->wx.reply.name, sizeof mem->wx.view.name);
+			mem->wx.view.node_id = mem->wx.reply.node_id;
+			mem->wx.view.room = mem->wx.reply.room;
+			mem->wx.view.state = states[status];
+			mem->wx.expected = 0;
+		}
+		mem->wx.ready = false;
+	}
+	if (mem->wx.view.state == RADIO_WX_WAITING && now_ms - mem->wx.started_ms >= 6000u) {
+		mem->wx.view.state = RADIO_WX_TIMEOUT;
+		mem->wx.expected = 0;
+	}
+}
+
+void radio_ysf_wx_snapshot(radio_ysf_wx_view_t *out)
+{
+	memset(out, 0, sizeof *out);
+	if (eng == NULL)
+		return;
+	*out = mem->wx.view;
+	out->node[sizeof out->node - 1] = 0;
+	out->name[sizeof out->name - 1] = 0;
+}
+
 static const ysf_engine_hooks_t voice_hooks = {
+	.rx_fr = wx_frame,
 	.rx_start = v_start, .rx_voice = v_voice, .rx_end = v_end, .tx_voice = v_tx,
 };
 
@@ -181,13 +279,13 @@ static void voice_tx(bool on)
 		s->end(s->ctx);
 }
 
-static ysf_engine_t *mem_get(void)
+static radio_ysf_mem_t *mem_get(void)
 {
 #if YSF_MEM_SHARED
 	size_t len = 0;
 	void *m = radio_p25_idle_mem(&len);
 
-	if (m == NULL || len < sizeof(ysf_engine_t) || ((uintptr_t)m & 7u) != 0)
+	if (m == NULL || len < sizeof(radio_ysf_mem_t) || ((uintptr_t)m & 7u) != 0)
 		return NULL;
 	return m;
 #else
@@ -201,11 +299,13 @@ bool radio_ysf_begin(const channel_t *ch, uint16_t number)
 
 	radio_ysf_end();
 	params(ch, number, &cfg);
-	eng = mem_get();
-	if (eng == NULL || fit(cfg.narrow) == 0) {
-		eng = NULL;
+	mem = mem_get();
+	if (mem == NULL || fit(cfg.narrow) == 0) {
+		mem = NULL;
 		return false;
 	}
+	eng = &mem->eng;
+	memset(&mem->wx, 0, sizeof mem->wx);
 	rx_ambe = false;
 	ambeVoiceStart();	// before the engine: its first call may come at once
 	if (!ysf_engine_begin(eng, board.air, &cfg, &voice_hooks, NULL)) {
@@ -267,6 +367,7 @@ bool radio_ysf_poll(radio_ysf_view_t *v)
 		}
 		if (eng->cfg.narrow)
 			n.flags |= RADIO_YSF_NARROW;
+		n.wx_state = mem->wx.view.state;
 		if (!src_ok)
 			n.flags |= RADIO_YSF_NO_SRC;
 		n.tx = ev.tx;
@@ -277,6 +378,7 @@ bool radio_ysf_poll(radio_ysf_view_t *v)
 			strcpy(n.talk, YSF_CP_DEST_ALL);
 	} else {
 		n.fit = (uint16_t)fit(false);
+		n.wx_state = RADIO_WX_IDLE;
 	}
 	bool changed = memcmp(&n, v, sizeof n) != 0;
 	*v = n;
@@ -292,6 +394,12 @@ static bool ysf_tx_prepare(void)
 {
 	if (eng == NULL)
 		return false;
+	if (mem->wx.staged) {
+		// A WIRES-X command: data only, no voice (stage checked the callsign), after lyra's 200 ms lead
+		air_session_tx_preamble(&eng->session, 0x77, 200);
+		mem->wx.transmitting = ysf_engine_tx_prepare_data(eng, mem->wx.unit);
+		return mem->wx.transmitting;
+	}
 	if (ysf_engine_tx_state(eng) == AIR_TX_IDLE) {
 		ysf_identity_t id;
 
@@ -301,6 +409,7 @@ static bool ysf_tx_prepare(void)
 		if (!src_ok)
 			return false;
 	}
+	air_session_tx_preamble(&eng->session, 0x77, 200);	// ysf.md: the receiver's lead before the header
 	if (!ysf_engine_tx_prepare(eng))
 		return false;
 	voice_tx(true);
@@ -309,12 +418,18 @@ static bool ysf_tx_prepare(void)
 
 static bool ysf_tx_go(void)
 {
-	return eng != NULL && ysf_engine_tx_go(eng);
+	if (eng == NULL || !ysf_engine_tx_go(eng))
+		return false;
+	if (mem->wx.transmitting) {
+		mem->wx.staged = false;
+		mem->wx.expected = mem->wx.command;	// the node's reply is listened for from now
+	}
+	return true;
 }
 
 static void ysf_tx_stop(void)
 {
-	if (eng != NULL) {
+	if (eng != NULL && !mem->wx.transmitting) {
 		voice_tx(false);	// the engine fills the frame on air with silence
 		ysf_engine_tx_stop(eng);
 	}
@@ -323,6 +438,9 @@ static void ysf_tx_stop(void)
 static void ysf_tx_abort(void)
 {
 	if (eng != NULL) {
+		if (mem->wx.staged || mem->wx.transmitting)
+			radio_ysf_wx_refused();
+		mem->wx.transmitting = false;
 		voice_tx(false);
 		ysf_engine_tx_abort(eng);
 	}
@@ -338,6 +456,7 @@ static void ysf_tx_clear(void)
 	if (eng != NULL) {
 		voice_tx(false);
 		ysf_engine_tx_clear(eng);
+		mem->wx.transmitting = false;
 	}
 }
 

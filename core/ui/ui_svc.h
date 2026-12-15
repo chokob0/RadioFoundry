@@ -25,6 +25,9 @@
 #if CONFIG_NXDN
 #include "nxdn/nxdn_codeplug.h"
 #endif
+#if CONFIG_YSF
+#include "ysf/ysf_codeplug.h"
+#endif
 
 // The UI services' one radio view copy (the UI task's only; too big for its stack). A service fetches it with
 // radio_get_view and reads it before returning: nothing may hold it across a call into another service
@@ -111,8 +114,11 @@ bool ui_svc_save_channel(void);
 // codeplug storage in this build
 void ui_svc_next_aes_key(channel_t *ch);
 bool ui_svc_write_channel(uint16_t number, const channel_t *ch, uint16_t from);
-#if CONFIG_P25 || CONFIG_NXDN
-// A P25 or NXDN channel's own settings, its tag's parameter block (p25-codeplug.md 2, nxdn-codeplug.md 2)
+// The channel editor edits a P25, NXDN or YSF channel's own block
+#define UI_AIR_CONV	(CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF)
+#if UI_AIR_CONV
+// A P25, NXDN or YSF channel's own settings, its tag's parameter block (p25-codeplug.md 2, nxdn-codeplug.md 2,
+// ysf-codeplug.md 2)
 typedef union {
 #if CONFIG_P25
 	p25_conv_t p25;
@@ -120,9 +126,12 @@ typedef union {
 #if CONFIG_NXDN
 	nxdn_conv_t nxdn;
 #endif
+#if CONFIG_YSF
+	ysf_conv_t ysf;
+#endif
 } ui_air_conv_t;
-// ui_svc_write_channel for a P25 or NXDN channel (ch's kind, or a plain one in that mode) with conv as its block: the
-// channel editor's NAC, RAN and rate. A plain channel takes its talk target and talkaround from the radio's settings
+// ui_svc_write_channel for a P25, NXDN or YSF channel (ch's kind, or a plain one in that mode) with conv as its block:
+// the channel editor's NAC, RAN and rate, DG-ID and data type. A plain channel takes its talk target and talkaround from the radio's settings
 // as it does without conv
 bool ui_svc_write_channel_air(uint16_t number, const channel_t *ch, uint16_t from, const ui_air_conv_t *conv);
 #endif
@@ -492,6 +501,10 @@ bool ui_svc_setting_set(uint8_t id, int32_t value);
 // letters, digits, '-', '/', '.' and spaces) or the build has no M17
 bool ui_svc_m17_call(bool dst, char out[10]);
 bool ui_svc_m17_set_call(bool dst, const char *cs);
+// WIRES-X on the YSF channel tuned to rx_hz (radio_req_ysf_wx): send command (YSF_WX_*: 1 find, 2 link to room,
+// 3 unlink); false when it couldn't be asked. info: the node's last answer (its state is also ui_view()->ysf.wx_state)
+bool ui_svc_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz);
+void ui_svc_ysf_wx_info(radio_ysf_wx_view_t *out);
 // The digital voice modes' callsign (radio_callsign.h): Settings > its group, named by the modes that use it. Without
 // M17, ui_svc_m17_call and ui_svc_m17_set_call reach it (dst false only)
 #define UI_CALLSIGN_MENU	(CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF)

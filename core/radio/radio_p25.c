@@ -87,7 +87,7 @@ static union {
 	radio_dstar_mem_t dstar;
 #endif
 #if CONFIG_YSF
-	ysf_engine_t ysf;
+	radio_ysf_mem_t ysf;
 #endif
 } own_mem_u;
 #define own_mem	own_mem_u.p25

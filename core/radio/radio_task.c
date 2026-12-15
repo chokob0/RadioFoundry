@@ -834,6 +834,26 @@ bool radio_req_pocsag_page(uint32_t ric, const char *text, uint32_t rx_hz)
 }
 #endif
 
+#if CONFIG_YSF
+bool radio_req_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz)
+{
+	radio_req_t req = { .type = RREQ_YSF_WX, .arg = (int32_t)((room << 8) | command), .arg2 = rx_hz };
+
+	return requests != NULL && room <= YSF_WX_ID_MAX && send(&req, pdMS_TO_TICKS(50));
+}
+
+void radio_get_ysf_wx(radio_ysf_wx_view_t *out)
+{
+	if (view_lock == NULL) {
+		memset(out, 0, sizeof *out);
+		return;
+	}
+	xSemaphoreTake(view_lock, portMAX_DELAY);
+	radio_ysf_wx_snapshot(out);
+	xSemaphoreGive(view_lock);
+}
+#endif
+
 #if CONFIG_AIR_RAW
 // The air interface bench's way to the radio (debuglink_air_core_t), from the debug link task. Enter and keying wait
 // for the radio task's answer: it runs above the debug link, so it is normally there when the post returns, but a

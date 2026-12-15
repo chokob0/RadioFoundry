@@ -485,7 +485,12 @@ YSF (System Fusion) voice on radios with `CONFIG_YSF` ([Radio reference](23-radi
   M17 / D-STAR / YSF**), else the radio name. Without one, PTT is refused.
 - **VFO**: the Mode tile steps to **YSF**. PTT sends DN to ALL with DG-ID 0 and wide deviation. The talk line shows
   `→ ALL`, and `DG nn` when a DG-ID is sent.
-- **Channels**: make a YSF channel in the web codeplug editor for DG-IDs, a destination, V/D-1 or narrow deviation.
+- **Channels**: in the channel editor, **Mode** steps to **YSF**; then **DG-ID** (0-99, the same both ways; 0 hears
+  every DG-ID) and **Data type** (DN, DN narrow, V/D-1, V/D-1 narrow). The web codeplug editor also sets a
+  destination and different RX and TX DG-IDs.
+- **WIRES-X**: in YSF, **\*** (quick settings) **> 3 WIRES-X** opens the node's page: **Find node**, **Connect to room**
+  (type the 5 digits, **OK**), **Disconnect**. Each sends a short data burst; **Status**, **Node** and **Room** show
+  the node's answer, or "No reply" after 6 seconds.
 - **Receive**: DN and V/D-1 calls play and show the caller; VW calls show but don't play.
 
 ### Leaving the VFO

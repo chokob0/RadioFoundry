@@ -627,3 +627,15 @@ bool ui_svc_m17_set_call(bool dst, const char *cs)
 	return !dst && radio_callsign_set(cs);
 }
 #endif
+
+#if CONFIG_YSF
+bool ui_svc_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz)
+{
+	return radio_req_ysf_wx(command, room, rx_hz);
+}
+
+void ui_svc_ysf_wx_info(radio_ysf_wx_view_t *out)
+{
+	radio_get_ysf_wx(out);
+}
+#endif

@@ -76,10 +76,13 @@ Received calls show the caller's callsign. Not tried on air yet: reports welcome
 1. Your callsign is the same one (**Settings > M17 / D-STAR / YSF**), or the radio name when that is empty. A YSF
    identity in the codeplug editor (Source call sign) takes its place.
 2. **VFO**: **\*** (quick settings) **> Mode** until it shows **YSF**. PTT sends DN to ALL, DG-ID 0, wide deviation.
-3. **Channels**: in the [codeplug editor](https://pyopower.github.io/M17Forge/codeplug/) make a YSF channel to set the
-   DG-IDs (RX and TX), the destination, DN or V/D-1, and narrow deviation if your hotspot or repeater needs it.
+3. **Channels**: on the radio, a channel's **Mode** row steps to **YSF**, with **DG-ID** and **Data type** (DN or
+   V/D-1, wide or narrow) rows. The [codeplug editor](https://pyopower.github.io/M17Forge/codeplug/) also sets the
+   destination and separate RX and TX DG-IDs.
+4. **WIRES-X**: in YSF, **\*** (quick settings) **> 3 WIRES-X**: Find node, Connect to room (5 digits), Disconnect.
+   The node's answer shows on the same page.
 
-DN and V/D-1 calls play; VW (Voice FR) calls are shown but not played, and Wires-X room changes aren't there yet.
+DN and V/D-1 calls play; VW (Voice FR) calls are shown but not played.
 Not tried on air yet: reports welcome. Details: [docs/spec/ysf.md](docs/spec/ysf.md).
 
 ## Using the OOK remote

@@ -209,5 +209,19 @@ modem task's stack. The channel format is [ysf-codeplug.md](ysf-codeplug.md): a 
 (data type, deviation, DG-IDs, destination call sign) and a 30-byte radio-wide identity record (source, downlink
 and uplink call signs), both written by the web editor (`mode_ysf.js`).
 
-Not ported from lyra's tree: the VW voice path, Wires-X room commands, the DG-ID and destination Quick tiles, the
-radio's channel editor rows, dual watch and the debug link's YSF view.
+WIRES-X (lyra's `ysf_wiresx.c` and her screen): Quick tile 3 in YSF (in place of Tone) opens it. Find node, Connect
+to room (five digits) and Disconnect each go out as one Data FR burst of the radio's own (`RREQ_YSF_WX`, keyed as a
+transmission of the channel: `tx_check`, 200 ms lead), with the request serial; the node's Data FR answer is
+assembled in the provider's task and taken by the radio task's tick (`radio_ysf_wx_tick`), which drops a reply naming
+another room, and gives up after 6 s. Status, Node and Room show the answer. The exchange lives with the engine in
+P25's idle memory (`radio_ysf_mem_t`); only its state is in the radio view. The tile is dimmed where the radio can't
+both send and receive YSF, and in hotspot mode.
+
+The channel editor (ui.md 2.1): the Mode row steps to YSF where the radio runs it; a YSF channel has a DG-ID row (one
+DG-ID both ways, 0-99; 0 receives every DG-ID and sends none) and a Data type row that steps DN, DN narrow, V/D-1,
+V/D-1 narrow. Saving writes the tag's block (`ysf_conv_save`); the destination and a TX DG-ID apart from the RX one
+are kept as stored, set in the web editor. A VFO in YSF saved as a channel becomes a stored YSF channel with what the
+VFO sends.
+
+Not ported from lyra's tree: the VW voice path, the DG-ID and destination Quick tiles, dual watch and the debug
+link's YSF view.

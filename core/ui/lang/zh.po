@@ -510,6 +510,11 @@ msgid "Privacy: not in this build"
 msgstr "加密：本版本无"
 
 #: core/ui/ui_app.c
+msgctxt "QUICK_WHY_NO_WIRES_X"
+msgid "WIRES-X: not while a hotspot or RX only"
+msgstr "WIRES-X：热点或仅接收时不可用"
+
+#: core/ui/ui_app.c
 msgctxt "WHY_VFO_ONE_MODE_IN_BUILD"
 msgid "VFO: one mode in this build"
 msgstr "VFO：本版本仅一种模式"
@@ -2363,6 +2368,16 @@ msgstr "存为新信道"
 msgctxt "CHAN_LABEL_TALKAROUND"
 msgid "Talkaround"
 msgstr "直通"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_DATA_TYPE"
+msgid "Data type"
+msgstr "数据类型"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_VALUE_YSF_NARROW"
+msgid " narrow"
+msgstr " 低频偏"
 
 #: core/ui/ui_menus.c
 msgctxt "VALUE_YES"
@@ -4679,6 +4694,86 @@ msgctxt "CPLUG_TITLE_OLD"
 msgid "Old codeplug"
 msgstr "旧电台频率"
 
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_FIND"
+msgid "Find node"
+msgstr "查找节点"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_CONNECT"
+msgid "Connect to room"
+msgstr "连接聊天室"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_DISCONNECT"
+msgid "Disconnect"
+msgstr "断开"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_STATUS"
+msgid "Status"
+msgstr "状态"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_NODE"
+msgid "Node"
+msgstr "节点"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_ROOM"
+msgid "Room"
+msgstr "聊天室"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_READY"
+msgid "Ready"
+msgstr "就绪"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_WAITING"
+msgid "Waiting for node"
+msgstr "等待节点"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_LINKED"
+msgid "Connected"
+msgstr "已连接"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_UNLINKED"
+msgid "Disconnected"
+msgstr "已断开"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_BUSY"
+msgid "Node busy"
+msgstr "节点忙"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_OFFLINE"
+msgid "Unavailable"
+msgstr "不可用"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_NO_REPLY"
+msgid "No reply"
+msgstr "无应答"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_REFUSED"
+msgid "TX refused"
+msgstr "拒绝发射"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_ENTER_ID"
+msgid "Type the room's 5 digits"
+msgstr "输入聊天室的5位数字"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_HINT"
+msgid "OK send  0-9 room  Back"
+msgstr "OK 发送  0-9 聊天室  返回"
+
 #: core/ui/ui_ook.c
 msgctxt "OOK_WHY_FOREIGN"
 msgid "Another firmware's codeplug: not saved"
@@ -5868,6 +5963,11 @@ msgstr "接收亚音"
 msgctxt "QUICK_VALUE_COPY"
 msgid "Copy"
 msgstr "复制"
+
+#: core/ui/ui_screens.c
+msgctxt "QUICK_VALUE_ROOMS"
+msgid "Rooms"
+msgstr "聊天室"
 
 #: core/ui/ui_screens.c
 msgctxt "QUICK_HINT_SPLIT"

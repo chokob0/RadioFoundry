@@ -42,7 +42,7 @@ WEAK bool ui_svc_vox(bool on) { (void)on; return false; }
 WEAK bool ui_svc_save_channel(void) { return false; }
 WEAK void ui_svc_next_aes_key(channel_t *ch) { (void)ch; }
 WEAK bool ui_svc_write_channel(uint16_t number, const channel_t *ch, uint16_t from) { (void)number; (void)ch; (void)from; return false; }
-#if CONFIG_P25 || CONFIG_NXDN
+#if UI_AIR_CONV
 WEAK bool ui_svc_write_channel_air(uint16_t number, const channel_t *ch, uint16_t from, const ui_air_conv_t *conv)
 {
 	(void)conv;
@@ -237,4 +237,6 @@ bool ui_svc_ram_set(uint8_t id, int32_t value)
 WEAK int32_t ui_svc_setting_get(uint8_t id) { return ui_svc_ram_get(id); }
 WEAK bool ui_svc_m17_call(bool dst, char out[10]) { (void)dst; out[0] = 0; return false; }
 WEAK bool ui_svc_m17_set_call(bool dst, const char *cs) { (void)dst; (void)cs; return false; }
+WEAK bool ui_svc_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz) { (void)command; (void)room; (void)rx_hz; return false; }
+WEAK void ui_svc_ysf_wx_info(radio_ysf_wx_view_t *out) { memset(out, 0, sizeof *out); }
 WEAK bool ui_svc_setting_set(uint8_t id, int32_t value) { return ui_svc_ram_set(id, value); }

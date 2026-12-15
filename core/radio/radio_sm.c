@@ -6317,6 +6317,29 @@ static void pocsag_page_request(radio_sm_t *sm, const radio_req_t *req, bool bus
 }
 #endif
 
+#if CONFIG_YSF
+// A WIRES-X command from its screen, for the YSF channel it was sent on: keyed as a transmission of the channel
+// (tx_check), its data burst staged for the engine's tx_prepare. A refusal is shown on that screen
+static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz);
+static void ysf_wx_req(radio_sm_t *sm, const radio_req_t *req, bool busy, uint32_t now_ms)
+{
+	if (sm->view.ch.mode != RADIO_MODE_YSF || req->arg2 != sm->view.ch.rx_hz)
+		return;
+	if (busy || sm->ptt || sm->power_off_req || sm->air_tx || sm->view.state != RS_IDLE || sm->view.scan ||
+	    dual_running(sm) || tx_check(sm) != TXDENY_NONE ||
+	    !radio_ysf_wx_stage((uint8_t)req->arg, (uint32_t)req->arg >> 8, now_ms)) {
+		if (sm->view.ysf.wx_state != RADIO_WX_WAITING)
+			radio_ysf_wx_refused();
+	} else {
+		air_key(sm, now_ms, sm->view.ch.tx_hz);
+		if (sm->view.state != RS_TX)
+			radio_ysf_wx_refused();
+	}
+	radio_ysf_poll(&sm->view.ysf);
+	changed(sm);
+}
+#endif
+
 #if CONFIG_OOK
 // OOK remote controls (core/ook, docs/spec/ook.md). Armed from the OOK screen, PTT leaves the channel for the memory's
 // frequency and sends its frame over and over on the lowest power until PTT is up, OOK_TX_MAX_MS at most: past it the
@@ -7296,6 +7319,10 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
 	}
 	sm->view.state = RS_TX;		// speaker off, red LED on, before keying
 	sm->view.tx_auto = false;
+#if CONFIG_YSF
+	if (o == &radio_ysf_air)
+		sm->view.tx_auto = radio_ysf_wx_transmitting();	// a WIRES-X command is the radio's own
+#endif
 	sm->view.last_tx_ms = now_ms != 0 ? now_ms : 1;
 	sm->view.tx_deny = TXDENY_NONE;
 	sm->view.tx_elapsed_ms = 0;
@@ -7445,6 +7472,10 @@ static void air_tick(radio_sm_t *sm, uint32_t now_ms)
 {
 	const radio_air_ops_t *o = air_ops(sm);
 
+#if CONFIG_YSF
+	if (o == &radio_ysf_air)
+		radio_ysf_wx_tick(now_ms);	// the node's reply, or the time out: air_poll shows it
+#endif
 	if (air_poll(sm)) {
 		changed(sm);
 	}
@@ -10093,6 +10124,9 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 #endif
 #if CONFIG_POCSAG
 	case RREQ_POCSAG_PAGE: pocsag_page_request(sm, req, busy, now_ms); break;
+#endif
+#if CONFIG_YSF
+	case RREQ_YSF_WX: ysf_wx_req(sm, req, busy, now_ms); break;
 #endif
 	case RREQ_RETUNE:	// a board that applies its reference trim when it tunes (hal_radio_t.ref_trim)
 		sm->retune_due = true;	// radio_sm_poll: once the trim stops changing

@@ -508,6 +508,11 @@ msgid "Privacy: not in this build"
 msgstr "Confidentialité N/D"
 
 #: core/ui/ui_app.c
+msgctxt "QUICK_WHY_NO_WIRES_X"
+msgid "WIRES-X: not while a hotspot or RX only"
+msgstr "WIRES-X : pas en hotspot ni en RX seul"
+
+#: core/ui/ui_app.c
 msgctxt "WHY_VFO_ONE_MODE_IN_BUILD"
 msgid "VFO: one mode in this build"
 msgstr "VFO: mode unique"
@@ -2361,6 +2366,16 @@ msgstr "Sauver comme nouveau"
 msgctxt "CHAN_LABEL_TALKAROUND"
 msgid "Talkaround"
 msgstr "Direct"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_DATA_TYPE"
+msgid "Data type"
+msgstr "Type de données"
+
+#: core/ui/ui_menus.c
+msgctxt "CHAN_VALUE_YSF_NARROW"
+msgid " narrow"
+msgstr " étroite"
 
 #: core/ui/ui_menus.c
 msgctxt "VALUE_YES"
@@ -4677,6 +4692,86 @@ msgctxt "CPLUG_TITLE_OLD"
 msgid "Old codeplug"
 msgstr "Ancien codeplug"
 
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_FIND"
+msgid "Find node"
+msgstr "Chercher le noeud"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_CONNECT"
+msgid "Connect to room"
+msgstr "Rejoindre un salon"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_DISCONNECT"
+msgid "Disconnect"
+msgstr "Déconnecter"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_STATUS"
+msgid "Status"
+msgstr "État"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_NODE"
+msgid "Node"
+msgstr "Noeud"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_ROOM"
+msgid "Room"
+msgstr "Salon"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_READY"
+msgid "Ready"
+msgstr "Prêt"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_WAITING"
+msgid "Waiting for node"
+msgstr "Attente du noeud"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_LINKED"
+msgid "Connected"
+msgstr "Connecté"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_UNLINKED"
+msgid "Disconnected"
+msgstr "Déconnecté"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_BUSY"
+msgid "Node busy"
+msgstr "Noeud occupé"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_OFFLINE"
+msgid "Unavailable"
+msgstr "Indisponible"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_NO_REPLY"
+msgid "No reply"
+msgstr "Pas de réponse"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_REFUSED"
+msgid "TX refused"
+msgstr "TX refusée"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_ENTER_ID"
+msgid "Type the room's 5 digits"
+msgstr "Tapez les 5 chiffres du salon"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_HINT"
+msgid "OK send  0-9 room  Back"
+msgstr "OK envoie  0-9 salon  Retour"
+
 #: core/ui/ui_ook.c
 msgctxt "OOK_WHY_FOREIGN"
 msgid "Another firmware's codeplug: not saved"
@@ -5866,6 +5961,11 @@ msgstr "Tonalité RX"
 msgctxt "QUICK_VALUE_COPY"
 msgid "Copy"
 msgstr "Copier"
+
+#: core/ui/ui_screens.c
+msgctxt "QUICK_VALUE_ROOMS"
+msgid "Rooms"
+msgstr "Salons"
 
 #: core/ui/ui_screens.c
 msgctxt "QUICK_HINT_SPLIT"

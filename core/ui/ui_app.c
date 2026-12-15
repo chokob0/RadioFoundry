@@ -1419,6 +1419,9 @@ static void quick_unavailable(uint8_t kind)
 			TR(WHY_NOT_IN_BUILD, "Not in this build"));
 		break;
 	case QT_PRIVACY: ui_toast(TR(WHY_PRIVACY_NOT_IN_BUILD, "Privacy: not in this build")); break;
+#if CONFIG_YSF
+	case QT_YSF_WX: ui_toast(TR(QUICK_WHY_NO_WIRES_X, "WIRES-X: not while a hotspot or RX only")); break;
+#endif
 	case QT_SCAN: ui_toast(TR(WHY_SCAN_NOT_IN_BUILD, "Scan: not in this build")); break;
 	case QT_MODE: ui_toast(TR(WHY_VFO_ONE_MODE_IN_BUILD, "VFO: one mode in this build")); break;
 	case QT_TO_VFO: ui_toast(TR(WHY_VFO_NOT_IN_BUILD, "VFO: not in this build")); break;
@@ -1589,6 +1592,11 @@ static void quick_activate(int tile)
 		break;
 	case QT_TALK_TO:
 		ui_push(SCR_PICKER, 0);
+		break;
+#endif
+#if CONFIG_YSF
+	case QT_YSF_WX:
+		ui_push(SCR_YSF_WX, 0);
 		break;
 #endif
 	case QT_POWER: {

@@ -1,6 +1,6 @@
 # M17Forge
 
-**M17, D-STAR, dPMR, POCSAG and OOK remotes for the TYT MD-UV380 and similar radios.** M17Forge is
+**M17, D-STAR, YSF, dPMR, POCSAG and OOK remotes for the TYT MD-UV380 and similar radios.** M17Forge is
 [RadioFoundry](https://github.com/radiofoundry/radiofoundry) (free multi-mode firmware: DMR, FM, P25, NXDN and more)
 with new modes added:
 
@@ -8,6 +8,8 @@ with new modes added:
   CPU, so no extra hardware is needed.
 - **D-STAR** DV voice, in the VFO and on channels (through a hotspot too). The frames and engine are by lyra XE1POC
   (GPL-3.0); the voice codec is RadioFoundry's 2400 bit/s MBE codec, in software.
+- **YSF** (System Fusion) DN and V/D-1 voice, in the VFO and on channels with DG-IDs. The frames, FEC and engine are by
+  lyra XE1POC (GPL-3.0); the voice goes through the radio's DMR vocoder.
 - **dPMR** Mode 1 voice (ETSI TS 102 658), in the VFO and on channels.
 - **POCSAG** paging channels: pages to the message inbox, messages sent as pages.
 - **OOK remote**: the radio stands in for a fixed-code 433 MHz remote (garage doors, lamps, sockets).
@@ -26,19 +28,19 @@ Your files never leave your computer: the installer and the tools send nothing t
 
 ## Radios
 
-| Radio | M17 | D-STAR | dPMR | POCSAG | OOK remote | Tried on air |
-|---|---|---|---|---|---|---|
-| TYT MD-UV380 / MD-UV390 / Retevis RT3S (5 W) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ M17 voice through a hotspot to an M17 echo; dPMR TX and RX against an SDR; OOK with a real lamp receiver. ⚠️ D-STAR and POCSAG not yet |
-| TYT MD-UV390 Plus (10 W) | ✅ | ✅ | ✅ | ✅ | ✅ | same firmware as the 5 W radio |
-| Baofeng DM-1701 | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ not yet: built and checked only |
-| TYT MD-9600 | ✅ | ✅ | ✅ | ✅ | — | ⚠️ not yet: built and checked only |
+| Radio | M17 | D-STAR | YSF | dPMR | POCSAG | OOK remote | Tried on air |
+|---|---|---|---|---|---|---|---|
+| TYT MD-UV380 / MD-UV390 / Retevis RT3S (5 W) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ M17 voice through a hotspot to an M17 echo; dPMR TX and RX against an SDR; OOK with a real lamp receiver. ⚠️ D-STAR, YSF and POCSAG not yet |
+| TYT MD-UV390 Plus (10 W) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | same firmware as the 5 W radio |
+| Baofeng DM-1701 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ not yet: built and checked only |
+| TYT MD-9600 | ✅ | ✅ | ✅ | ✅ | ✅ | — | ⚠️ not yet: built and checked only |
 
 Other RadioFoundry radios get the rest of RadioFoundry, without M17. If you try a DM-1701 or an MD-9600,
 please tell us how it went in [Issues](https://github.com/pyopower/M17Forge/issues).
 
 ## Using M17
 
-1. **Settings > M17** (**M17 / D-STAR** in builds with D-STAR): your callsign (empty uses the radio name), the destination (empty is `@ALL`; a reflector
+1. **Settings > M17 / D-STAR / YSF**: your callsign (shared by the three modes) (empty uses the radio name), the destination (empty is `@ALL`; a reflector
    module such as `M17-XXX A`, or `ECHO` for a hotspot's echo), TX CAN and RX CAN.
 2. Go to the VFO (**OK**, **4** Zones, first row **VFO**), type the frequency, then **\*** (quick settings) **> Mode**
    until it shows **M17**. A channel can be M17 too.
@@ -52,7 +54,7 @@ Codec 2 1600 and encryption are not handled (an encrypted call is not played). D
 
 dPMR (Mode 1 voice) runs on the NXDN engine.
 
-- **In the VFO**: **\*** (quick settings) **> Mode** steps FM, DMR, P25, NXDN, **dPMR**, M17. The VFO stays in dPMR
+- **In the VFO**: **\*** (quick settings) **> Mode** steps FM, DMR, P25, NXDN, **dPMR**, M17, D-STAR, YSF. The VFO stays in dPMR
   after a power cycle. Home shows "dPMR CC n" (the channel code) and the ID that PTT calls.
 - **On a channel**: make it NXDN, then press **OK** on **Rate** until it says **dPMR** (9600, 4800, dPMR), and save.
 
@@ -60,7 +62,7 @@ IDs are the 7-digit dPMR numbers; receive picks up a call already under way (lat
 [docs/user/07-channels-zones-vfo.md](docs/user/07-channels-zones-vfo.md#dpmr), [docs/spec/dpmr.md](docs/spec/dpmr.md).
 ## Using D-STAR
 
-1. Your callsign is the M17 one (**Settings > M17 / D-STAR**, shared by both modes), or the radio name when that is empty: letters and digits only. Without one, PTT is refused and the screen says where to set it.
+1. Your callsign is the M17 one (**Settings > M17 / D-STAR / YSF**, shared by the three modes), or the radio name when that is empty: letters and digits only. Without one, PTT is refused and the screen says where to set it.
 2. **Simplex**: in the VFO, **\*** (quick settings) **> Mode** until it shows **D-STAR**. PTT calls CQCQCQ direct.
 3. **Hotspot or repeater**: in the [codeplug editor](https://pyopower.github.io/M17Forge/codeplug/) make a D-STAR
    channel with **RPT1** the hotspot's callsign and module (`N0CALL B`) and **RPT2** its gateway (`N0CALL G`).
@@ -68,6 +70,17 @@ IDs are the 7-digit dPMR numbers; receive picks up a call already under way (lat
 
 Received calls show the caller's callsign. Not tried on air yet: reports welcome. Details:
 [docs/spec/dstar.md](docs/spec/dstar.md).
+
+## Using YSF
+
+1. Your callsign is the same one (**Settings > M17 / D-STAR / YSF**), or the radio name when that is empty. A YSF
+   identity in the codeplug editor (Source call sign) takes its place.
+2. **VFO**: **\*** (quick settings) **> Mode** until it shows **YSF**. PTT sends DN to ALL, DG-ID 0, wide deviation.
+3. **Channels**: in the [codeplug editor](https://pyopower.github.io/M17Forge/codeplug/) make a YSF channel to set the
+   DG-IDs (RX and TX), the destination, DN or V/D-1, and narrow deviation if your hotspot or repeater needs it.
+
+DN and V/D-1 calls play; VW (Voice FR) calls are shown but not played, and Wires-X room changes aren't there yet.
+Not tried on air yet: reports welcome. Details: [docs/spec/ysf.md](docs/spec/ysf.md).
 
 ## Using the OOK remote
 

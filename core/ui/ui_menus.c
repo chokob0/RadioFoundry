@@ -2196,7 +2196,7 @@ static void ui_text_open_message(bool aprs)
 }
 #endif
 
-#if CONFIG_CHANNEL_EDIT || CONFIG_M17	// the channel editor's names, M17's callsigns
+#if CONFIG_CHANNEL_EDIT || UI_CALLSIGN_MENU	// the channel editor's names, the digital modes' callsigns
 static void ui_text_open(char *target, uint8_t max) { text_open(target, max, SCR_TEXT); }
 #endif
 #if CONFIG_OOK
@@ -7088,13 +7088,16 @@ static const set_item_t s_my_radio[] = {
 	// Also in Advanced, where users didn't look for it
 	ACTION(TRN(TITLE_ABOUT, "About"), "firmware version release build date", SA_FIRMWARE),
 };
-#if CONFIG_M17
-// M17 (docs/spec/ui.md 4): our callsign, whom we call, the CAN sent and the one heard (kept in settings_t m17_*)
+#if UI_CALLSIGN_MENU
+// M17 (docs/spec/ui.md 4): our callsign, whom we call, the CAN sent and the one heard (kept in settings_t m17_*). The
+// callsign is D-STAR's and YSF's too (radio_callsign.h); a build without M17 has that row alone
 static const set_item_t s_m17[] = {
-	ACTION(TRN(M17_ROW_CALLSIGN, "Callsign"), "M17 D-STAR source my call", SA_M17_SRC),
+	ACTION(TRN(M17_ROW_CALLSIGN, "Callsign"), "M17 D-STAR YSF source my call", SA_M17_SRC),
+#if CONFIG_M17
 	ACTION(TRN(M17_ROW_DESTINATION, "Destination"), "M17 reflector call ALL target", SA_M17_DST),
 	NUMBER(TRN(M17_ROW_TX_CAN, "TX CAN"), "M17 channel access number", UI_SET_M17_TX_CAN, 0, 15, 1, NULL),
 	NUMBER(TRN(M17_ROW_RX_CAN, "RX CAN"), "M17 channel access number filter", UI_SET_M17_RX_CAN, -1, 15, 1, NULL),
+#endif
 };
 
 static char m17_text[10];
@@ -7105,7 +7108,11 @@ static void m17_call_kept(void)
 	if (ui_svc_m17_set_call(m17_text_dst, m17_text))
 		ui_toast(TR(TOAST_SAVED, "Saved"));
 	else
+#if CONFIG_M17
 		ui_toast(TR(M17_TOAST_NOT_CALLSIGN, "Not an M17 callsign"));
+#else
+		ui_toast(TR(TOAST_NOT_CALLSIGN, "Not a callsign"));
+#endif
 }
 
 static void m17_call_edit(bool dst)
@@ -7165,11 +7172,21 @@ static const set_group_t groups[] = {
 		s_sigtones),
 #endif
 	GROUP(TRN(SET_ROW_ADVANCED, "Advanced"), s_advanced),
-#if CONFIG_M17 && CONFIG_DSTAR
+#if CONFIG_M17 && CONFIG_DSTAR && CONFIG_YSF
+	GROUP(TRX(SET_ROW_M17_DSTAR_YSF, "M17 / D-STAR / YSF"), s_m17),
+#elif CONFIG_M17 && CONFIG_DSTAR
 	// D-STAR's MY is the same callsign: the group says so (radio_dstar.c my_call)
 	GROUP(TRN(SET_ROW_M17_DSTAR, "M17 / D-STAR"), s_m17),	// last: the groups above keep their keys
+#elif CONFIG_M17 && CONFIG_YSF
+	GROUP(TRX(SET_ROW_M17_YSF, "M17 / YSF"), s_m17),
 #elif CONFIG_M17
 	GROUP(TRN(SET_ROW_M17, "M17"), s_m17),	// last: the groups above keep their keys
+#elif CONFIG_DSTAR && CONFIG_YSF
+	GROUP(TRX(SET_ROW_DSTAR_YSF, "D-STAR / YSF"), s_m17),
+#elif CONFIG_DSTAR
+	GROUP(TRX(SET_ROW_DSTAR, "D-STAR"), s_m17),
+#elif CONFIG_YSF
+	GROUP(TRX(SET_ROW_YSF, "YSF"), s_m17),
 #endif
 };
 #define GROUPS	(sizeof groups / sizeof groups[0])
@@ -7718,7 +7735,7 @@ static void group_item(uint16_t i, ui_item_t *it)
 		strcpy(it->value, "-");
 	if (s->type == ST_NUMBER && s->id == UI_SET_MIC_GAIN && !edit && mic_agc_on())
 		strcpy(it->value, "AGC");
-#if CONFIG_M17
+#if UI_CALLSIGN_MENU
 	if (s->type == ST_ACTION && (s->id == SA_M17_SRC || s->id == SA_M17_DST)) {
 		ui_svc_m17_call(s->id == SA_M17_DST, it->value);
 		if (!it->value[0])
@@ -7821,7 +7838,7 @@ static void group_select(uint16_t i, bool hold)
 #if CONFIG_POSITION
 		case SA_FIXED_POS: ui_push(SCR_FIXED_POS, 0); break;
 #endif
-#if CONFIG_M17
+#if UI_CALLSIGN_MENU
 		case SA_M17_SRC: m17_call_edit(false); break;
 		case SA_M17_DST: m17_call_edit(true); break;
 #endif

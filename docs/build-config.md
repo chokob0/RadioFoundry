@@ -146,6 +146,7 @@ below are for an STM32F4 radio.
 | `CONFIG_NXDN_SCRAMBLER` | = NXDN | 15-bit NXDN Scrambler for conventional voice calls. Needs `NXDN`. |
 | `CONFIG_DSTAR` | n | D-STAR DV voice (`core/dstar`, `docs/spec/dstar.md`): the engine on the air interface, the 2400 bit/s MBE codec, the VFO's D-STAR mode and D-STAR channels. Runs in P25's idle memory |
 | `CONFIG_MBE2400` | n | the 2400 bit/s MBE voice codec, compatible with D-STAR's voice frames (`core/mbe/mbe2400.h`, `docs/spec/mbe-2400.md`): the encoder, the decoder and the frame's FEC on the MBE core. On with `CONFIG_DSTAR` |
+| `CONFIG_YSF` | n | YSF (System Fusion) conventional voice (`core/ysf`, `docs/spec/ysf.md`): lyra XE1POC's frames, FEC and engine on the air interface, DN and V/D mode 1 voice through the DMR vocoder, the VFO's YSF mode and YSF channels. Needs `CONFIG_DMR`; runs in P25's idle memory |
 | `CONFIG_AIR_RAW` | n | diagnostics: debug link commands that open an air interface session and move raw symbols and tap samples, for bench tests (`docs/spec/debuglink.md`). Needs P25 or NXDN (an air-framed mode) and DEBUGLINK |
 | `CONFIG_SFR` | = DMR (n where the modem can't) | single frequency repeater: MMDVM SFR (the hotspot, duplex with RX = TX) and Standalone SFR (the repeater and user roles of a channel, `docs/spec/sfr.md`) |
 | `CONFIG_SFR_CWID` | = SFR | the standalone SFR repeater's periodic CW ID: the callsign from the radio name in Morse, in FM on the channel (`sfr.md` 4). Off: the setting isn't offered |

@@ -1211,6 +1211,16 @@ static void draw_talk(const radio_view_t *v, bool label_first)
 		sb_str(&b, GLYPH_ARROW " ");
 		sb_str(&b, v->dstar.tx_ur[0] ? v->dstar.tx_ur : "CQCQCQ");
 #endif
+#if CONFIG_YSF
+	} else if (v->ch.mode == RADIO_MODE_YSF) {
+		// Where PTT goes: the destination, and the DG-ID sent when there is one
+		sb_str(&b, GLYPH_ARROW " ");
+		sb_str(&b, v->ysf.talk[0] ? v->ysf.talk : "ALL");
+		if (v->ysf.tx_dgid != 0) {
+			sb_str(&b, " DG ");
+			sb_u32(&b, v->ysf.tx_dgid, 2);
+		}
+#endif
 #if CONFIG_NXDN
 	} else if (v->ch.mode == RADIO_MODE_NXDN && v->nxdn.dpmr) {
 		// dPMR: the ID called, as its dial string ("*******" the all call)
@@ -1456,13 +1466,10 @@ const char *ui_deny_text(const radio_view_t *v, uint8_t why, char *buf, size_t l
 	case TXDENY_BENCH: sb_str(&b, TR(DENY_WHY_AIR_BENCH, "Air bench: PTT off")); break;
 	case TXDENY_AIR_NO_TX: sb_str(&b, TR(DENY_WHY_AIR_NO_TX, "This mode: receive only")); break;
 	case TXDENY_NOT_DMR: sb_str(&b, TR(SHARE_BANNER_TRY_ON_DMR, "Try again on a DMR channel")); break;
-#if CONFIG_M17 && CONFIG_DSTAR
-	case TXDENY_NO_CALLSIGN: sb_str(&b, TR(DENY_WHY_NO_CALL_M17_DSTAR, "No callsign: Settings > M17 / D-STAR")); break;
-#elif CONFIG_M17
-	case TXDENY_NO_CALLSIGN: sb_str(&b, TR(DENY_WHY_NO_CALL_M17, "No callsign: Settings > M17")); break;
-#else
-	case TXDENY_NO_CALLSIGN: sb_str(&b, TR(DENY_WHY_NO_CALL_NAME, "No callsign: set the radio name")); break;
-#endif
+	case TXDENY_NO_CALLSIGN:	// M17, D-STAR, YSF: where to set it
+		sb_str(&b, TR(DENY_WHY_NO_CALL_SETTINGS, "No callsign: Settings >"));
+		sb_str(&b, " " UI_CALLSIGN_GROUP);
+		break;
 	case TXDENY_DATA_ENCRYPTED:
 		sb_str(&b, TR(DENY_WHY_DATA_ENCRYPTED, "Encrypted channels can't send text"));
 		break;
@@ -2224,6 +2231,14 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
 		c->played = (v->dstar.flags & RADIO_DSTAR_PLAYED) != 0;
 		c->src_cs = v->dstar.src[0] ? v->dstar.src : "?";
 		c->dst_cs = "CQCQCQ";
+		return true;
+	}
+#endif
+#if CONFIG_YSF
+	if (v->ch.mode == RADIO_MODE_YSF && (v->ysf.flags & RADIO_YSF_RX) != 0) {
+		c->played = (v->ysf.flags & RADIO_YSF_PLAYED) != 0;
+		c->src_cs = v->ysf.src[0] ? v->ysf.src : "?";
+		c->dst_cs = "ALL";
 		return true;
 	}
 #endif

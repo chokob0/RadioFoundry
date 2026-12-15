@@ -10,7 +10,7 @@
 #include <string.h>
 #include "board.h"
 #include "radio/radio_dstar.h"
-#include "settings/settings.h"
+#include "radio/radio_callsign.h"
 #include "hal_time.h"
 #include "dstar/dstar_codeplug.h"
 #include "radio/radio_bands.h"
@@ -72,20 +72,12 @@ static bool callsign(uint8_t dst[8], const char *name)
 	return letter && digit && (name[i] == '\0' || name[i] == ' ');
 }
 
-// MY: the M17 callsign setting (one callsign for the digital voice modes that carry one), else the radio name
+// MY: the digital modes' callsign setting, else the radio name (radio_callsign.h)
 static bool my_call(uint8_t my[8])
 {
 	char name[CODEPLUG_NAME_LEN + 1];
-	const settings_t *st = settings_begin();
-	bool stored = (st->m17_can & SETTINGS_M17_STORED) != 0 && st->m17_src[0] != 0;
 
-	if (stored) {
-		memcpy(name, st->m17_src, sizeof st->m17_src < sizeof name ? sizeof st->m17_src : sizeof name - 1);
-		name[sizeof st->m17_src < sizeof name ? sizeof st->m17_src : sizeof name - 1] = 0;
-	}
-	settings_end(hal_millis());	// nothing changed: nothing to save
-	if (!stored)
-		codeplug_radio_name(name);
+	radio_callsign(name);
 	return callsign(my, name);
 }
 

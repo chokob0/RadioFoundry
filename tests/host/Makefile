@@ -170,6 +170,13 @@ dstarTest: dstarTest.c $(DSTAR_SRC) $(wildcard $(CORE)/dstar/*.h) $(MBE) $(MBE24
 AIRS := $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c
 dstarEngineTest: dstarEngineTest.c $(DSTAR_SRC) $(CORE)/dstar/dv_engine.c $(wildcard $(CORE)/dstar/*.h) $(AIRS)
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ dstarEngineTest.c $(DSTAR_SRC) $(CORE)/dstar/dv_engine.c $(AIRS) -lm
+# YSF frames, their FEC and voice, and the engine on two made-up providers (core/ysf)
+YSF     := $(CORE)/ysf/ysf_frame.c $(CORE)/ysf/ysf_voice.c $(CORE)/ysf/ysf_rx.c $(CORE)/ysf/ysf_tx.c $(CORE)/ysf/ysf_wiresx.c $(CORE)/dmr/ambe/ambeFec.c
+TESTS   += ysfTest ysfEngineTest
+ysfTest: ysfTest.c $(YSF) $(FEC) $(wildcard $(CORE)/ysf/*.h) $(CORE)/dmr/ambe/ambeFec.h
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_YSF=1 -o $@ ysfTest.c $(YSF) $(FEC)
+ysfEngineTest: ysfEngineTest.c $(CORE)/ysf/ysf_engine.c $(YSF) $(wildcard $(CORE)/ysf/*.h) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC)
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_YSF=1 -o $@ ysfEngineTest.c $(CORE)/ysf/ysf_engine.c $(YSF) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC) -lm
 dstarLateHeaderTest: dstarLateHeaderTest.c $(DSTAR_SRC) $(wildcard $(CORE)/dstar/*.h)
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ dstarLateHeaderTest.c $(DSTAR_SRC)
 mbe2400Test: mbe2400Test.c $(MBE) $(MBE2400) $(FEC) $(wildcard $(CORE)/mbe/*.h) $(CORE)/dsp/fxp.h
@@ -290,6 +297,8 @@ run: $(TESTS)
 	./dstarTest | tail -1
 	./dstarLateHeaderTest | tail -1
 	./dstarEngineTest | tail -1
+	./ysfTest | tail -1
+	./ysfEngineTest | tail -1
 	for v in $(VOICE_SETS); do ./imbeVoiceGen --check $(VOICE)/$$v.pcm $(VOICE)/$$v.imbe || exit 1; done
 	./airSoftmodemTest | tail -1
 	./p25EngineTest
@@ -1653,6 +1662,18 @@ run-p25cp: p25CodeplugTest p25CodeplugConvTest
 	./p25CodeplugTest
 	./p25CodeplugConvTest
 .PHONY: run-p25cp
+
+# YSF in the codeplug (core/ysf/ysf_codeplug.c): the shared vectors, a channel's set-up, the radio-wide record, a channel saved from the radio
+TESTS   += ysfCodeplugTest
+YSFCP   := $(CPTAG) $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/codeplug_tag.c $(CORE)/codeplug/codeplug_records.c $(CORE)/ysf/ysf_codeplug.c
+
+ysfCodeplugTest: ysfCodeplugTest.c $(YSFCP) $(wildcard $(CORE)/codeplug/*.h $(CORE)/ysf/*.h) ../vectors/channel-modes.txt
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_AIR=1 -DCONFIG_YSF=1 -o $@ ysfCodeplugTest.c $(YSFCP)
+
+run: run-ysfcp
+run-ysfcp: ysfCodeplugTest
+	./ysfCodeplugTest
+.PHONY: run-ysfcp
 
 # NXDN in the codeplug (core/nxdn/nxdn_codeplug.c): the shared vectors, a channel's set-up, a channel saved from the radio
 TESTS   += nxdnCodeplugTest

@@ -47,6 +47,7 @@ typedef struct {
 #include "radio/radio_pocsag.h"
 #endif
 #include "radio/radio_dstar.h"
+#include "radio/radio_ysf.h"
 #include "ook/ook.h"
 
 typedef enum {
@@ -574,14 +575,24 @@ typedef struct {
 #if CONFIG_NXDN
 	radio_nxdn_view_t nxdn;	// NXDN conventional (docs/spec/nxdn.md 6): the same
 #endif
-#if CONFIG_M17
-	radio_m17_view_t m17;	// M17 stream voice: the same
-#endif
 #if CONFIG_POCSAG
 	radio_pocsag_view_t pocsag;	// POCSAG (docs/spec/pocsag.md 5)
 #endif
+#if CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF
+	// The voice modes with their own engine run one at a time, so their views share the bytes: read one only on a
+	// channel of its mode. radio_sm.c clears them when another of these modes starts (air_begin). The view is copied
+	// for every task that reads it, so this saves its size several times over in RAM
+	union {
+#if CONFIG_M17
+		radio_m17_view_t m17;	// M17 stream voice: the same
+#endif
 #if CONFIG_DSTAR
-	radio_dstar_view_t dstar;	// D-STAR DV voice: as M17's
+		radio_dstar_view_t dstar;	// D-STAR DV voice: as M17's
+#endif
+#if CONFIG_YSF
+		radio_ysf_view_t ysf;	// YSF voice: as D-STAR's
+#endif
+	};
 #endif
 #if CONFIG_DMR_TRUNK
 	radio_t3_brief_t t3;

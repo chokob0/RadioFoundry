@@ -57,6 +57,7 @@ extern radio_view_t ui_svc_view;
 #define UI_FEAT_NXDN		(1u << 23)	// NXDN on this board (CONFIG_NXDN, radio_nxdn_fits): the same
 #define UI_FEAT_M17		(1u << 24)	// M17 on this board (CONFIG_M17, radio_m17_fits)
 #define UI_FEAT_DSTAR		(1u << 25)	// D-STAR on this board (CONFIG_DSTAR, radio_dstar_fits)
+#define UI_FEAT_YSF		(1u << 26)	// YSF on this board (CONFIG_YSF, radio_ysf_fits)
 uint32_t ui_svc_features(void);
 // The parts of it each package reports (ui_svc_features ORs them): dmr-voice / radio core, dmr-data, storage-cps,
 // radio-features
@@ -93,7 +94,7 @@ static inline const char *ui_mode_name(uint8_t mode)
 	return mode == RADIO_MODE_DMR ? "DMR" : mode == RADIO_MODE_P25 ? "P25" : mode == RADIO_MODE_NXDN ? "NXDN" :
 	       mode == UI_MODE_DPMR ? "dPMR" :
 	       mode == RADIO_MODE_M17 ? "M17" : CONFIG_POCSAG && mode == RADIO_MODE_POCSAG ? "POCSAG" :
-	       CONFIG_DSTAR && mode == RADIO_MODE_DSTAR ? "D-STAR" : "FM";
+	       CONFIG_DSTAR && mode == RADIO_MODE_DSTAR ? "D-STAR" : CONFIG_YSF && mode == RADIO_MODE_YSF ? "YSF" : "FM";
 }
 // Copy to VFO: the channel on view into the VFO, which opens (CONFIG_VFO). Returns a radio_vfo_copy_t: VFO_COPY_OK
 // when the request went to the radio core, else why nothing changed
@@ -491,6 +492,24 @@ bool ui_svc_setting_set(uint8_t id, int32_t value);
 // letters, digits, '-', '/', '.' and spaces) or the build has no M17
 bool ui_svc_m17_call(bool dst, char out[10]);
 bool ui_svc_m17_set_call(bool dst, const char *cs);
+// The digital voice modes' callsign (radio_callsign.h): Settings > its group, named by the modes that use it. Without
+// M17, ui_svc_m17_call and ui_svc_m17_set_call reach it (dst false only)
+#define UI_CALLSIGN_MENU	(CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF)
+#if CONFIG_M17 && CONFIG_DSTAR && CONFIG_YSF
+#define UI_CALLSIGN_GROUP	"M17 / D-STAR / YSF"
+#elif CONFIG_M17 && CONFIG_DSTAR
+#define UI_CALLSIGN_GROUP	"M17 / D-STAR"
+#elif CONFIG_M17 && CONFIG_YSF
+#define UI_CALLSIGN_GROUP	"M17 / YSF"
+#elif CONFIG_DSTAR && CONFIG_YSF
+#define UI_CALLSIGN_GROUP	"D-STAR / YSF"
+#elif CONFIG_M17
+#define UI_CALLSIGN_GROUP	"M17"
+#elif CONFIG_DSTAR
+#define UI_CALLSIGN_GROUP	"D-STAR"
+#else
+#define UI_CALLSIGN_GROUP	"YSF"
+#endif
 // The RAM table behind the stub (defaults until set): for the settings no package stores
 int32_t ui_svc_ram_get(uint8_t id);
 bool ui_svc_ram_set(uint8_t id, int32_t value);

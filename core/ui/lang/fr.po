@@ -4253,6 +4253,11 @@ msgid "Not an M17 callsign"
 msgstr "Pas un indicatif M17"
 
 #: core/ui/ui_menus.c
+msgctxt "TOAST_NOT_CALLSIGN"
+msgid "Not a callsign"
+msgstr "Indicatif non valide"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_ROW_FACTORY_RESET"
 msgid "Factory reset"
 msgstr "Réinit. usine"
@@ -5158,19 +5163,9 @@ msgid "This mode: receive only"
 msgstr "Ce mode: réception seule"
 
 #: core/ui/ui_screens.c
-msgctxt "DENY_WHY_NO_CALL_M17_DSTAR"
-msgid "No callsign: Settings > M17 / D-STAR"
-msgstr "Pas d'indicatif : Paramètres > M17 / D-STAR"
-
-#: core/ui/ui_screens.c
-msgctxt "DENY_WHY_NO_CALL_M17"
-msgid "No callsign: Settings > M17"
-msgstr "Pas d'indicatif : Paramètres > M17"
-
-#: core/ui/ui_screens.c
-msgctxt "DENY_WHY_NO_CALL_NAME"
-msgid "No callsign: set the radio name"
-msgstr "Pas d'indicatif : nommez la radio"
+msgctxt "DENY_WHY_NO_CALL_SETTINGS"
+msgid "No callsign: Settings >"
+msgstr "Pas d'indicatif : Paramètres >"
 
 #: core/ui/ui_screens.c
 msgctxt "DENY_WHY_DATA_ENCRYPTED"

@@ -4253,6 +4253,11 @@ msgid "Not an M17 callsign"
 msgstr "Non è un nominativo M17"
 
 #: core/ui/ui_menus.c
+msgctxt "TOAST_NOT_CALLSIGN"
+msgid "Not a callsign"
+msgstr "Nominativo non valido"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_ROW_FACTORY_RESET"
 msgid "Factory reset"
 msgstr "Ripristino fabbrica"
@@ -5158,19 +5163,9 @@ msgid "This mode: receive only"
 msgstr "Questo modo: solo RX"
 
 #: core/ui/ui_screens.c
-msgctxt "DENY_WHY_NO_CALL_M17_DSTAR"
-msgid "No callsign: Settings > M17 / D-STAR"
-msgstr "Nessun nominativo: Impostazioni > M17 / D-STAR"
-
-#: core/ui/ui_screens.c
-msgctxt "DENY_WHY_NO_CALL_M17"
-msgid "No callsign: Settings > M17"
-msgstr "Nessun nominativo: Impostazioni > M17"
-
-#: core/ui/ui_screens.c
-msgctxt "DENY_WHY_NO_CALL_NAME"
-msgid "No callsign: set the radio name"
-msgstr "Nessun nominativo: imposta il nome radio"
+msgctxt "DENY_WHY_NO_CALL_SETTINGS"
+msgid "No callsign: Settings >"
+msgstr "Nessun nominativo: Impostazioni >"
 
 #: core/ui/ui_screens.c
 msgctxt "DENY_WHY_DATA_ENCRYPTED"

@@ -4255,6 +4255,11 @@ msgid "Not an M17 callsign"
 msgstr "不是 M17 呼号"
 
 #: core/ui/ui_menus.c
+msgctxt "TOAST_NOT_CALLSIGN"
+msgid "Not a callsign"
+msgstr "不是有效呼号"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_ROW_FACTORY_RESET"
 msgid "Factory reset"
 msgstr "恢复出厂设置"
@@ -5160,19 +5165,9 @@ msgid "This mode: receive only"
 msgstr "此模式：仅接收"
 
 #: core/ui/ui_screens.c
-msgctxt "DENY_WHY_NO_CALL_M17_DSTAR"
-msgid "No callsign: Settings > M17 / D-STAR"
-msgstr "无呼号：设置 > M17 / D-STAR"
-
-#: core/ui/ui_screens.c
-msgctxt "DENY_WHY_NO_CALL_M17"
-msgid "No callsign: Settings > M17"
-msgstr "无呼号：设置 > M17"
-
-#: core/ui/ui_screens.c
-msgctxt "DENY_WHY_NO_CALL_NAME"
-msgid "No callsign: set the radio name"
-msgstr "无呼号：请设置电台名称"
+msgctxt "DENY_WHY_NO_CALL_SETTINGS"
+msgid "No callsign: Settings >"
+msgstr "无呼号：设置 >"
 
 #: core/ui/ui_screens.c
 msgctxt "DENY_WHY_DATA_ENCRYPTED"

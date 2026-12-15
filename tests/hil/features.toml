@@ -124,6 +124,12 @@ spec = "docs/spec/dstar.md"
 source = ["core/dstar", "core/radio/radio_dstar.c", "core/radio/radio_dstar.h"]
 planned_tests = ["tests/hil/test_dstar.py::test_dstar_voice"]
 
+[feature.ysf]
+switch = "YSF"
+spec = "docs/spec/ysf.md"
+source = ["core/ysf", "core/radio/radio_ysf.c", "core/radio/radio_ysf.h"]
+planned_tests = ["tests/hil/test_ysf.py::test_ysf_voice"]
+
 [feature.pocsag]
 switch = "POCSAG"
 spec = "docs/spec/pocsag.md"

@@ -14,6 +14,9 @@
 #if CONFIG_DSTAR
 #include "radio/radio_dstar.h"
 #endif
+#if CONFIG_YSF
+#include "radio/radio_ysf.h"
+#endif
 #include "p25/p25_codeplug.h"
 #include "codeplug/codeplug_modes.h"
 #include "radio/radio_bands.h"
@@ -72,8 +75,9 @@ typedef struct {
 #ifdef HAL_VOCODER_LEND_BYTES
 // The platform's DMR vocoder lends its memory while P25 runs (hal_vocoder_t.lend): no copy here
 _Static_assert(sizeof(p25_mem_t) <= HAL_VOCODER_LEND_BYTES, "P25 does not fit the memory the vocoder lends");
-#elif CONFIG_M17 || CONFIG_DSTAR
-// M17 and D-STAR run in this memory while P25 is idle (radio_m17.c, radio_dstar.c): as large as any needs
+#elif CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF
+// M17, D-STAR and YSF run in this memory while P25 is idle (radio_m17.c, radio_dstar.c, radio_ysf.c): as large as
+// any needs
 static union {
 	p25_mem_t p25;
 #if CONFIG_M17
@@ -81,6 +85,9 @@ static union {
 #endif
 #if CONFIG_DSTAR
 	radio_dstar_mem_t dstar;
+#endif
+#if CONFIG_YSF
+	ysf_engine_t ysf;
 #endif
 } own_mem_u;
 #define own_mem	own_mem_u.p25
@@ -927,7 +934,7 @@ const radio_air_ops_t radio_p25_air = {
 #ifndef HAL_VOCODER_LEND_BYTES
 void *radio_p25_idle_mem(size_t *len)
 {
-#if CONFIG_M17 || CONFIG_DSTAR
+#if CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF
 	*len = sizeof(own_mem_u);
 #else
 	*len = sizeof(own_mem);

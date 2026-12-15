@@ -22,6 +22,9 @@ CONFIG_POCSAG ?= y
 # M17Forge: D-STAR DV voice (docs/spec/dstar.md): the VFO's mode tile and D-STAR channels. Runs in P25's idle memory,
 # as M17. NOT YET TRIED ON AIR (host tests only)
 CONFIG_DSTAR ?= y
+# M17Forge: YSF voice (docs/spec/ysf.md): DN and V/D mode 1 through the DMR vocoder, the VFO's mode tile and YSF
+# channels. Runs in P25's idle memory. NOT YET TRIED ON AIR (host tests only)
+CONFIG_YSF ?= y
 # M17Forge: OOK remote controls (Tools > OOK remote): the board family's TX supply pin keys the carrier
 # (PIN_PA_EN1, radio_uvf.c). NOT YET TRIED ON THIS RADIO (built only)
 CONFIG_OOK ?= y
@@ -34,7 +37,7 @@ MAXIMAL_VARS := LTO=1
 # (its glyph table does not fit beside the rest)
 # OOK stays out of the maximal build (with it that build overflows the flash). Italian (off by default, about 20 KB)
 # goes too, for the room the dPMR VFO mode took
-MAXIMAL_SKIP := NET_PPP APRS_IGATE LANG_FR LANG_IT LANG_DEFAULT_IT LANG_ZH LANG_DEFAULT_ZH OOK DSTAR
+MAXIMAL_SKIP := NET_PPP APRS_IGATE LANG_FR LANG_IT LANG_DEFAULT_IT LANG_ZH LANG_DEFAULT_ZH OOK DSTAR YSF
 
 # What the radio's hardware can't do, one switch per line with the reason (tools/boards.py checks there is one;
 # docs/build-config.md, "Unsupported, not written, unconfirmed"): ci's maximal configuration leaves these off

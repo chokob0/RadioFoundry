@@ -21,6 +21,9 @@ CONFIG_POCSAG ?= y
 # M17Forge: D-STAR DV voice (docs/spec/dstar.md): the VFO's mode tile and D-STAR channels. Runs in P25's idle memory,
 # as M17. NOT YET TRIED ON AIR (host tests only)
 CONFIG_DSTAR ?= y
+# M17Forge: YSF voice (docs/spec/ysf.md): DN and V/D mode 1 through the DMR vocoder, the VFO's mode tile and YSF
+# channels. Runs in P25's idle memory. NOT YET TRIED ON AIR (host tests only)
+CONFIG_YSF ?= y
 # M17Forge: OOK remote controls (Tools > OOK remote; the TX supply keys the carrier, radio_uvf.c)
 CONFIG_OOK ?= y
 CONFIG_DMR_IP_GATEWAY ?= n
@@ -31,7 +34,7 @@ MAXIMAL_VARS := LTO=1
 # default, so that the maximal build keeps satellite tracking and still fits the app region, and Italian (off by
 # default too) since that build came within 100 bytes of the region; Chinese stays out too (its glyph table does not
 # fit beside the rest)
-MAXIMAL_SKIP := NET_PPP APRS_IGATE LANG_FR LANG_IT LANG_DEFAULT_IT LANG_ZH LANG_DEFAULT_ZH DSTAR
+MAXIMAL_SKIP := NET_PPP APRS_IGATE LANG_FR LANG_IT LANG_DEFAULT_IT LANG_ZH LANG_DEFAULT_ZH DSTAR YSF
 
 # What the radio's hardware can't do, one switch per line with the reason (tools/boards.py checks there is one;
 # docs/build-config.md, "Unsupported, not written, unconfirmed"): ci's maximal configuration leaves these off

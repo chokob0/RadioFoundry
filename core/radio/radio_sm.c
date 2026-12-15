@@ -38,7 +38,7 @@
 #include "radio/sigtone.h"
 #include "radio/vibe.h"	// vibe_t (vibe_play only with CONFIG_VIBRATE)
 #include "radio/tx_limit.h"	// the test TX limit (radio-features.md 3.1)
-#if CONFIG_P25 || CONFIG_NXDN || CONFIG_M17 || CONFIG_DSTAR
+#if CONFIG_P25 || CONFIG_NXDN || CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF
 #include "air/air_session.h"	// air_tx_state_t
 #endif
 #if CONFIG_M17
@@ -48,6 +48,9 @@
 #if CONFIG_DSTAR
 #include "radio/radio_dstar.h"
 #include "dstar/dstarVoice.h"
+#endif
+#if CONFIG_YSF
+#include "radio/radio_ysf.h"
 #endif
 #if CONFIG_P25
 #include "radio/radio_p25.h"	// P25 conventional (docs/spec/p25.md 7)
@@ -158,6 +161,16 @@ static inline bool dstar_ok(void)
 #endif
 }
 
+// YSF on this board: built, and the air interface receives or transmits it
+static inline bool ysf_ok(void)
+{
+#if CONFIG_YSF
+	return radio_ysf_fits();
+#else
+	return false;
+#endif
+}
+
 // M17 again at start-up: only after a start that did not follow a crash or the watchdog, so a fault in it restarts once
 // in another mode instead of in a loop
 static bool m17_restore_ok(void)
@@ -179,7 +192,7 @@ static inline bool air_mode(uint8_t mode)
 {
 	return (CONFIG_P25 && mode == RADIO_MODE_P25) || (CONFIG_NXDN && mode == RADIO_MODE_NXDN) ||
 	       (CONFIG_M17 && mode == RADIO_MODE_M17) || (CONFIG_POCSAG && mode == RADIO_MODE_POCSAG) ||
-	       (CONFIG_DSTAR && mode == RADIO_MODE_DSTAR);
+	       (CONFIG_DSTAR && mode == RADIO_MODE_DSTAR) || (CONFIG_YSF && mode == RADIO_MODE_YSF);
 }
 // What a scan stop hears of an air mode's call (air_heard)
 enum { AIR_HEARD_NONE, AIR_HEARD_PENDING, AIR_HEARD_PLAYED, AIR_HEARD_OTHER };
@@ -529,6 +542,11 @@ bool radio_view_wakes(const radio_view_t *v)
 			return (v->dstar.flags & RADIO_DSTAR_PLAYED) != 0;
 		}
 #endif
+#if CONFIG_YSF
+		if (v->ch.mode == RADIO_MODE_YSF) {
+			return (v->ysf.flags & RADIO_YSF_PLAYED) != 0;
+		}
+#endif
 		return true;		// FM: the squelch opened, something plays
 	default:
 		return false;
@@ -869,6 +887,9 @@ static bool channel_read(uint16_t number, channel_t *ch)
 #if CONFIG_DSTAR
 	radio_dstar_take(ch);
 #endif
+#if CONFIG_YSF
+	radio_ysf_take(ch);
+#endif
 	return true;
 }
 
@@ -902,6 +923,12 @@ static void outputs(radio_sm_t *sm)
 #if CONFIG_DSTAR
 	if (sm->view.ch.mode == RADIO_MODE_DSTAR && !tx && sm->view.state == RS_RX &&
 	    (sm->view.dstar.flags & RADIO_DSTAR_PLAYED) != 0) {
+		green = true;
+	}
+#endif
+#if CONFIG_YSF
+	if (sm->view.ch.mode == RADIO_MODE_YSF && !tx && sm->view.state == RS_RX &&
+	    (sm->view.ysf.flags & RADIO_YSF_PLAYED) != 0) {
 		green = true;
 	}
 #endif
@@ -1744,7 +1771,8 @@ static uint8_t tx_check(const radio_sm_t *sm)
 	}
 	if (ch->mode == RADIO_MODE_DMR ? !CONFIG_DMR : ch->mode == RADIO_MODE_P25 ? !CONFIG_P25 :
 	    ch->mode == RADIO_MODE_NXDN ? !CONFIG_NXDN : ch->mode == RADIO_MODE_M17 ? !CONFIG_M17 :
-	    ch->mode == RADIO_MODE_POCSAG ? !CONFIG_POCSAG : ch->mode == RADIO_MODE_DSTAR ? !CONFIG_DSTAR : !CONFIG_FM) {
+	    ch->mode == RADIO_MODE_POCSAG ? !CONFIG_POCSAG : ch->mode == RADIO_MODE_DSTAR ? !CONFIG_DSTAR :
+	    ch->mode == RADIO_MODE_YSF ? !CONFIG_YSF : !CONFIG_FM) {
 		return TXDENY_MODE;
 	}
 	if (!trunk && !board_in_band(ch->tx_hz, true)) {
@@ -6910,6 +6938,30 @@ static bool dstar_now(const radio_sm_t *sm)
 }
 #endif
 
+#if CONFIG_YSF
+// YSF is the mode whose engine runs, or the channel's when none runs
+static bool ysf_now(const radio_sm_t *sm)
+{
+#if CONFIG_P25
+	if (radio_p25_running())
+		return false;
+#endif
+#if CONFIG_NXDN
+	if (radio_nxdn_running())
+		return false;
+#endif
+#if CONFIG_M17
+	if (radio_m17_running())
+		return false;
+#endif
+#if CONFIG_DSTAR
+	if (radio_dstar_running())
+		return false;
+#endif
+	return radio_ysf_running() || sm->view.ch.mode == RADIO_MODE_YSF;
+}
+#endif
+
 #if CONFIG_POCSAG
 // POCSAG is the mode whose engine runs, or the channel's
 static bool pocsag_now(const radio_sm_t *sm)
@@ -6928,6 +6980,10 @@ static const radio_air_ops_t *air_ops(const radio_sm_t *sm)
 	if (dstar_now(sm))
 		return &radio_dstar_air;
 #endif
+#if CONFIG_YSF
+	if (ysf_now(sm))
+		return &radio_ysf_air;
+#endif
 #if CONFIG_M17
 	if (m17_now(sm))
 		return &radio_m17_air;
@@ -6943,9 +6999,12 @@ static const radio_air_ops_t *air_ops(const radio_sm_t *sm)
 #elif CONFIG_M17
 	(void)sm;
 	return &radio_m17_air;	// M17 is the only air-framed mode with its own engine
-#else
+#elif CONFIG_DSTAR
 	(void)sm;
 	return &radio_dstar_air;
+#else
+	(void)sm;
+	return &radio_ysf_air;
 #endif
 }
 
@@ -6967,6 +7026,9 @@ static bool air_running(void)
 #if CONFIG_DSTAR
 	on = on || radio_dstar_running();
 #endif
+#if CONFIG_YSF
+	on = on || radio_ysf_running();
+#endif
 	return on;
 }
 
@@ -6980,6 +7042,10 @@ static bool air_poll(radio_sm_t *sm)
 #if CONFIG_DSTAR
 	if (dstar_now(sm))
 		return radio_dstar_poll(&sm->view.dstar);
+#endif
+#if CONFIG_YSF
+	if (ysf_now(sm))
+		return radio_ysf_poll(&sm->view.ysf);
 #endif
 #if CONFIG_M17
 	if (m17_now(sm)) {
@@ -7008,6 +7074,10 @@ static bool air_rx(const radio_sm_t *sm)
 #if CONFIG_DSTAR
 	if (dstar_now(sm))
 		return (sm->view.dstar.flags & RADIO_DSTAR_RX) != 0;
+#endif
+#if CONFIG_YSF
+	if (ysf_now(sm))
+		return (sm->view.ysf.flags & RADIO_YSF_RX) != 0;
 #endif
 #if CONFIG_M17
 	if (m17_now(sm)) {
@@ -7043,6 +7113,12 @@ static uint8_t air_heard(const radio_sm_t *sm)
 		played = (sm->view.dstar.flags & RADIO_DSTAR_PLAYED) != 0;
 	} else
 #endif
+#if CONFIG_YSF
+	if (ysf_now(sm)) {
+		rx = (sm->view.ysf.flags & RADIO_YSF_RX) != 0;
+		played = (sm->view.ysf.flags & RADIO_YSF_PLAYED) != 0;
+	} else
+#endif
 #if CONFIG_M17
 	if (m17_now(sm)) {
 		rx = (sm->view.m17.flags & RADIO_M17_RX) != 0;
@@ -7073,6 +7149,23 @@ static uint8_t air_heard(const radio_sm_t *sm)
 // On an air mode's channel, the board in its digital mode and tuned: the engine starts (dmr_end stopped any before)
 static void air_begin(radio_sm_t *sm)
 {
+#if CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF
+	static uint8_t dv_mode;		// whose view the shared bytes hold (radio_view_t m17, dstar, ysf)
+
+	if ((sm->view.ch.mode == RADIO_MODE_M17 || sm->view.ch.mode == RADIO_MODE_DSTAR ||
+	     sm->view.ch.mode == RADIO_MODE_YSF) && sm->view.ch.mode != dv_mode) {
+#if CONFIG_M17
+		memset(&sm->view.m17, 0, sizeof sm->view.m17);
+#endif
+#if CONFIG_DSTAR
+		memset(&sm->view.dstar, 0, sizeof sm->view.dstar);
+#endif
+#if CONFIG_YSF
+		memset(&sm->view.ysf, 0, sizeof sm->view.ysf);
+#endif
+		dv_mode = sm->view.ch.mode;
+	}
+#endif
 #if CONFIG_POCSAG
 	if (sm->view.ch.mode == RADIO_MODE_POCSAG) {
 		radio_pocsag_begin(&sm->view.ch, air_number(sm));
@@ -7084,6 +7177,13 @@ static void air_begin(radio_sm_t *sm)
 	if (sm->view.ch.mode == RADIO_MODE_DSTAR) {
 		radio_dstar_begin(&sm->view.ch, air_number(sm));
 		radio_dstar_poll(&sm->view.dstar);
+		return;
+	}
+#endif
+#if CONFIG_YSF
+	if (sm->view.ch.mode == RADIO_MODE_YSF) {
+		radio_ysf_begin(&sm->view.ch, air_number(sm));
+		radio_ysf_poll(&sm->view.ysf);
 		return;
 	}
 #endif
@@ -7124,6 +7224,11 @@ static void air_stop(radio_sm_t *sm)
 	radio_dstar_end();
 	sm->view.dstar.flags = 0;
 	sm->view.dstar.tx = AIR_TX_IDLE;
+#endif
+#if CONFIG_YSF
+	radio_ysf_end();
+	sm->view.ysf.flags = 0;
+	sm->view.ysf.tx = AIR_TX_IDLE;
 #endif
 #if CONFIG_POCSAG
 	radio_pocsag_end();
@@ -7178,6 +7283,10 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
 		if (dstar_now(sm) && radio_dstar_no_call())
 			why = TXDENY_NO_CALLSIGN;	// the user can fix this one: say how
 #endif
+#if CONFIG_YSF
+		if (ysf_now(sm) && radio_ysf_no_call())
+			why = TXDENY_NO_CALLSIGN;
+#endif
 #if CONFIG_M17
 		if (m17_now(sm) && radio_m17_no_call())
 			why = TXDENY_NO_CALLSIGN;
@@ -7220,6 +7329,10 @@ static void air_apply(radio_sm_t *sm)
 #endif
 #if CONFIG_DSTAR
 	if (dstar_now(sm))
+		return;
+#endif
+#if CONFIG_YSF
+	if (ysf_now(sm))
 		return;
 #endif
 #if CONFIG_NXDN
@@ -8232,6 +8345,7 @@ static void restore_vfo(radio_sm_t *sm, const settings_t *st, uint8_t idx)
 		v.mode == RADIO_MODE_NXDN && nxdn_ok() ? RADIO_MODE_NXDN :
 		v.mode == RADIO_MODE_M17 && m17_restore_ok() ? RADIO_MODE_M17 :
 		v.mode == RADIO_MODE_DSTAR && dstar_ok() ? RADIO_MODE_DSTAR :
+		v.mode == RADIO_MODE_YSF && ysf_ok() ? RADIO_MODE_YSF :
 		VFO_MODE_DEFAULT;
 	if (sm->vfo_ch.mode != v.mode) {
 		sm->view.vfo_drop = (uint8_t)(v.mode + 1u);	// the debug link's vfo_drop: why the VFO came back changed
@@ -8998,7 +9112,7 @@ static bool dmr_mic_gate(void)
 	}
 #endif
 	if (board.audio != NULL && board.audio->speaker_blocked != NULL) {
-#if CONFIG_NXDN || CONFIG_M17 || CONFIG_DSTAR
+#if CONFIG_NXDN || CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF
 		bool air = false;
 #if CONFIG_NXDN
 		air = radio_nxdn_running();
@@ -9008,6 +9122,9 @@ static bool dmr_mic_gate(void)
 #endif
 #if CONFIG_DSTAR
 		air = air || radio_dstar_running();
+#endif
+#if CONFIG_YSF
+		air = air || radio_ysf_running();
 #endif
 		if (!air) {
 			return false;
@@ -9148,6 +9265,9 @@ void radio_sm_init(radio_sm_t *sm, uint32_t now_ms)
 	dstarVoiceSetMixer(beep_mix);
 	dstarVoiceSetMicGate(beep_mic_echo);
 #endif
+#endif
+#if CONFIG_YSF
+	radio_ysf_init();
 #endif
 #if CONFIG_P25
 	radio_p25_init(pcm_audio());
@@ -9701,6 +9821,8 @@ static bool mode_allowed(const radio_sm_t *sm, int32_t mode)
 		return m17_ok() && !radio_listen_band(sm->view.ch.rx_hz);
 	case RADIO_MODE_DSTAR:
 		return dstar_ok() && !radio_listen_band(sm->view.ch.rx_hz);
+	case RADIO_MODE_YSF:
+		return ysf_ok() && !radio_listen_band(sm->view.ch.rx_hz);
 	default:
 		return false;
 	}

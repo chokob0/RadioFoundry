@@ -14,7 +14,8 @@
 // RADIO_MODE_M17 the same (core/m17)
 typedef enum { RADIO_MODE_FM, RADIO_MODE_DMR, RADIO_MODE_P25, RADIO_MODE_NXDN, RADIO_MODE_M17,
 	RADIO_MODE_POCSAG,	// POCSAG: a channel's mode only, like P25 (core/radio/radio_pocsag.c)
-	RADIO_MODE_DSTAR } radio_mode_t;	// D-STAR: the same (core/radio/radio_dstar.c)
+	RADIO_MODE_DSTAR,	// D-STAR: the same (core/radio/radio_dstar.c)
+	RADIO_MODE_YSF } radio_mode_t;	// YSF: the same (core/radio/radio_ysf.c)
 typedef enum { RADIO_BW_12K5, RADIO_BW_25K } radio_bw_t;
 
 typedef enum { TONE_NONE, TONE_CTCSS, TONE_DCS, TONE_DCS_INV } tone_type_t;

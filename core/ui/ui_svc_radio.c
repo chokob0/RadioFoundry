@@ -6,6 +6,7 @@
 // latches, privacy with the stored key, scan, key beeps and the radio's settings (docs/spec/radio-features.md).
 // These are the strong definitions; ui_svc_stub.c keeps the weak ones for what other packages still have to provide.
 #include "ui_svc.h"
+#include "radio/radio_callsign.h"
 #include "board.h"
 #include "radio/radio.h"
 #include "radio/beep.h"
@@ -164,6 +165,7 @@ bool ui_svc_mode(uint8_t mode)
 {
 	if (mode != RADIO_MODE_FM && mode != RADIO_MODE_DMR && !(mode == RADIO_MODE_P25 && CONFIG_P25) &&
 	    !(mode == RADIO_MODE_NXDN && CONFIG_NXDN) && !(mode == RADIO_MODE_M17 && CONFIG_M17) && !(mode == RADIO_MODE_DSTAR && CONFIG_DSTAR) &&
+	    !(mode == RADIO_MODE_YSF && CONFIG_YSF) &&
 	    !(mode == UI_MODE_DPMR && CONFIG_DPMR)) {
 		return false;
 	}
@@ -247,6 +249,9 @@ uint32_t ui_svc_feat_radio(void)
 #endif
 #if CONFIG_DSTAR
 	       (radio_dstar_fits() ? UI_FEAT_DSTAR : 0) |
+#endif
+#if CONFIG_YSF
+	       (radio_ysf_fits() ? UI_FEAT_YSF : 0) |
 #endif
 	       0;
 }
@@ -607,5 +612,18 @@ bool ui_svc_m17_set_call(bool dst, const char *cs)
 	strcpy(dst ? m.dst : m.src, up);
 	radio_m17_set_settings(&m);
 	return true;
+}
+#elif CONFIG_DSTAR || CONFIG_YSF
+bool ui_svc_m17_call(bool dst, char out[10])
+{
+	if (dst)
+		return false;
+	radio_callsign_stored(out);
+	return true;
+}
+
+bool ui_svc_m17_set_call(bool dst, const char *cs)
+{
+	return !dst && radio_callsign_set(cs);
 }
 #endif

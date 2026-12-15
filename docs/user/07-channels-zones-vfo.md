@@ -449,7 +449,7 @@ squelch and the group (when a contact has that group; else group 1).
 
 dPMR (Mode 1 voice) runs on the NXDN engine, on radios with NXDN ([Radio reference](23-radios.md)).
 
-- **In the VFO**: the Mode tile (**\***, **4**) steps FM, DMR, P25, NXDN, **dPMR**, M17, **D-STAR**. The VFO stays in dPMR after
+- **In the VFO**: the Mode tile (**\***, **4**) steps FM, DMR, P25, NXDN, **dPMR**, M17, **D-STAR**, **YSF**. The VFO stays in dPMR after
   a power cycle. Home shows "dPMR CC n" (the channel code, from the frequency) and what PTT calls.
 - **On a channel**: make it NXDN (above), then press **OK** on **Rate** until it says dPMR (9600, 4800, dPMR), and save.
 - Your dPMR ID is your DMR ID read as a 7-digit number; PTT calls the TX contact's ID the same way, or all stations.
@@ -469,13 +469,24 @@ on air yet.
 
 D-STAR DV voice on radios with `CONFIG_DSTAR` ([Radio reference](23-radios.md)). Not tried on air yet.
 
-- **Callsign**: your MY callsign is the M17 callsign (**Settings > M17 / D-STAR**: one callsign for both modes), or the radio name when that is empty. It
+- **Callsign**: your MY callsign is the M17 callsign (**Settings > M17 / D-STAR / YSF**: one callsign for the three modes), or the radio name when that is empty. It
   must be letters and digits; otherwise PTT is refused.
 - **Simplex**: in the VFO, the Mode tile steps to **D-STAR**. PTT calls CQCQCQ direct.
 - **Hotspot or repeater**: make a D-STAR channel in the web codeplug editor with **RPT1** the hotspot's callsign and
   module (for example `N0CALL B`) and **RPT2** its gateway (`N0CALL G`). **URCALL** blank calls CQCQCQ; `E` asks the
   hotspot for an echo.
 - **Receive**: the caller's callsign shows on the call line.
+
+### YSF
+
+YSF (System Fusion) voice on radios with `CONFIG_YSF` ([Radio reference](23-radios.md)). Not tried on air yet.
+
+- **Callsign**: the codeplug's YSF identity (Source call sign) if set, else the digital modes' callsign (**Settings >
+  M17 / D-STAR / YSF**), else the radio name. Without one, PTT is refused.
+- **VFO**: the Mode tile steps to **YSF**. PTT sends DN to ALL with DG-ID 0 and wide deviation. The talk line shows
+  `→ ALL`, and `DG nn` when a DG-ID is sent.
+- **Channels**: make a YSF channel in the web codeplug editor for DG-IDs, a destination, V/D-1 or narrow deviation.
+- **Receive**: DN and V/D-1 calls play and show the caller; VW calls show but don't play.
 
 ### Leaving the VFO
 

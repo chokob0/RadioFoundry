@@ -139,6 +139,9 @@ endif
 ifeq ($(CONFIG_DSTAR),y)
 CORE_DIRS += core/dstar
 endif
+ifeq ($(CONFIG_YSF),y)
+CORE_DIRS += core/ysf
+endif
 ifeq ($(CONFIG_OOK),y)
 CORE_DIRS += core/ook
 endif

@@ -59,6 +59,7 @@ is `tools/bringup.py list --radio <id>`.
 | `dpmr` | not recorded | not recorded | not recorded | not recorded | off | not recorded | not recorded | not recorded |
 | `ook` | off | not recorded | off | off | off | not recorded | off | off |
 | `dstar` | off | not recorded | off | off | off | not recorded | not recorded | off |
+| `ysf` | off | not recorded | off | off | off | not recorded | not recorded | off |
 | `pocsag` | off | not recorded | off | off | off | not recorded | not recorded | off |
 | `mbe2400` | off | not recorded | off | off | off | not recorded | not recorded | off |
 | `dmr_voice` | pass (seed) | pass (seed) | pass (seed) | pass (seed) | pass (seed) | not recorded | partial, needs re-run | partial, needs re-run |
@@ -317,6 +318,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `DPMR` | ● | ● | ● | ● | ○ | ● | ● | ● |
 | `M17` | ○ | ● | ○ | ○ | ○ | ● | ● | ○ |
 | `DSTAR` | ○ | ● | ○ | ○ | ○ | ● | ● | ○ |
+| `YSF` | ○ | ● | ○ | ○ | ○ | ● | ● | ○ |
 | `OOK` | ○ | ● | ○ | ○ | ○ | ● | ○ | ○ |
 | `POCSAG` | ○ | ● | ○ | ○ | ○ | ● | ● | ○ |
 | `AIR_RAW` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
@@ -349,6 +351,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | POCSAG paging channels (1200 bit/s, ITU-R M.584): pages for the channel's RIC to the message inbox, messages sent as pages | `POCSAG` | ~3,800 | — | Needs an air-framed mode and DMR SMS; the engine borrows the DMR vocoder's memory while it runs. Host tests only, not yet tried on air ([pocsag.md](spec/pocsag.md)) |
 | D-STAR DV voice: lyra XE1POC's header, frames, slow data and engine (GPL-3.0-or-later) on the air interface, the 2400 bit/s MBE codec for the voice, the VFO's D-STAR mode and D-STAR channels (UR, RPT1, RPT2) | `DSTAR` | 14,100 | 424 | Needs a board with an air interface provider (`board.air`); turns `MBE2400` on. Runs in P25's idle memory, as M17. Host tests only, not yet tried on air ([dstar.md](spec/dstar.md)). Sizes on the MD-UV380, the codec included |
 | The 2400 bit/s MBE voice codec, compatible with D-STAR's voice frames | `MBE2400` | ~0* | ~0* | Used by `DSTAR`, which turns it on; alone the link leaves the codec out. The code is about 6 KB, more without P25 (the MBE core) ([mbe-2400.md](spec/mbe-2400.md)) |
+| YSF conventional voice: lyra XE1POC's frames, FEC and engine (GPL-3.0-or-later) on the air interface, DN and V/D mode 1 voice through the DMR vocoder, the VFO's YSF mode and YSF channels (DG-IDs, destination) | `YSF` | ~11,900 | ~140 | Needs `DMR` and a board with an air interface provider (`board.air`). Runs in P25's idle memory; VW calls are shown, not played. Host tests only, not yet tried on air ([ysf.md](spec/ysf.md)). Sizes on the MD-UV380 |
 | Basic privacy, 8-bit and 16-bit keys | `DMR_PRIVACY` | 6,260 | 7,340 |  |
 | AES-256 DMR voice, PI header and late-entry signaling | `DMR_AES` | 3,484 | 4,692 | Requires `DMR_PRIVACY`. DM-1701: 480 B RAM. TX to a receiver of another make needs the modem driver's burst F field (`set_burst_f`, [dmr-voice.md](spec/dmr-voice.md) 5.1): only the HR_C7000 driver has it (DM-32UV); on the HR_C6000 and other radios our AES overs reach radios running RadioFoundry only (#864). |
 | Talker alias receive and send | `DMR_TALKER_ALIAS` | 1,088 | 1,068 |  |

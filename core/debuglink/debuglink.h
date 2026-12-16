@@ -66,7 +66,8 @@ void debuglink_start(void);
 	X(NXDN, 38, "nxdn")		/* NXDN on the channel: the call, settings, the provider's fit, engine counters (debuglink_view_nxdn.c) */ \
 	X(POWER, 39, "power")		/* the power levels' drives and the DMR PA key-up (were in DL_VIEW_CORE until view version 6) */ \
 	X(DMRIP, 40, "dmrip")		/* the debug link over the air: its counters and the detour (debuglink_dmrip.c) */ \
-	X(M17, 41, "m17")		/* M17 on the channel: the call, settings, engine and voice counters (debuglink_view_m17.c) */
+	X(M17, 41, "m17")		/* M17 on the channel: the call, settings, engine and voice counters (debuglink_view_m17.c) */ \
+	X(DSTAR, 42, "dstar")		/* D-STAR's voice path: the mic reaching the encoder, frames sent and heard (debuglink_view_m17.c) */
 
 typedef enum {
 #define DL_VIEW_ID(id, n, name)	DL_VIEW_##id = (n),
@@ -111,6 +112,8 @@ void debuglink_view_nxdn(const radio_view_t *v, dl_text_t *t);
 void debuglink_nxdn_reset(void);
 // The m17 section (debuglink_view_m17.c; "m17.built=0" without CONFIG_M17) and its counter reset
 void debuglink_view_m17(const radio_view_t *v, dl_text_t *t);
+// The dstar section (the same file; "dstar.built=0" without CONFIG_DSTAR)
+void debuglink_view_dstar(dl_text_t *t);
 void debuglink_m17_reset(void);
 void debuglink_view_keys(dl_text_t *t);
 // RADIO operations (DL_CMD_RADIO, first payload byte; docs/spec/debuglink.md 3.6): 1-19, 25, 27, 28 in debuglink.c,

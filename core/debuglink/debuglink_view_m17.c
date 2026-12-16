@@ -9,6 +9,9 @@
 #include "radio/radio_m17.h"
 #include "m17/m17Voice.h"
 #endif
+#if CONFIG_DSTAR
+#include "dstar/dstarVoice.h"
+#endif
 
 void debuglink_view_m17(const radio_view_t *v, dl_text_t *t)
 {
@@ -64,5 +67,26 @@ void debuglink_m17_reset(void)
 #if CONFIG_M17
 	radio_m17_reset_stats();
 	m17VoiceResetStats();
+#endif
+}
+
+// The dstar section: D-STAR's voice path (dstarVoice.c). tx_mic_peak 0 through a transmission: no mic reached the
+// encoder; tx_silent near tx_encoded: the encoder heard silence
+void debuglink_view_dstar(dl_text_t *t)
+{
+#if CONFIG_DSTAR
+	dstar_voice_stats_t vs;
+
+	dstarVoiceGetStats(&vs);
+	dl_text(t, "dstar.built=1\ndstar.v.rx_in=%u\ndstar.v.rx_frames=%u\ndstar.v.rx_concealed=%u\ndstar.v.rx_calls=%u\n",
+		(unsigned)vs.rx_in, (unsigned)vs.rx_frames, (unsigned)vs.rx_concealed, (unsigned)vs.rx_calls);
+	dl_text(t, "dstar.v.rx_underruns=%u\ndstar.v.rx_overflows=%u\ndstar.v.rx_peak=%u\n", (unsigned)vs.rx_underruns,
+		(unsigned)vs.rx_overflows, (unsigned)vs.rx_peak);
+	dl_text(t, "dstar.v.tx_frames=%u\ndstar.v.tx_encoded=%u\ndstar.v.tx_dropped=%u\ndstar.v.tx_silent=%u\n",
+		(unsigned)vs.tx_frames, (unsigned)vs.tx_encoded, (unsigned)vs.tx_dropped, (unsigned)vs.tx_silent);
+	dl_text(t, "dstar.v.tx_mic_peak=%u\ndstar.v.tx_mic_muted=%u\ndstar.v.tx_mic_low_q8=%u\n", (unsigned)vs.tx_mic_peak,
+		(unsigned)vs.tx_mic_muted, (unsigned)vs.tx_mic_low_q8);
+#else
+	dl_text(t, "dstar.built=0\n");
 #endif
 }

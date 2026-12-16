@@ -79,7 +79,6 @@ typedef struct {
 	// PTT and the end of our transmission, for the follower at the radio task's next turn inside it
 	bool ptt, talk_end;
 	uint8_t ptt_seq, ptt_done;
-	bool nogo_kept;			// this system's control channels are in nogo_hz
 	uint8_t tdma_seen;		// the follower's TDMA refusal count (low byte) last seen
 	uint16_t t_tdma;		// ... when it last moved: hal_millis() in 64 ms steps
 #if P25_P2_RX
@@ -227,40 +226,16 @@ static const p25_engine_cfg_t *engine_cfg(const p25_mem_t *m)
 	return &m->eng.cfg;
 }
 
-// Frequencies of systems heard naming a blocked WACN or system ID since power on (RAM only, cleared by
-// radio_p25_init): a trunked channel with any of them as a control channel starts with its transmit side blocked
-// (P25_FOLLOW_BLOCKED), a conventional channel on one refuses PTT. With the table full, every P25 channel does
-#define NOGO_MAX	8u
-static uint32_t nogo_hz[NOGO_MAX];
-static uint8_t nogo_n;
-static bool nogo_full;
-
-static bool nogo_has(uint32_t hz)
-{
-	for (uint8_t i = 0; i < nogo_n; i++)
-		if (nogo_hz[i] == hz)
-			return true;
-	return false;
-}
-
-static void nogo_add(uint32_t hz)
-{
-	if (hz == 0 || nogo_has(hz))
-		return;
-	if (nogo_n == NOGO_MAX) {
-		nogo_full = true;
-		return;
-	}
-	nogo_hz[nogo_n++] = hz;
-}
-
 static uint32_t conv_hz;		// a conventional channel's frequency
+// The last conventional frequency whose link control named a blocked WACN or system ID, until power off: PTT there
+// stays refused when the channel is left and taken again, before its next call names the system (0: none). Trunked
+// channels need nothing kept: the follower sends nothing until the system identifies itself on each visit
+static uint32_t conv_blocked_hz;
 
-// The call layer heard link control naming a blocked system on this conventional channel: its frequency in the table
 static void conv_keep(void)
 {
 	if (mem->eng.rx.stats.sys_no_tx != 0)
-		nogo_add(conv_hz);
+		conv_blocked_hz = conv_hz;
 }
 
 static bool p25_no_tx(void)
@@ -272,26 +247,14 @@ static bool p25_no_tx(void)
 	if (radio_p25_trunked())
 		return false;
 	conv_keep();
-	return nogo_full || nogo_has(conv_hz);
+	return conv_blocked_hz != 0 && conv_blocked_hz == conv_hz;
 }
-
-#if CONFIG_P25_TRUNK
-// The follower blocked this system: its programmed control channels and the one held, for the rest of this power on
-static void nogo_keep(p25_trunk_t *t)
-{
-	for (uint8_t i = 0; i < t->cfg.ncc; i++)
-		nogo_add(t->cc[i].hz);
-	nogo_add(tview.v.cc_hz);
-	t->nogo_kept = true;
-}
-#endif
 
 void radio_p25_init(const hal_audio_t *audio)
 {
 	set = defaults;
 	mem = NULL;
-	nogo_n = 0;
-	nogo_full = false;
+	conv_blocked_hz = 0;
 #if CONFIG_IMBE
 	p25VoiceInit(audio);
 #else
@@ -523,14 +486,8 @@ static void trunk_params(p25_trunk_t *t, const p25_trunk_cfg_t *l, bool tx, bool
 	c->iden = t->iden;
 	c->hold_ms = (uint32_t)l->sys.hold_s * 1000u;	// 0: no hold
 	c->phase2 = radio_p25_p2_able() == RADIO_P25_P2_NONE;
-	t->nogo_kept = false;
 	t->tdma_seen = 0;	// the follower's counts start again
 	t->t_tdma = (uint16_t)((hal_millis() >> 6) - 0x8000u);	// no Phase 2 call skipped yet
-	if (nogo_full)
-		c->flags |= P25_FOLLOW_BLOCKED;
-	for (uint8_t i = 0; i < c->ncc; i++)
-		if (nogo_has(t->cc[i].hz))
-			c->flags |= P25_FOLLOW_BLOCKED;
 
 	memset(cfg, 0, sizeof(*cfg));
 	cfg->silence = SILENCE;
@@ -849,8 +806,6 @@ static void trunk_service(p25_mem_t *m)
 		// Expired: held half the range back, so the 16-bit stamp never wraps round to look recent (every 70 min)
 		t->t_tdma = (uint16_t)((now >> 6) - 0x8000u);
 	}
-	if (tview.v.reg == P25_REG_BLOCKED && !t->nogo_kept)
-		nogo_keep(t);
 }
 
 void radio_p25_trunk_view(radio_p25_trunk_view_t *out)
@@ -1267,6 +1222,7 @@ bool radio_p25_poll(radio_p25_view_t *v)
 			n.flags |= RADIO_P25_TRUNK_TX;
 		n.treg = tview.v.reg;
 		n.treq = tview.v.req;
+		n.tsys_ok = tview.v.sys_ok;
 		n.twhy = twhy;
 		// Grants and updates of a Phase 2 call repeat while it lasts: the notice stays that long, then a moment. Not
 		// the view's last refusal: another wanted call refused for another reason would make the notice flicker

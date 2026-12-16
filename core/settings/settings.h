@@ -270,6 +270,9 @@ typedef struct {
 	char m17_dst[10];
 } settings_t;
 #define SETTINGS_M17_STORED	0x80u
+// m17_can: D-STAR's TX tone Flat (0 = Treble, the default: an older record reads Treble); not tied to
+// SETTINGS_M17_STORED
+#define SETTINGS_DSTAR_FLAT	0x10u
 
 // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size
 // needs are written, each with its own length, so settings_t grows by appending fields; the record's page field

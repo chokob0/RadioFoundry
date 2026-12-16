@@ -477,6 +477,10 @@ D-STAR DV voice on radios with `CONFIG_DSTAR` ([Radio reference](23-radios.md)).
   module (for example `N0CALL B`) and **RPT2** its gateway (`N0CALL G`). **URCALL** blank calls CQCQCQ; `E` asks the
   hotspot for an echo.
 - **Receive**: the caller's callsign shows on the call line.
+- **Your voice**: **Settings > M17 / D-STAR / YSF > D-STAR treble** (on by default) lifts the highs and trims the
+  lows, for a radio held close to the mouth, which otherwise sounds muffled. Turn it off if you talk from further away
+  and others hear you sharp. **Settings > Talk & listen > Mic AGC** evens out your level in D-STAR as in DMR and M17;
+  off, D-STAR adds a fixed +12 dB.
 
 ### YSF
 

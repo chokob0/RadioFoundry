@@ -7196,6 +7196,9 @@ static const set_item_t s_m17[] = {
 	NUMBER(TRN(M17_ROW_TX_CAN, "TX CAN"), "M17 channel access number", UI_SET_M17_TX_CAN, 0, 15, 1, NULL),
 	NUMBER(TRN(M17_ROW_RX_CAN, "RX CAN"), "M17 channel access number filter", UI_SET_M17_RX_CAN, -1, 15, 1, NULL),
 #endif
+#if CONFIG_DSTAR
+	TOGGLE(TRN(M17_ROW_DSTAR_TREBLE, "D-STAR treble"), "D-STAR TX tone treble muffled mic audio", UI_SET_DSTAR_TREBLE),
+#endif
 };
 
 static char m17_text[10];

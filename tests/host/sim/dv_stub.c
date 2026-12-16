@@ -6,6 +6,8 @@
 #include "radio/radio_ysf.h"
 #include "codeplug/codeplug_modes.h"
 
+bool dv_treble = true;	// what dstarVoiceSetTreble was last told
+
 static bool running_ok(void) { return true; }
 static bool prepare_ok(void) { return true; }
 static void nothing(void) {}
@@ -56,6 +58,7 @@ void radio_ysf_wx_tick(uint32_t now_ms) { (void)now_ms; }
 
 void dstarVoiceSetMicGainQ8(uint16_t q8) { (void)q8; }
 void dstarVoiceSetAgc(bool on) { (void)on; }
+void dstarVoiceSetTreble(bool on) { dv_treble = on; }
 bool dstarVoiceStreaming(void) { return false; }
 void dstarVoiceSetMixer(dstar_voice_mixer_t mixer) { (void)mixer; }
 void dstarVoiceSetMicGate(dstar_voice_mic_gate_t gate) { (void)gate; }

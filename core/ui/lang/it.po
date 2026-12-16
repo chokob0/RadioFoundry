@@ -4263,6 +4263,11 @@ msgid "RX CAN"
 msgstr "CAN RX"
 
 #: core/ui/ui_menus.c
+msgctxt "M17_ROW_DSTAR_TREBLE"
+msgid "D-STAR treble"
+msgstr "Acuti D-STAR"
+
+#: core/ui/ui_menus.c
 msgctxt "M17_TOAST_NOT_CALLSIGN"
 msgid "Not an M17 callsign"
 msgstr "Non è un nominativo M17"

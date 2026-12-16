@@ -68,6 +68,28 @@ The web codeplug editor writes it (`mode_dstar.js`). The slow-data message sent 
 The engine and the voice path (`radio_dstar_mem_t`) run in P25's idle block, as M17's: no RAM of their own beyond a
 few counters. The codec runs in the audio callback, as P25's.
 
+## 4.1 Transmit audio
+
+The microphone reaches the encoder at about -47 dBFS RMS of speech at a normal distance, far under what the MBE model
+codes as speech. Before encoding, each 20 ms block takes:
+
+1. **Treble** (Settings > M17 / D-STAR / YSF > D-STAR treble, on by default; `settings_t.m17_can` bit
+   `SETTINGS_DSTAR_FLAT` set for off): y = x - x[n-1] / 2, -6 dB at DC and about +5.5 dB from 1 kHz to 3 kHz against
+   the lows. The idea is Jeff Gustafson's D-STAR treble tone (github.com/jeffgus).
+2. **The mic AGC** M17 uses (`core/dsp/micagc.h`), following Settings > Mic AGC; off, a fixed +12 dB.
+3. **The peak limiter** (`core/dsp/miclimit.h`).
+
+Measured on air through an MMDVM hotspot and an XRF reflector, the frames decoded with mbelib against the gateway's
+own announcements (-14 to -15 dBFS, 2-3.5 kHz at -10 to -13 dB of the speech):
+
+| Build | Close up: level, 2-3.5 kHz | A palm's width away: level, 2-3.5 kHz |
+|---|---|---|
+| No AGC, no treble | -18 dBFS, -17 dB | -30 dBFS, -12 dB |
+| AGC | -11 dBFS, -17 dB | -15 dBFS, -10 dB |
+| AGC and treble | -11 dBFS, -9 dB | -13 dBFS, -3 dB |
+
+The programming cable in the accessory jack disconnects the radio's own microphone: measure without it.
+
 ## 5. Receive
 
 The receiver locks on the header's frame sync or, joining late, on two data syncs 21 frames apart; the header then

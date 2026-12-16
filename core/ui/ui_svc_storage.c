@@ -169,6 +169,14 @@ static __attribute__((noinline)) int32_t setting_get_radio(uint8_t id)
 		return id == UI_SET_M17_TX_CAN ? m.tx_can : m.rx_can == M17_CAN_ANY ? -1 : m.rx_can;
 	}
 #endif
+#if CONFIG_DSTAR
+	case UI_SET_DSTAR_TREBLE: {
+		const settings_t *st = settings_begin();
+		bool flat = (st->m17_can & SETTINGS_DSTAR_FLAT) != 0;
+		settings_end(hal_millis());	// nothing changed: nothing to save
+		return !flat;
+	}
+#endif
 	case UI_SET_KEY_TONES:
 	case UI_SET_TONE_VOLUME:
 	case UI_SET_TOT_S:
@@ -462,6 +470,13 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 		radio_m17_set_settings(&m);	// kept in settings_t (radio_m17.c)
 		return true;
 	}
+#endif
+#if CONFIG_DSTAR
+	case UI_SET_DSTAR_TREBLE:	// ui_svc_apply hands it to the voice path
+		st = settings_begin();
+		st->m17_can = (uint8_t)(value ? (st->m17_can & ~SETTINGS_DSTAR_FLAT) : (st->m17_can | SETTINGS_DSTAR_FLAT));
+		settings_end(hal_millis());
+		return true;
 #endif
 	case UI_SET_KEY_TONES:
 	case UI_SET_TONE_VOLUME:

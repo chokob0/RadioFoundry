@@ -4265,6 +4265,11 @@ msgid "RX CAN"
 msgstr "接收 CAN"
 
 #: core/ui/ui_menus.c
+msgctxt "M17_ROW_DSTAR_TREBLE"
+msgid "D-STAR treble"
+msgstr "D-STAR 高音"
+
+#: core/ui/ui_menus.c
 msgctxt "M17_TOAST_NOT_CALLSIGN"
 msgid "Not an M17 callsign"
 msgstr "不是 M17 呼号"

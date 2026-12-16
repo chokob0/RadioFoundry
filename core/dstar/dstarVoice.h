@@ -74,6 +74,8 @@ void dstarVoiceTx(bool on);
 void dstarVoiceSetMicGainQ8(uint16_t q8);
 // Settings > Mic AGC for D-STAR too: on, the gain follows the speech; off, a fixed makeup gain (micagc.h)
 void dstarVoiceSetAgc(bool on);
+// Settings > M17 / D-STAR / YSF > D-STAR treble: the Treble TX tone on (the default) or Flat (dstarVoice.c treble)
+void dstarVoiceSetTreble(bool on);
 void dstarVoiceEnd(void);
 bool dstarVoiceStreaming(void);
 typedef bool (*dstar_voice_mixer_t)(int16_t *spk);

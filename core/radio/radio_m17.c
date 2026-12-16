@@ -53,7 +53,7 @@ static void store(void)
 	memcpy(st->m17_src, set.src, strlen(set.src));
 	if (strcmp(set.dst, "@ALL"))
 		memcpy(st->m17_dst, set.dst, strlen(set.dst));
-	st->m17_can = (uint8_t)(SETTINGS_M17_STORED | set.tx_can);
+	st->m17_can = (uint8_t)((st->m17_can & SETTINGS_DSTAR_FLAT) | SETTINGS_M17_STORED | set.tx_can);
 	st->m17_rx_can = set.rx_can == M17_CAN_ANY ? 0 : (uint8_t)(set.rx_can + 1u);
 	settings_end(hal_millis());
 }

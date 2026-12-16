@@ -45,6 +45,8 @@ static uint8_t tx_gen;
 static uint8_t tx_head, tx_tail;
 static uint16_t mic_gain_q8 = MICLIMIT_UNITY;	// dstarVoiceSetMicGainQ8: the mic samples times this / 256 before encoding
 static bool agc_on = true;		// dstarVoiceSetAgc
+static bool treble_on = true;		// dstarVoiceSetTreble
+static int16_t cb_treble_prev;		// treble's last input sample
 static micagc_t cb_agc;			// the mic AGC (micagc.h)
 
 // Audio callback state
@@ -231,6 +233,25 @@ static void rx_block(int16_t *spk)
 	}
 }
 
+// The Treble TX tone (dstarVoiceSetTreble), y = x - x[n-1] / 2: -6 dB at DC, +3.5 dB at 4 kHz, about +5.5 dB from
+// 1 kHz to 3 kHz against the lows. A handheld held close to the mouth reaches the encoder heavy under 300 Hz and
+// 7 dB short over 2 kHz against a gateway's announcements, and the MBE model spends itself on the pitch: muffled. On
+// air through a hotspot, close up, it brought 2-3.5 kHz from -17 to -9 dB of the speech (the announcements: -10 to
+// -13); a palm's width away it is bright (-3), so it can be turned off (dstar.md 4.1). The idea is Jeff Gustafson's
+// D-STAR treble tone (github.com/jeffgus)
+static void treble(const int16_t *in, int16_t *out)
+{
+	int32_t prev = cb_treble_prev;
+
+	for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
+		int32_t x = in[i], y = x - (prev >> 1);
+
+		out[i] = (int16_t)(y > 32767 ? 32767 : y < -32768 ? -32768 : y);
+		prev = x;
+	}
+	cb_treble_prev = (int16_t)prev;
+}
+
 // One mic block into the transmission g: encoded and queued for the engine. mic NULL: a silent block (the mic gate)
 static void tx_block(uint8_t g, const int16_t *mic)
 {
@@ -244,7 +265,14 @@ static void tx_block(uint8_t g, const int16_t *mic)
 	if (mic == NULL) {
 		memset(scaled, 0, sizeof scaled);	// the mic gate: silence, and the limiter holds its state
 	} else {
-		miclimit_block(&cb_limit, micagc_gain(&cb_agc, LOAD(agc_on), mic, AUDIO_BLOCK_SAMPLES, gain), mic, scaled,
+		int16_t pre[AUDIO_BLOCK_SAMPLES];
+		const int16_t *in = mic;
+
+		if (LOAD(treble_on)) {
+			treble(mic, pre);
+			in = pre;
+		}
+		miclimit_block(&cb_limit, micagc_gain(&cb_agc, LOAD(agc_on), in, AUDIO_BLOCK_SAMPLES, gain), in, scaled,
 			       AUDIO_BLOCK_SAMPLES);
 		stats.tx_mic_low_q8 = cb_limit.low_q8;
 	}
@@ -292,6 +320,7 @@ void dstarVoiceAudioBlock(const int16_t *mic, int16_t *spk, void *ctx)
 			stats.tx_mic_muted = 0;
 			miclimit_reset(&cb_limit, LOAD(mic_gain_q8));
 			micagc_reset(&cb_agc);
+			cb_treble_prev = 0;
 			stats.tx_mic_low_q8 = cb_limit.low_q8;
 			mbe2400_enc_init(&enc);
 		}
@@ -381,6 +410,11 @@ void dstarVoiceTx(bool on)
 	if (on && !streaming && aud != NULL) {
 		stream_start();
 	}
+}
+
+void dstarVoiceSetTreble(bool on)
+{
+	STORE(treble_on, on);
 }
 
 void dstarVoiceSetAgc(bool on)

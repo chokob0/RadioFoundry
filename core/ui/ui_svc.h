@@ -483,6 +483,8 @@ typedef enum {
 	// M17 (Settings > M17, CONFIG_M17; radio_m17_settings_t, kept in settings_t m17_*): the CAN sent, 0-15, and the
 	// one heard, -1 = every call
 	UI_SET_M17_TX_CAN, UI_SET_M17_RX_CAN,
+	// D-STAR's TX tone (CONFIG_DSTAR; settings_t m17_can SETTINGS_DSTAR_FLAT): 1 Treble, 0 Flat
+	UI_SET_DSTAR_TREBLE,
 	UI_SET_COUNT
 } ui_setting_t;
 

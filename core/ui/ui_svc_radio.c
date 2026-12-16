@@ -487,6 +487,11 @@ void ui_svc_apply(uint8_t id, int32_t value)
 		if (radio_set_ref_trim(value))
 			radio_req_retune();	// a board that applies it when it tunes
 		return;
+#if CONFIG_DSTAR
+	case UI_SET_DSTAR_TREBLE:
+		dstarVoiceSetTreble(value != 0);
+		return;
+#endif
 #if CONFIG_DMR
 	case UI_SET_MIC_AGC:
 	case UI_SET_NOISE_REDUCTION: {	// tone frames stay on (no setting)

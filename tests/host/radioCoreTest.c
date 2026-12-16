@@ -1252,6 +1252,34 @@ static void test_parked_kind(void)
 
 // A stored D-STAR or YSF channel the build runs is not parked: PTT is never refused for its mode (a DM-1701 report:
 // "Mode: not in this build" on a D-STAR channel of the codeplug, while the VFO in D-STAR transmitted)
+// Settings > M17 / D-STAR / YSF > D-STAR treble: on by default (an older record), off kept in settings_t and handed
+// to the voice path, M17's CAN in the same byte kept
+extern bool dv_treble;
+static void test_dstar_treble_setting(void)
+{
+#if CONFIG_DSTAR
+	settings_t *st = settings_begin();
+	st->m17_can = 0;
+	settings_end(0);
+	CHECK(ui_svc_setting_get(UI_SET_DSTAR_TREBLE) == 1);
+	CHECK(ui_svc_setting_set(UI_SET_DSTAR_TREBLE, 0) && ui_svc_setting_get(UI_SET_DSTAR_TREBLE) == 0);
+	ui_svc_apply(UI_SET_DSTAR_TREBLE, 0);
+	CHECK(!dv_treble);
+	st = settings_begin();
+	CHECK((st->m17_can & SETTINGS_DSTAR_FLAT) != 0);
+	st->m17_can |= 5u;	// a CAN of M17's beside it
+	settings_end(0);
+	CHECK(ui_svc_setting_get(UI_SET_DSTAR_TREBLE) == 0);
+	CHECK(ui_svc_setting_set(UI_SET_DSTAR_TREBLE, 1) && ui_svc_setting_get(UI_SET_DSTAR_TREBLE) == 1);
+	ui_svc_apply(UI_SET_DSTAR_TREBLE, 1);
+	CHECK(dv_treble);
+	st = settings_begin();
+	CHECK((st->m17_can & 15u) == 5u);
+	st->m17_can = 0;
+	settings_end(0);
+#endif
+}
+
 static void test_stored_dv_not_parked(void)
 {
 #if CONFIG_DSTAR || CONFIG_YSF
@@ -12189,6 +12217,7 @@ int main(void)
 {
 #if RCORE_DV_ONLY
 	test_stored_dv_not_parked();
+	test_dstar_treble_setting();
 	printf("# radioCoreDvTest: %d checks, %s\n", checks, failures ? "FAILED" : "PASSED");
 	return failures != 0;
 #endif

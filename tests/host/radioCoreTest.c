@@ -12236,6 +12236,7 @@ int main(void)
 	test_squelch_voice_peak();
 	test_parked_kind();
 	test_stored_dv_not_parked();
+	test_dstar_treble_setting();
 	test_tx();
 	test_deny_flash_then_tx();
 	test_timeout();

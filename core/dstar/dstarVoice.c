@@ -6,6 +6,7 @@
 #if CONFIG_DSTAR	// the whole file
 #include "dstarVoice.h"
 #include "dsp/miclimit.h"
+#include "dsp/micagc.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -43,6 +44,8 @@ static uint8_t rx_seq, rx_end_seq;
 static uint8_t tx_gen;
 static uint8_t tx_head, tx_tail;
 static uint16_t mic_gain_q8 = MICLIMIT_UNITY;	// dstarVoiceSetMicGainQ8: the mic samples times this / 256 before encoding
+static bool agc_on = true;		// dstarVoiceSetAgc
+static micagc_t cb_agc;			// the mic AGC (micagc.h)
 
 // Audio callback state
 static uint8_t cb_tx_gen;		// the transmission the encoder runs for (even: none)
@@ -235,15 +238,15 @@ static void tx_block(uint8_t g, const int16_t *mic)
 	uint16_t gain = LOAD(mic_gain_q8);
 	uint32_t peak = 0;
 
-	// The gain with its limiter (as DMR's, ambeVoice.c): a gain that lifts a quiet mic must not clip a loud one.
-	// Skipped at unity: a board at its own level encodes the samples as delivered
+	// The mic AGC (micagc.h, as M17's) and the limiter: the microphone reaches here about 30 dB under what the
+	// encoder models as speech, which it otherwise codes as background (a silent call); a gain that lifts a quiet
+	// mic must not clip a loud one
 	if (mic == NULL) {
 		memset(scaled, 0, sizeof scaled);	// the mic gate: silence, and the limiter holds its state
-	} else if (gain != MICLIMIT_UNITY) {
-		miclimit_block(&cb_limit, gain, mic, scaled, AUDIO_BLOCK_SAMPLES);
-		stats.tx_mic_low_q8 = cb_limit.low_q8;
 	} else {
-		memcpy(scaled, mic, sizeof scaled);
+		miclimit_block(&cb_limit, micagc_gain(&cb_agc, LOAD(agc_on), mic, AUDIO_BLOCK_SAMPLES, gain), mic, scaled,
+			       AUDIO_BLOCK_SAMPLES);
+		stats.tx_mic_low_q8 = cb_limit.low_q8;
 	}
 	for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
 		int32_t v = scaled[i];
@@ -288,6 +291,7 @@ void dstarVoiceAudioBlock(const int16_t *mic, int16_t *spk, void *ctx)
 			stats.tx_mic_peak = 0;
 			stats.tx_mic_muted = 0;
 			miclimit_reset(&cb_limit, LOAD(mic_gain_q8));
+			micagc_reset(&cb_agc);
 			stats.tx_mic_low_q8 = cb_limit.low_q8;
 			mbe2400_enc_init(&enc);
 		}
@@ -377,6 +381,11 @@ void dstarVoiceTx(bool on)
 	if (on && !streaming && aud != NULL) {
 		stream_start();
 	}
+}
+
+void dstarVoiceSetAgc(bool on)
+{
+	STORE(agc_on, on);
 }
 
 void dstarVoiceSetMicGainQ8(uint16_t q8)

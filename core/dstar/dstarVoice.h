@@ -72,6 +72,8 @@ void dstarVoiceBegin(dstar_voice_mem_t *mem);
 void dstarVoicePoll(void);
 void dstarVoiceTx(bool on);
 void dstarVoiceSetMicGainQ8(uint16_t q8);
+// Settings > Mic AGC for D-STAR too: on, the gain follows the speech; off, a fixed makeup gain (micagc.h)
+void dstarVoiceSetAgc(bool on);
 void dstarVoiceEnd(void);
 bool dstarVoiceStreaming(void);
 typedef bool (*dstar_voice_mixer_t)(int16_t *spk);

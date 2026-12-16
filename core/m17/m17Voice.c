@@ -6,6 +6,7 @@
 #if CONFIG_M17	// the whole file
 #include "m17Voice.h"
 #include "dsp/miclimit.h"
+#include "dsp/micagc.h"
 
 #include <string.h>
 
@@ -205,26 +206,8 @@ static uint8_t tx_gen;
 static uint8_t tx_head, tx_tail;
 static uint16_t mic_gain_q8 = MICLIMIT_UNITY;
 static bool agc_on = true;
-static uint32_t cb_agc_q8;	// the AGC's gain, Q8 (agc_gain)
+static micagc_t cb_agc;		// the AGC (micagc.h)
 static int16_t cb_pre_prev;	// pre_emphasis's last input sample
-
-static uint32_t isqrt32(uint32_t v)
-{
-	uint32_t r = 0, b = 1u << 30;
-
-	while (b > v)
-		b >>= 2;
-	while (b != 0) {
-		if (v >= r + b) {
-			v -= r + b;
-			r = (r >> 1) + b;
-		} else {
-			r >>= 1;
-		}
-		b >>= 2;
-	}
-	return r;
-}
 
 static uint8_t cb_tx_gen, cb_seq;
 static bool cb_live, cb_primed, cb_playing, cb_speaker, cb_mixing, cb_speaker_unsent;
@@ -396,44 +379,9 @@ static void rx_block(int16_t *spk)
 	STORE(rx_tail, (uint8_t)(t + 1));
 }
 
-// The microphone's level for Codec2 (m17VoiceSetAgc). Codec2 has no gain of its own, and at the microphone's
-// level at Mic gain step 5 (speech about -47 dBFS RMS at a normal distance) its post filter takes the weaker
-// harmonics, the upper ones, for background noise and randomizes their phases: the speech goes robotic and dull.
-// With the AGC on, the gain follows the speech toward M17_AGC_TARGET: down fast, up slowly, held through pauses
-// (a block under M17_AGC_GATE), within 0..M17_AGC_MAX_Q8. Off: M17_MAKEUP_Q8. miclimit caps the peaks either way
-static uint16_t agc_gain(const int16_t *mic, uint16_t set_q8)
-{
-	uint64_t sum = 0;
-	uint32_t rms, want;
-
-	if (!LOAD(agc_on))
-		return (uint16_t)((uint32_t)set_q8 * M17_MAKEUP_Q8 / 256u > 0xFFFFu ? 0xFFFFu
-										: (uint32_t)set_q8 * M17_MAKEUP_Q8 / 256u);
-	for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
-		sum += (uint64_t)((int32_t)mic[i] * mic[i]);
-	rms = isqrt32((uint32_t)(sum / AUDIO_BLOCK_SAMPLES)) * set_q8 / 256u;	// at the user's gain
-	if (rms >= M17_AGC_GATE) {
-		want = M17_AGC_TARGET * 256u / rms;
-		if (want < cb_agc_q8) {
-			uint32_t floor = cb_agc_q8 * M17_AGC_FALL_Q8 / 256u;
-
-			cb_agc_q8 = want > floor ? want : floor;
-		} else {
-			uint32_t up = cb_agc_q8 * M17_AGC_RISE_Q8 / 256u;
-
-			if (up == cb_agc_q8)
-				up++;
-			cb_agc_q8 = want < up ? want : up;
-		}
-		if (cb_agc_q8 < 256u)
-			cb_agc_q8 = 256u;
-		if (cb_agc_q8 > M17_AGC_MAX_Q8)
-			cb_agc_q8 = M17_AGC_MAX_Q8;
-	}
-	want = (uint32_t)set_q8 * cb_agc_q8 / 256u;
-	return (uint16_t)(want > 0xFFFFu ? 0xFFFFu : want);
-}
-
+// The microphone's level for Codec2 (m17VoiceSetAgc): Codec2 has no gain of its own, and at the microphone's level
+// its post filter takes the weaker harmonics, the upper ones, for background noise and randomizes their phases: the
+// speech goes robotic and dull. The AGC lifts it (micagc.h)
 // First order pre-emphasis, y = x - a x[n-1] (a = M17_PRE_EMPH_Q15): the microphone's speech is mostly under
 // 300 Hz, and Codec2's sinusoidal model then spends itself on the pitch and leaves the upper harmonics, which carry
 // the consonants, near its noise floor (a closed, dull voice). +12 dB from 300 Hz to 3 kHz, as FM's pre-emphasis
@@ -462,7 +410,8 @@ static void tx_block(uint8_t g, const int16_t *mic)
 		int16_t pre[AUDIO_BLOCK_SAMPLES];
 
 		pre_emphasis(mic, pre);
-		miclimit_block(&cb_limit, agc_gain(pre, gain), pre, scaled, AUDIO_BLOCK_SAMPLES);
+		miclimit_block(&cb_limit, micagc_gain(&cb_agc, LOAD(agc_on), pre, AUDIO_BLOCK_SAMPLES, gain), pre, scaled,
+			       AUDIO_BLOCK_SAMPLES);
 	}
 	for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
 		uint32_t a = (uint32_t)(scaled[i] < 0 ? -scaled[i] : scaled[i]);
@@ -500,7 +449,7 @@ void m17VoiceAudioBlock(const int16_t *mic, int16_t *spk, void *ctx)
 		if (g != cb_tx_gen) {
 			cb_tx_gen = g;
 			stats.tx_mic_peak = 0;
-			cb_agc_q8 = M17_AGC_START_Q8;
+			micagc_reset(&cb_agc);
 			cb_pre_prev = 0;
 			miclimit_reset(&cb_limit, LOAD(mic_gain_q8));
 		}

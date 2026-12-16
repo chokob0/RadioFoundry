@@ -35,18 +35,49 @@ Your files never leave your computer: the installer and the tools send nothing t
 |---|---|---|---|---|---|---|---|
 | TYT MD-UV380 / MD-UV390 / Retevis RT3S (5 W) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ M17 voice through a hotspot to an M17 echo; dPMR TX and RX against an SDR; OOK with a real lamp receiver; D-STAR and YSF voice and WIRES-X through an MMDVM hotspot. ⚠️ POCSAG not yet |
 | TYT MD-UV390 Plus (10 W) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | same firmware as the 5 W radio |
-| Baofeng DM-1701 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ not yet: built and checked only |
+| Baofeng DM-1701 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ partly: users report D-STAR and YSF receive; transmit on stored channels fixed in v26.12.9 |
 | TYT MD-9600 | ✅ | ✅ | ✅ | ✅ | ✅ | — | ⚠️ not yet: built and checked only |
 
 Other RadioFoundry radios get the rest of RadioFoundry, without M17. If you try a DM-1701 or an MD-9600,
 please tell us how it went in [Issues](https://github.com/pyopower/M17Forge/issues).
+
+## Before you transmit: your callsign
+
+M17, D-STAR and YSF send your callsign in every call, so **they need one before PTT works**. Without it the radio
+receives normally but PTT shows **NO TX** and "No callsign: Settings > M17 / D-STAR / YSF". DMR does not use it (it
+sends your DMR ID).
+
+- **Where**: open Settings (**OK**, **7**, or **\***, **0**), go down to the last group, **M17 / D-STAR / YSF**, then
+  **Callsign**. Type it with the keypad, **OK** saves. One callsign serves the three modes.
+- **Or** put your callsign as the radio name in the CPS or the codeplug editor: the radio uses the radio name when the
+  setting is empty. Letters and digits only: a name such as "John" or "DM-1701" is not a callsign and is refused.
+
+The other rows on that page are for M17 only: **Destination** (`@ALL`, a reflector module, `ECHO`), **TX CAN** (match
+your M17 hotspot or repeater; MMDVM's default is 0) and **RX CAN** (**Any** hears every CAN).
+
+### A basic setup: your own MMDVM hotspot
+
+An example with the callsign `N0CALL` and a simplex hotspot on 433.450 MHz (use your own callsign and the hotspot's
+frequency):
+
+| What | Where | Value |
+|---|---|---|
+| Your callsign | Settings > M17 / D-STAR / YSF > Callsign | `N0CALL` |
+| M17 | VFO at 433.450, **\*** **> Mode** to **M17** | Destination `@ALL` (or `M17-XXX A`), TX CAN as the hotspot (0 by default) |
+| D-STAR from the VFO | VFO at 433.450, **\*** **> Mode** to **D-STAR** | Nothing else: RPT1 `N0CALL B` and RPT2 `N0CALL G` are filled in for you |
+| D-STAR channel | Codeplug editor, Mode **D-STAR**, RX and TX 433.450 | URCALL `CQCQCQ` (or empty), RPT1 `N0CALL B`, RPT2 `N0CALL G`: the hotspot's callsign and its D-Star module (Pi-Star / WPSD: D-Star RPT1 Callsign) |
+| YSF from the VFO | VFO at 433.450, **\*** **> Mode** to **YSF** | Nothing else: DN to ALL, DG-ID 0 |
+| YSF channel | Codeplug editor, Mode **YSF**, RX and TX 433.450 | DG-ID 0, Data type DN |
+
+The hotspot needs the mode enabled and, if its RF access is limited to its owner's callsign, yours allowed. M17 has no
+codeplug channels yet: it runs in the VFO only.
 
 ## Using M17
 
 1. **Settings > M17 / D-STAR / YSF**: your callsign (shared by the three modes) (empty uses the radio name), the destination (empty is `@ALL`; a reflector
    module such as `M17-XXX A`, or `ECHO` for a hotspot's echo), TX CAN and RX CAN.
 2. Go to the VFO (**OK**, **4** Zones, first row **VFO**), type the frequency, then **\*** (quick settings) **> Mode**
-   until it shows **M17**. A channel can be M17 too.
+   until it shows **M17**. M17 runs in the VFO only: the codeplug has no M17 channels yet.
 3. Press **PTT** and talk. Received calls show the caller's callsign.
 
 What works: voice TX and RX, source and destination callsigns, CAN, settings kept across power cycles, mic AGC

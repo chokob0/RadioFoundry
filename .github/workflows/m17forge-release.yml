@@ -96,6 +96,27 @@ jobs:
           EOF
           ls -l "$D"
 
+      # The C-SKY radios (DM-32UV): the same, with the pinned csky-elf compiler of the public image platform.toml names
+      - name: Toolchain C-SKY (platform.toml [toolchain])
+        id: csky
+        uses: ./.github/actions/toolchain
+        with:
+          toolchain: csky
+      - name: Build, stack-check and package (C-SKY)
+        env:
+          V: ${{ steps.v.outputs.version }}
+          RUN: ${{ steps.csky.outputs.run }}
+        run: |
+          set -eu
+          D=build/dist
+          for board in dm32; do
+            $RUN make BOARD="$board" RELEASE="$V" -j"$(nproc)" > "build-$board.log" 2>&1 || { tail -40 "build-$board.log"; exit 1; }
+            grep -E '^ +(FLASH|RAM):' "build-$board.log" | sed "s/^/$board: /"
+            $RUN make BOARD="$board" RELEASE="$V" stack-check | tail -1
+            $RUN python3 tools/release.py --board "$board" --version "$V" --out "$D"   # appends to SHA256SUMS
+          done
+          ls -l "$D"
+
       - uses: actions/upload-artifact@v4
         with:
           name: m17forge-${{ steps.v.outputs.version }}

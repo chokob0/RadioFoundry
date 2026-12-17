@@ -2229,7 +2229,7 @@ static void ui_text_open_message(bool aprs)
 #endif
 
 #if CONFIG_CHANNEL_EDIT || UI_CALLSIGN_MENU	// the channel editor's names, the digital modes' callsigns
-static void ui_text_open(char *target, uint8_t max) { text_open(target, max, SCR_TEXT); }
+__attribute__((unused)) static void ui_text_open(char *target, uint8_t max) { text_open(target, max, SCR_TEXT); }	// no caller with every editor off
 #endif
 #if CONFIG_OOK
 void ui_menus_ook_text(char *target, uint8_t max, void (*done)(void))

@@ -63,3 +63,7 @@ CONFIG_VOICE_CAPTURE ?= n
 CONFIG_DIAG ?= n
 CONFIG_BACKLIGHT_TEST ?= n
 CONFIG_HOTSPOT_SPLIT ?= n
+
+# Left out of tools/ci.sh's maximal configuration: with D-STAR and YSF (M17Forge) every switch on overflowed the app
+# region by 25 KB; Chinese and its glyph table, Italian and French are off by default and give that room back
+MAXIMAL_SKIP := LANG_ZH LANG_DEFAULT_ZH CJK_GLYPHS LANG_IT LANG_DEFAULT_IT LANG_FR LANG_DEFAULT_FR

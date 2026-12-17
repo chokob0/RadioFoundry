@@ -3533,6 +3533,17 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
 	if (l->count == 0 && l->empty != NULL)
 		wrap_text(f, l->empty, y + 1, y_end, true, ui_col.dim);
 	int pad = (L->row_h - f->h) / 2;
+	// A numbered list (its first row has a key digit) keeps the digit column on rows without one, so a row past the
+	// tenth lines up with the others and its first letters never read as a key ("OOK" as "0 OK")
+	bool numbered = false;
+	if (l->count > 0) {
+		ui_item_t it0;
+		it0.label[0] = it0.value[0] = 0;
+		it0.num = 0;
+		it0.flags = 0;
+		l->item(0, &it0);
+		numbered = it0.num != 0;
+	}
 	for (int r = 0; r < rows && top + r < l->count; r++) {
 		uint16_t i = (uint16_t)(top + r);
 		ui_item_t it;
@@ -3562,6 +3573,8 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
 		if (it.num) {
 			char n[3] = { it.num, ' ', 0 };
 			x = gfx_text(f, x, ry + pad, n, focus ? fg : (gfx_bpp() == 1 ? fg : ui_col.dim));
+		} else if (numbered) {
+			x += gfx_text_width(f, "0 ");
 		}
 		char val[48];
 		if (it.flags & UI_ITEM_EDIT) {

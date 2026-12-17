@@ -75,6 +75,27 @@ typedef struct {
 #ifdef HAL_VOCODER_LEND_BYTES
 // The platform's DMR vocoder lends its memory while P25 runs (hal_vocoder_t.lend): no copy here
 _Static_assert(sizeof(p25_mem_t) <= HAL_VOCODER_LEND_BYTES, "P25 does not fit the memory the vocoder lends");
+#if CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF
+// M17, D-STAR and YSF take turns in one block (one air mode runs at a time): P25 runs in the vocoder's memory, so the
+// block is never P25's
+static union {
+#if CONFIG_M17
+	radio_m17_mem_t m17;
+#endif
+#if CONFIG_DSTAR
+	radio_dstar_mem_t dstar;
+#endif
+#if CONFIG_YSF
+	radio_ysf_mem_t ysf;
+#endif
+} dv_mem_u __attribute__((aligned(8)))
+#ifdef RFOUNDRY_ABOVE_HEAP_SECTION
+	// M17's Codec2 stack is in it: above the task stacks (platform.mk)
+	__attribute__((section(RFOUNDRY_ABOVE_HEAP_SECTION)))
+#endif
+	;
+static bool dv_mem_cleared;
+#endif
 #elif CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF
 // M17, D-STAR and YSF run in this memory while P25 is idle (radio_m17.c, radio_dstar.c, radio_ysf.c): as large as
 // any needs
@@ -931,7 +952,17 @@ const radio_air_ops_t radio_p25_air = {
 	radio_p25_tx_state, radio_p25_tx_clear,
 };
 
-#ifndef HAL_VOCODER_LEND_BYTES
+#if defined(HAL_VOCODER_LEND_BYTES) && (CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF)
+void *radio_p25_idle_mem(size_t *len)
+{
+	*len = sizeof(dv_mem_u);
+	if (!dv_mem_cleared) {		// its section is not zeroed at start-up
+		memset(&dv_mem_u, 0, sizeof dv_mem_u);
+		dv_mem_cleared = true;
+	}
+	return &dv_mem_u;
+}
+#elif !defined(HAL_VOCODER_LEND_BYTES)
 void *radio_p25_idle_mem(size_t *len)
 {
 #if CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF

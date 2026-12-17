@@ -167,8 +167,9 @@ void radio_p25_reset_stats(void);
 
 // The transmit side above as radio_sm.c drives every air-framed mode
 extern const radio_air_ops_t radio_p25_air;
-#ifndef HAL_VOCODER_LEND_BYTES
-// The memory P25 runs in while it doesn't (another air mode runs in it, one at a time): NULL while P25 runs
+#if !defined(HAL_VOCODER_LEND_BYTES) || CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF
+// The memory P25 runs in while it doesn't (another air mode runs in it, one at a time): NULL while P25 runs. Where P25
+// runs in the vocoder's memory (HAL_VOCODER_LEND_BYTES), the block M17, D-STAR and YSF share instead
 void *radio_p25_idle_mem(size_t *len);
 #endif
 #endif

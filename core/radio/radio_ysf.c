@@ -16,7 +16,7 @@
 #include "codeplug/codeplug_modes.h"
 #include "dmr/ambe/ambeVoice.h"
 #include "dmr/call/dmr_call.h"
-#if CONFIG_P25 && !defined(HAL_VOCODER_LEND_BYTES)
+#if CONFIG_P25
 #include "radio/radio_p25.h"
 #define YSF_MEM_SHARED	1	// P25's memory is idle while YSF runs, and made large enough for it (radio_p25.c)
 #else

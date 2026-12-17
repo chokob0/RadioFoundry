@@ -28,8 +28,12 @@
 // into the regions the platform lends while M17 runs (m17VoiceBegin's extra) and the rest into M17_VOICE_ARENA. Its
 // calls run on their own stack, more than any task has: M17_VOICE_STACK, here too. Decoding reaches 14.7 KB and
 // encoding 14.4 KB, measured with a fill (the call graph misses kiss_fft's recursion)
+#ifndef M17_VOICE_ARENA		// a platform that lends less sets more (platform.mk)
 #define M17_VOICE_ARENA		12544
+#endif
+#ifndef M17_VOICE_STACK		// a platform whose Codec2 needs less sets less (platform.mk)
 #define M17_VOICE_STACK		16384
+#endif
 #define M17_VOICE_REGIONS	2	// lent regions m17VoiceBegin takes
 
 typedef struct {

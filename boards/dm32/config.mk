@@ -42,3 +42,24 @@ BOARD_UNSUPPORTED += NAND_STORAGE	# the data flash is SPI NOR, GD25Q128 class (d
 BOARD_NOT_WRITTEN += VOX	# no hal_power_t.mic_level hook yet
 BOARD_NOT_WRITTEN += AUDIO_PROBE	# no board.audio_tap yet
 BOARD_NOT_WRITTEN += NET_USRP	# USRP's 8 kHz PCM both ways needs more than the host link's 115200 baud
+# M17Forge: M17 (Codec 2 3200 in integers: the CK803S has no FPU, platform/hrc7000/platform.mk), D-STAR and YSF, in
+# P25's idle memory as on the other radios. Their room comes from the network services that need RAM and that the
+# programming cable's 115200 baud link makes of little use: the web pages and control, rigctl, APRS-IS, SNMP, zone
+# sharing, voice capture, the diagnostics page, SFR and the split hotspot (the list lyra's DM-32 build turns off too)
+CONFIG_M17 ?= y
+CONFIG_DSTAR ?= y
+CONFIG_YSF ?= y
+CONFIG_NET_HTTP ?= n
+CONFIG_NET_HTTP_GZIP ?= n
+CONFIG_NET_WEBCTL ?= n
+CONFIG_NET_RIGCTL ?= n
+CONFIG_NET_APRSIS ?= n
+CONFIG_SNMP ?= n
+CONFIG_SFR ?= n
+CONFIG_SFR_DUALPATH_RX ?= n
+CONFIG_SFR_CWID ?= n
+CONFIG_ZONE_SHARE ?= n
+CONFIG_VOICE_CAPTURE ?= n
+CONFIG_DIAG ?= n
+CONFIG_BACKLIGHT_TEST ?= n
+CONFIG_HOTSPOT_SPLIT ?= n

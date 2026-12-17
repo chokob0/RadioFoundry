@@ -10,7 +10,7 @@
 #include "radio/radio_m17.h"
 #include "settings/settings.h"
 #include "hal_time.h"
-#if CONFIG_P25 && !defined(HAL_VOCODER_LEND_BYTES)
+#if CONFIG_P25
 #include "radio/radio_p25.h"
 #define M17_MEM_SHARED	1	// P25's memory is idle while M17 runs, and made large enough for it (radio_p25.c)
 #else

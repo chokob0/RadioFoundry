@@ -126,6 +126,15 @@ SECTIONS
 		PROVIDE(end = .);
 		PROVIDE(_end = .);
 	} >RAM
+	/* Above every task's stack (they are in the heap): memory a task runs on as its stack for a while, M17's Codec2
+	 * stack (RFOUNDRY_ABOVE_HEAP_SECTION), so FreeRTOS' stack check (the saved stack pointer above the task's stack)
+	 * holds. Not zeroed: its users set it up */
+	.above_heap (NOLOAD) :
+	{
+		. = ALIGN(8);
+		*(.above_heap .above_heap.*)
+		. = ALIGN(8);
+	} >RAM
 	__stack_top = __rtos_heap_end - 8;
 	__startup_stack_bottom = __stack_top - _Min_Stack_Size;
 

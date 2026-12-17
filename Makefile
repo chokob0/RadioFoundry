@@ -150,10 +150,17 @@ ifeq ($(CONFIG_M17),y)
 CORE_DIRS += core/m17
 CODEC2_SRC := $(addprefix third_party/codec2/,codec2.c sine.c nlp.c quantise.c lpc.c lsp.c interp.c phase.c \
 	postfilter.c codec2_fft.c kiss_fft.c kiss_fftr.c pack.c codebook.c codebookd.c)
+# A platform without an FPU (CODEC2_FIXED = y, platform.mk) takes the integer 3200 encoder and decoder instead of the
+# floating point ones (third_party/codec2/codec2_fixed_3200.c, codec2_hifi_3200_dec.c): the same bitstream
+ifeq ($(CODEC2_FIXED),y)
+CODEC2_SRC += third_party/codec2/codec2_fixed_3200.c third_party/codec2/codec2_hifi_3200_dec.c
+CODEC2_FIXED_DEFS := -DCODEC2_FIXED_3200=1 -DCODEC2_HIFI_3200_DEC=1 -Icore
+MCU_DEFS += -DRFOUNDRY_CODEC2_FIXED=1
+endif
 PLATFORM_3P_SRC += $(CODEC2_SRC)
 LDFLAGS_M17 := -Wl,--defsym=__min_heap_size=0
 $(patsubst %.c,$(BUILD)/%.o,$(CODEC2_SRC)): CFLAGS_3P += -DCODEC2_MODE_EN_DEFAULT=0 -DCODEC2_MODE_3200_EN=1 -D__EMBEDDED__ \
-	-DRFOUNDRY_CODEC2 $(OPT_HOT) -fsingle-precision-constant -fno-math-errno -Dmalloc=codec2_malloc -Dcalloc=codec2_calloc -Dfree=codec2_free $(call TP_INCLUDES,-Ithird_party/codec2/rfassert -Ithird_party/codec2)
+	-DRFOUNDRY_CODEC2 $(OPT_HOT) -fsingle-precision-constant -fno-math-errno -Dmalloc=codec2_malloc -Dcalloc=codec2_calloc -Dfree=codec2_free $(CODEC2_FIXED_DEFS) $(call TP_INCLUDES,-Ithird_party/codec2/rfassert -Ithird_party/codec2)
 endif
 ifeq ($(CONFIG_MBE),y)
 CORE_DIRS += core/mbe

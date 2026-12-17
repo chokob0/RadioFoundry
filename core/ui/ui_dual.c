@@ -176,10 +176,23 @@ static uint8_t tuned_pane(const radio_view_t *v)
 // is the one shown. A Tier III channel runs on its record's DMR
 static uint8_t shown_mode(const channel_t *c)
 {
-	if (!codeplug_kind_built(c->kind) || c->kind == CODEPLUG_KIND_DMR_TRUNK)
+	if (!codeplug_kind_built(c->kind))
 		return c->mode;
-	// The other kinds a build runs: P25 (trunked too) and NXDN
-	return c->kind == CODEPLUG_KIND_NXDN ? RADIO_MODE_NXDN : RADIO_MODE_P25;
+	switch (c->kind) {
+	case CODEPLUG_KIND_P25:
+	case CODEPLUG_KIND_P25_TRUNK: return RADIO_MODE_P25;
+	case CODEPLUG_KIND_NXDN: return RADIO_MODE_NXDN;
+#if CONFIG_YSF
+	case CODEPLUG_KIND_YSF: return RADIO_MODE_YSF;
+#endif
+#if CONFIG_DSTAR
+	case CODEPLUG_KIND_DSTAR: return RADIO_MODE_DSTAR;
+#endif
+#if CONFIG_POCSAG
+	case CODEPLUG_KIND_POCSAG: return RADIO_MODE_POCSAG;
+#endif
+	default: return c->mode;	// Tier III and AES run on the record's DMR
+	}
 }
 
 static void pane_fill(uint8_t i)
@@ -213,12 +226,14 @@ static void pane_fill(uint8_t i)
 	}
 	if (s->valid)
 		ch = s->ch;	// as the radio has it: changes for now included
-	if (radio_listen_band(ch.rx_hz))
+	if (radio_listen_band(ch.rx_hz)) {
 		ch.mode = RADIO_MODE_FM;	// the radio core receives FM (or AM) there, whatever the record says
+		ch.kind = CODEPLUG_KIND_NONE;
+	}
 	p->mode = shown_mode(&ch);
 	p->am = p->mode == RADIO_MODE_FM && radio_am_channel(&ch);	// as the receiver hears it (Home's mode word)
 	p->rx_hz = ch.rx_hz;
-	if (p->mode == RADIO_MODE_P25 || p->mode == RADIO_MODE_NXDN)
+	if (p->mode != RADIO_MODE_FM && p->mode != RADIO_MODE_DMR)
 		return;	// no tone or slot: the engine's own squelch (the channel's settings say which)
 	sbuf_t b;
 	sb_init(&b, p->detail, sizeof p->detail);
@@ -227,7 +242,7 @@ static void pane_fill(uint8_t i)
 		return;
 	}
 #if CONFIG_DMR
-	if (ch.mode == RADIO_MODE_DMR) {
+	if (p->mode == RADIO_MODE_DMR) {
 		static contact_t c;
 		uint16_t talk = codeplug_channel_talk_contact(&ch);
 		if (s->valid && s->target_id) {
@@ -843,6 +858,8 @@ static const char *signal_word(const ui_dual_pane_t *p, bool dmr)
 		return TR(DUAL_VALUE_P25_CALL, "P25 call");
 	if (p->mode == RADIO_MODE_NXDN)
 		return TR(DUAL_VALUE_NXDN_CALL, "NXDN call");
+	if (p->mode != RADIO_MODE_FM)
+		return ui_mode_name(p->mode);	// M17, D-STAR, YSF, POCSAG: the mode's name, never "FM signal"
 	return p->am ? TR(DUAL_VALUE_AM_SIGNAL, "AM signal") : TR(DUAL_VALUE_FM_SIGNAL, "FM signal");
 }
 

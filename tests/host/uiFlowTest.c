@@ -98,6 +98,9 @@ static const flow_t flows_ysf[] = {
 	  "screen=channel shows=YSF shows=DG-ID hides=Color_code", 3, false },
 	{ "stored YSF channel: its block", "chkind:3,ysf", "ok 5 ok", "screen=channel shows=YSF shows=DG-ID shows=DN", 3,
 	  false },
+	// Dual watch on a stored YSF channel: the pane names YSF, never P25, and no slot or tone (CT1ESJ)
+	{ "YSF dual watch: A on a stored YSF channel", "ysf chkind:3,ysf,ROOM_A dlpos:3", "quick 7",
+	  "dual=1 sel=A shows=YSF hides=P25 hides=TS1 hides=No_tone", 2, false },
 };
 #endif
 

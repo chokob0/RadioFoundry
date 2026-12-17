@@ -37,7 +37,7 @@ Your files never leave your computer: the installer and the tools send nothing t
 | TYT MD-UV390 Plus (10 W) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | same firmware as the 5 W radio |
 | Baofeng DM-1701 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ partly: users report D-STAR and YSF receive; transmit on stored channels fixed in v26.12.9 |
 | TYT MD-9600 | ✅ | ✅ | ✅ | ✅ | ✅ | — | ⚠️ not yet: built and checked only |
-| Baofeng DM-32UV | ✅ | ✅ | ✅ | ✅ | — | — | ✅ DMR, M17 (to an echo and back), YSF and D-STAR through MMDVM hotspots. ⚠️ P25 and NXDN reach a hotspot with errors and drop out (being worked on) |
+| Baofeng DM-32UV | ✅ | ✅ | ✅ | ✅ | — | — | ✅ DMR, M17 (to an echo and back), YSF and D-STAR through MMDVM hotspots. P25 and NXDN too, once the radio and the hotspot agree on the frequency (below) |
 
 Other RadioFoundry radios get the rest of RadioFoundry, without M17. If you try a DM-1701, an MD-9600 or a DM-32UV,
 please tell us how it went in [Issues](https://github.com/pyopower/M17Forge/issues).
@@ -86,6 +86,16 @@ What works: voice TX and RX, source and destination callsigns, CAN, settings kep
 Codec 2 1600 and encryption are not handled (an encrypted call is not played). Details: [docs/spec/m17.md](docs/spec/m17.md).
 
 ## Using dPMR
+
+**P25 and NXDN through a hotspot: the frequency.** DMR, YSF, D-STAR and M17 forgive a radio a few hundred hertz off a
+hotspot's frequency; P25 and NXDN on MMDVM hotspots with an ADF7021 don't: the BER climbs to 3-5 % and calls drop.
+Our DM-32UV was 200 Hz above two hotspots. Either fix works:
+
+- On the radio: **Settings > Advanced > Freq trim**, in 0.1 ppm steps (0.1 ppm is 44 Hz at 440 MHz). Ours needed -0.7 ppm.
+- On the hotspot (Pi-Star: Configuration > Expert > MMDVMHost, `[Modem]`): `P25RXOffset` and `NXDNRXOffset`, in Hz.
+  The two we tried wanted +100 to +450 for P25 and -150 to +150 for NXDN, depending on the radio.
+
+Try P25 to a parrot and step the trim until the hotspot's BER is lowest (under 1 %).
 
 dPMR (Mode 1 voice) runs on the NXDN engine.
 

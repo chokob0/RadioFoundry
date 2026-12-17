@@ -575,6 +575,14 @@ void ui_svc_boot_text(char line1[17], char line2[17]);
 // callsign) and the two boot screen lines (16 each). Set is a storage job: false while another one is pending
 enum { UI_NAME_RADIO, UI_NAME_BOOT1, UI_NAME_BOOT2, UI_NAME_COUNT };
 void ui_svc_name_get(uint8_t which, char out[17]);
+// Recent across power off (ui_app.c, a settings blob): load at start, save on the housekeeping task (false while
+// another job is pending: try again later), save now (power off), and the lock around the list's changes (the save
+// packs it on another task)
+void ui_svc_recent_load(void);
+bool ui_svc_recent_save(void);
+void ui_svc_recent_flush(void);
+void ui_svc_recent_lock(void);
+void ui_svc_recent_unlock(void);
 bool ui_svc_name_set(uint8_t which, const char *text);
 
 // Queue an event for the UI (copies it). False when the queue is full (the event is dropped)

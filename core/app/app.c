@@ -68,6 +68,7 @@ static void power_off(bool knob)
 		hal_delay_ms(50);
 	}
 	settings_flush();		// unsaved changes (the debounce hadn't run out yet)
+	ui_svc_recent_flush();		// Recent, saved at most every 10 minutes while on
 	board.display->set_backlight(0);
 	board.power->latch(false);
 	for (uint32_t t = 0; knob || t < POWER_OFF_STAY_MS; t += 100) {	// the supply goes away; nothing more to do

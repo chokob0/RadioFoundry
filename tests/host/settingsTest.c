@@ -1295,6 +1295,77 @@ static void test_read_field(void)
 	      settings_zs_accept_of(s.zs_offers) == settings_zs_accept(&s));
 }
 
+// Blobs (settings-store.md 2.2): saved apart from the settings, loaded after a reboot, never erased by settings saves,
+// ignored by the settings load
+static void blob_fill(uint8_t *p, uint16_t n, void *ctx)
+{
+	uint8_t seed = *(const uint8_t *)ctx;
+	for (uint16_t i = 0; i < n; i++)
+		p[i] = (uint8_t)(seed + i);
+}
+static uint8_t blob_got[256];
+static uint16_t blob_got_n;
+static void blob_parse(const uint8_t *p, uint16_t n, void *ctx)
+{
+	(void)ctx;
+	memcpy(blob_got, p, n);
+	blob_got_n = n;
+}
+static bool blob_is(uint8_t seed, uint16_t n)
+{
+	blob_got_n = 0;
+	if (!settings_blob_load(SETTINGS_BLOB_RECENT, blob_parse, NULL) || blob_got_n != n)
+		return false;
+	for (uint16_t i = 0; i < n; i++)
+		if (blob_got[i] != (uint8_t)(seed + i))
+			return false;
+	return true;
+}
+
+static void test_settings_blob(void)
+{
+	settings_t s;
+	sim_flash_create(FLASH_SIZE, &map);
+	boot();
+	CHECK(!settings_blob_load(SETTINGS_BLOB_RECENT, blob_parse, NULL));
+	uint8_t seed = 7;
+	CHECK(!settings_blob_save(3, 10, blob_fill, &seed));	// a settings page: refused
+	CHECK(settings_blob_save(SETTINGS_BLOB_RECENT, 218, blob_fill, &seed));
+	CHECK(blob_is(7, 218));
+	seed = 9;
+	CHECK(settings_blob_save(SETTINGS_BLOB_RECENT, 100, blob_fill, &seed));
+	CHECK(blob_is(9, 100));
+	// Many settings saves go round the ring several times: the blob stays, the settings load ignores it
+	for (uint32_t i = 1; i <= 600; i++) {
+		settings_t *w = settings_begin();
+		w->vfo_rx_hz = 430000000u + i;
+		settings_end(i * 10);
+		CHECK(settings_flush());
+	}
+	CHECK(blob_is(9, 100));
+	boot();
+	CHECK(blob_is(9, 100));
+	settings_read(&s);
+	CHECK(s.vfo_rx_hz == 430000600u);
+	settings_stats_t st;
+	settings_get_stats(&st);
+	CHECK(st.load == SETTINGS_LOADED);
+	// Blob saves interleaved with settings saves, then a power cut at every unit of a blob save: the old or the new
+	for (uint32_t i = 1; i <= 300; i++) {
+		seed = (uint8_t)i;
+		CHECK(settings_blob_save(SETTINGS_BLOB_RECENT, 218, blob_fill, &seed));
+		settings_t *w = settings_begin();
+		w->vfo2_rx_hz = 440000000u + i;
+		settings_end(i * 10 + 5000);
+		CHECK(settings_flush());
+	}
+	boot();
+	CHECK(blob_is((uint8_t)300, 218));
+	settings_read(&s);
+	CHECK(s.vfo2_rx_hz == 440000300u && s.vfo_rx_hz == 430000600u);
+	CHECK(sim_flash_violations() == 0);
+}
+
 int main(void)
 {
 	test_journal_basic();
@@ -1318,6 +1389,7 @@ int main(void)
 	test_settings_bad_records();
 	test_settings_worn_sector();
 	test_write_across_sectors();
+	test_settings_blob();
 	sim_flash_free();
 	printf("# %s (%d failures)\n", failures ? "FAILED" : "PASSED", failures);
 	return failures ? 1 : 0;

@@ -136,6 +136,8 @@ static bool have_newest;		// stats.sector / stats.slot point at the newest valid
 // Sectors no save may erase, a bit each: those holding a page of the set in force (valid_mask), and those this save
 // wrote a page to so far (save_mask)
 static uint32_t valid_mask, save_mask;
+// The sectors holding the newest record of each blob page (settings_blob_save): never erased by a save either
+static uint32_t blob_mask;
 #define SECTORS_MAX	32u
 static uint32_t next_seq;		// the next record's sequence number: past every record in the ring
 // The slot buffer, used only under the storage lock (kept off the small housekeeping and start-up task stacks). One is
@@ -145,6 +147,29 @@ static uint8_t slot_buf[SLOT_SIZE];
 
 static uint16_t rec_page(const uint8_t *r) { return (uint16_t)((r[8] | (r[9] << 8)) >> SETTINGS_PAGE_SHIFT); }
 static uint16_t rec_layout(const uint8_t *r) { return (uint16_t)((r[8] | (r[9] << 8)) & 0x0FFFu); }
+
+// The newest valid record of a blob page (under the storage lock): false when there is none
+static bool blob_find(uint16_t page, uint16_t *sec_out, uint16_t *sl_out)
+{
+	uint8_t *r = slot_buf;
+	bool found = false;
+	uint32_t best = 0;
+	for (uint16_t sec = 0; sec < sectors; sec++) {
+		for (uint16_t sl = 0; sl < SLOTS; sl++) {
+			if (read_slot(sec, sl, r) != SLOT_VALID || rec_page(r) != page || rec_layout(r) != SETTINGS_LAYOUT) {
+				continue;
+			}
+			uint32_t q = get32(&r[4]);
+			if (!found || (int32_t)(q - best) > 0) {
+				found = true;
+				best = q;
+				*sec_out = sec;
+				*sl_out = sl;
+			}
+		}
+	}
+	return found;
+}
 
 settings_load_t settings_init(void)
 {
@@ -156,6 +181,7 @@ settings_load_t settings_init(void)
 	inited = true;
 	have_newest = false;
 	valid_mask = 0;
+	blob_mask = 0;
 	have_flash = storage_ready() && m != NULL && m->settings_size >= 2u * STORAGE_SECTOR;
 	if (!have_flash) {
 		saved = live;
@@ -238,6 +264,13 @@ settings_load_t settings_init(void)
 		}
 		stats.load = whole ? SETTINGS_LOADED : SETTINGS_UPGRADED;
 		power_levels_check(&live);
+	}
+	// The blob pages' newest records: kept from erasure like the set in force
+	for (uint16_t page = SETTINGS_BLOB_FIRST; page < SETTINGS_PAGES_MAX; page++) {
+		uint16_t sec, sl;
+		if (blob_find(page, &sec, &sl)) {
+			blob_mask |= 1u << sec;
+		}
 	}
 	storage_unlock();
 	saved = live;
@@ -336,7 +369,7 @@ static bool next_slot(uint16_t *sector, uint16_t *slot, bool *erase)
 	*erase = true;
 	for (uint16_t i = 0; i < sectors; i++) {
 		*sector = have_newest ? (uint16_t)((sec + 1u + i) % sectors) : i;
-		if (((valid_mask | save_mask) & (1u << *sector)) == 0) {
+		if (((valid_mask | save_mask | blob_mask) & (1u << *sector)) == 0) {
 			return true;
 		}
 	}
@@ -344,7 +377,15 @@ static bool next_slot(uint16_t *sector, uint16_t *slot, bool *erase)
 }
 
 // One record (page `page`, n bytes of payload) to the next free slot, retried past slots that don't read back
+static bool put_record_fill(uint16_t page, const uint8_t *payload, uint16_t n, settings_blob_fill_fn fill, void *ctx);
+
 static bool put_record(uint16_t page, const uint8_t *payload, uint16_t n)
+{
+	return put_record_fill(page, payload, n, NULL, NULL);
+}
+
+// The same with the payload written by fill (payload NULL) straight into the record: no copy of it elsewhere
+static bool put_record_fill(uint16_t page, const uint8_t *payload, uint16_t n, settings_blob_fill_fn fill, void *ctx)
 {
 	static uint8_t r[SLOT_SIZE];
 	uint32_t seq = next_seq;
@@ -357,7 +398,11 @@ static bool put_record(uint16_t page, const uint8_t *payload, uint16_t n)
 	r[9] = (uint8_t)(layout >> 8);
 	r[10] = (uint8_t)n;
 	r[11] = (uint8_t)(n >> 8);
-	memcpy(&r[HDR], payload, n);
+	if (fill != NULL) {
+		fill(&r[HDR], n, ctx);
+	} else {
+		memcpy(&r[HDR], payload, n);
+	}
 	put32(&r[HDR + n], storage_crc32(0, r, HDR + n));
 
 	for (int attempt = 0; attempt < RETRIES; attempt++) {
@@ -531,4 +576,54 @@ void settings_get_stats(settings_stats_t *s)
 	*s = stats;
 	s->dirty = dirty;
 	storage_quick_unlock();
+}
+
+bool settings_blob_save(uint16_t page, uint16_t n, settings_blob_fill_fn fill, void *ctx)
+{
+	if (page < SETTINGS_BLOB_FIRST || page >= SETTINGS_PAGES_MAX || n > PAYLOAD_MAX || fill == NULL || !have_flash ||
+	    held) {
+		return false;
+	}
+	storage_lock();
+	uint16_t old_sec = 0, old_sl = 0;
+	bool had = blob_find(page, &old_sec, &old_sl);
+	save_mask = 0;
+	// The record before stays until this one is in: its sector is kept from erasure during the save
+	if (had) {
+		blob_mask |= 1u << old_sec;
+	}
+	bool ok = put_record_fill(page, NULL, n, fill, ctx);
+	if (ok) {
+		uint16_t sec, sl;
+		// The masks of every blob page again: the old record's sector is free to go unless another page is there
+		blob_mask = 0;
+		for (uint16_t p = SETTINGS_BLOB_FIRST; p < SETTINGS_PAGES_MAX; p++) {
+			if (blob_find(p, &sec, &sl)) {
+				blob_mask |= 1u << sec;
+			}
+		}
+		stats.blob_saves++;
+	} else {
+		stats.failures++;
+	}
+	save_mask = 0;
+	storage_unlock();
+	return ok;
+}
+
+bool settings_blob_load(uint16_t page, settings_blob_parse_fn parse, void *ctx)
+{
+	if (page < SETTINGS_BLOB_FIRST || page >= SETTINGS_PAGES_MAX || parse == NULL || !have_flash) {
+		return false;
+	}
+	bool ok = false;
+	storage_lock();
+	uint16_t sec, sl;
+	if (blob_find(page, &sec, &sl) && read_slot(sec, sl, slot_buf) == SLOT_VALID) {
+		uint16_t n = (uint16_t)(slot_buf[10] | (slot_buf[11] << 8));
+		parse(&slot_buf[HDR], n, ctx);
+		ok = true;
+	}
+	storage_unlock();
+	return ok;
 }

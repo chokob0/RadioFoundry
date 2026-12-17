@@ -203,6 +203,11 @@ static const flow_t flows[] = {
 	  false },
 	{ "P25 home: another talk group", "dlmode:p25", "p25rx:3101234,7,o", "shows=Other_TG:_not_played", 0, false },
 	{ "P25 home: the call ends", "dlmode:p25 p25rx:3101234,7", "p25rxend", "screen=home hides=ID_3101234", 0, false },
+	// Recent keeps calls in every mode: a P25 call with its mode, and no DMR talk from it (CT1ESJ)
+	{ "P25 call in Recent", "dlmode:p25 p25rx:3101234,7 wait:500 p25rxend wait:500", "ok 3",
+	  "screen=recent shows=3101234 shows=P25_TG_7", 2, false },
+	{ "P25 Recent entry: PTT is DMR only", "dlmode:p25 p25rx:3101234,7 wait:500 p25rxend wait:500 ok 3", "ok",
+	  "toast=Call_back:_DMR_only", 1, false },
 	// Dual watch with A on P25: the pane names the mode, no tone or bandwidth for it
 	{ "P25 dual watch: A in P25", "dlmode:p25", "quick 7", "dual=1 sel=A shows=P25 hides=No_tone hides=12.5k", 2, false },
 #if CONFIG_P25_TRUNK

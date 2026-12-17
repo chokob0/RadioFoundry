@@ -16,6 +16,7 @@
 #include <string.h>
 #include "board.h"
 #include "ui_svc.h"
+#include "ui_nav.h"
 #include "i18n.h"
 #include "radio/radio.h"
 #include "settings/settings.h"
@@ -1757,3 +1758,47 @@ static bool key_set(uint8_t id, int32_t value)
 	return true;
 }
 #endif
+
+// --- Recent across power off (settings-store.md 2.2: a blob of the settings ring) ---
+
+// ui_app.c's; a test that links this file without the UI gets these (nothing kept)
+__attribute__((weak)) void ui_recent_pack(uint8_t *p, uint16_t n) { memset(p, 0, n); }
+__attribute__((weak)) void ui_recent_unpack(const uint8_t *p, uint16_t n) { (void)p; (void)n; }
+__attribute__((weak)) bool ui_recent_unsaved(void) { return false; }
+
+static void recent_fill(uint8_t *payload, uint16_t n, void *ctx)
+{
+	(void)ctx;
+	ui_recent_pack(payload, n);
+}
+
+static void recent_parse(const uint8_t *payload, uint16_t n, void *ctx)
+{
+	(void)ctx;
+	ui_recent_unpack(payload, n);
+}
+
+void ui_svc_recent_load(void)
+{
+	(void)settings_blob_load(SETTINGS_BLOB_RECENT, recent_parse, NULL);
+}
+
+static void recent_job(void *ctx)
+{
+	(void)ctx;
+	(void)settings_blob_save(SETTINGS_BLOB_RECENT, UI_RECENT_BLOB_LEN, recent_fill, NULL);
+}
+
+bool ui_svc_recent_save(void)
+{
+	return storage_job_post(recent_job, NULL);
+}
+
+void ui_svc_recent_flush(void)
+{
+	if (ui_recent_unsaved())
+		recent_job(NULL);
+}
+
+void ui_svc_recent_lock(void) { storage_quick_lock(); }
+void ui_svc_recent_unlock(void) { storage_quick_unlock(); }

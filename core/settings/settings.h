@@ -527,7 +527,24 @@ typedef struct {
 	uint16_t sector;	// ring sector holding the newest record (of any page: where the next save follows)
 	uint16_t slot;		// its slot in the sector
 	uint16_t skipped;	// unusable slots seen at load (torn writes)
+	uint32_t blob_saves;	// blob records written since boot (settings_blob_save)
 } settings_stats_t;
+
+// Blobs (docs/spec/settings-store.md 2.2): a record of their own in the settings ring, apart from settings_t, under a
+// page number settings_t never reaches (SETTINGS_BLOB_FIRST and up; a firmware that doesn't know them skips them). The
+// newest record of each blob page is kept from erasure like the set in force. Not for settings: for state that is
+// saved on its own schedule (Recent)
+#define SETTINGS_BLOB_FIRST	14u
+#define SETTINGS_BLOB_RECENT	15u	// ui_app.c's Recent list
+_Static_assert(SETTINGS_PAGES <= SETTINGS_BLOB_FIRST, "settings_t reaches the blob pages");
+typedef void (*settings_blob_fill_fn)(uint8_t *payload, uint16_t n, void *ctx);
+typedef void (*settings_blob_parse_fn)(const uint8_t *payload, uint16_t n, void *ctx);
+// Write page's blob, n bytes (at most SETTINGS_PAGE_BYTES) that fill writes straight into the record. Takes the
+// storage lock and writes flash: the housekeeping task, never the UI. The record before stays until this one is in.
+// False without a flash, under a hold, or when the write failed
+bool settings_blob_save(uint16_t page, uint16_t n, settings_blob_fill_fn fill, void *ctx);
+// The newest blob of page to parse (its payload and length), under the storage lock. False when there is none
+bool settings_blob_load(uint16_t page, settings_blob_parse_fn parse, void *ctx);
 
 void settings_defaults(settings_t *s);
 

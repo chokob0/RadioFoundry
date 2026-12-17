@@ -121,6 +121,26 @@ At boot, `apply_prefs` and `restore_vfo` read the squelch, the master power, the
 name override and the privacy key. The radio name override is the talker alias text; empty means the codeplug's
 callsign. The own DMR ID is always the codeplug's.
 
+### 2.2 Blobs
+
+A blob is state kept apart from `settings_t`, saved on its own schedule: a record of the same format in the same ring,
+under a page number `settings_t` never reaches (`SETTINGS_BLOB_FIRST`, 14, and up; a static assert keeps
+`SETTINGS_PAGES` below it). The settings load reads pages below `SETTINGS_PAGES` only, so a firmware that doesn't know
+blobs skips them, and they never count as a settings page.
+
+| Rule | Why |
+|---|---|
+| `settings_blob_save(page, n, fill)`: one record, its payload written by `fill` straight into the record, with the next sequence number | No copy of the payload in RAM |
+| The newest record of each blob page is kept from erasure (`blob_mask`), like the set in force; the one before stays until the new one is in | A cut during a blob save leaves the previous blob |
+| `settings_blob_load(page, parse)`: the newest valid record of the page | |
+| Housekeeping task or power-off path only: a save takes the storage lock and writes flash | The UI never waits for an erase |
+
+Page 15 is Recent (`SETTINGS_BLOB_RECENT`, `core/ui/ui_app.c`): version 1, the count, then 12 entries of 18 bytes
+(mode and flags, the two IDs or the destination callsign's first 8 characters, the name's first 9). It is saved at most
+every 10 minutes while it changes (`UI_RECENT_SAVE_MS`), and at power off, a debug link restart and the boot stub's
+entry when it changed since. Each save is one 256-byte slot: the ring's 8 sectors take 128 records before one is
+erased again, shared with the settings saves.
+
 ## 3. Fields and the append-only rule
 
 `settings_t` (`core/settings/settings.h`) is the payload. The rules that keep old records readable:

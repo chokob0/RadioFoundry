@@ -30,6 +30,7 @@
 #include "storage/storage.h"
 #include "settings/settings.h"
 #include "ui/gfx.h"
+#include "ui/ui_svc.h"
 
 #ifndef RFOUNDRY_GIT
 #define RFOUNDRY_GIT "unknown"
@@ -728,6 +729,7 @@ static void reboot_now(void)
 		return;
 	}
 	settings_flush();	// a change still in its save delay (a mode picked just before) survives the restart
+	ui_svc_recent_flush();		// Recent too, saved at most every 10 minutes while on
 	if (!board.system->reboot(reboot_mode)) {
 		dlog("debuglink: reboot %u failed (%u)", reboot_mode, DL_REBOOT_ARM_FAILED);
 	}

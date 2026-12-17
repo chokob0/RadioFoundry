@@ -16,6 +16,7 @@
 #include "hostlink/build_info.h"
 #include "hostlink/hostlink.h"
 #include "ui/gfx.h"
+#include "ui/ui_svc.h"
 #include "ui/ui_screens.h"
 #include "radio/radio.h"
 #include "settings/settings.h"
@@ -144,6 +145,7 @@ void stub_entry_service(void)
 		return;
 	}
 	settings_flush();			// a change still in its save delay outlives the flash (the stub never saves)
+	ui_svc_recent_flush();		// Recent too, saved at most every 10 minutes while on
 	// The monitor never touches the RF chips, so whatever the transmitter is doing now lasts the whole session. Put
 	// it in receive even when the core thinks it's idle (a hotspot burst the core doesn't track as RS_TX)
 	if (board.radio != NULL && board.radio->tx_off != NULL) {

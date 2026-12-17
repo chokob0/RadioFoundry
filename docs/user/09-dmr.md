@@ -143,9 +143,11 @@ Without anyone heard yet, **#** shows "No calls heard yet".
 
 ## Recent
 
-**OK**, **3**. Recent lists the last 12 stations heard and calls made, newest first. Calls you made
-start with an arrow. Calls to you are highlighted, and private calls show "you" or "priv". Recent is kept in memory
-and starts empty after a restart.
+**OK**, **3**. Recent lists the last 12 stations heard and calls made, newest first, in every mode: DMR, P25 and NXDN
+by ID, M17, D-STAR and YSF by callsign, each with its mode shown (DMR's isn't). Calls you made start with an arrow.
+Calls to you are highlighted, and private calls show "you" or "priv". **PTT** and the actions work on DMR entries.
+Recent is kept across power off: it is saved at most every 10 minutes while calls come in, and when the radio is
+switched off. After a restart the entries show no age.
 
 <img src="../ux/screens/160x120i5/recent.png" width="200" alt="Recent">
 

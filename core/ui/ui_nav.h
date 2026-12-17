@@ -218,17 +218,33 @@ void ui_find_run(void);
 void ui_find_set(const char *q);
 const char *ui_find_query(void);
 
-// Recent (ui_app.c): newest first
+// Recent (ui_app.c): newest first, every mode; kept across power off (a blob of the settings ring, saved at most every
+// UI_RECENT_SAVE_MS and at power off)
 #define UI_RECENT_MAX	12
+#define UI_RECENT_SAVE_MS	600000u		// 10 minutes: flash wear
+#define UI_RECENT_REC_LEN	18u		// one entry in the saved blob
+#define UI_RECENT_BLOB_LEN	(2u + UI_RECENT_MAX * UI_RECENT_REC_LEN)
 typedef struct {
-	uint32_t src, dst;
+	union {
+		struct {
+			uint32_t src, dst;	// DMR, P25, NXDN: the IDs
+		};
+		char dst_call[8];	// M17, D-STAR, YSF heard: where the call went, not terminated at 8 ("" none)
+	};
 	bool group, out, to_us;
-	uint32_t ms;
-	char name[CODEPLUG_NAME_LEN + 1];	// the other station's (or the talkgroup's, for calls we made) name
-	bool gps_range;		// the caller sent its position (ETSI GPS Info) and ours was known: how far, which way
+	uint8_t mode;		// radio_mode_t of the call
+	uint32_t ms;		// when (hal ms), 0: before this power on (no age)
+	// The other station's name or callsign; for a call we made, the talkgroup's name (DMR) or where it went (M17,
+	// D-STAR, YSF)
+	char name[CODEPLUG_NAME_LEN + 1];
+	bool gps_range;		// DMR: the caller sent its position (ETSI GPS Info) and ours was known
 	uint16_t gps_bearing;
 	uint32_t gps_dist_m;
 } ui_recent_t;
+// The saved form (UI_RECENT_BLOB_LEN bytes) of the list and back: the settings blob's fill and parse (ui_svc_storage.c)
+void ui_recent_pack(uint8_t *p, uint16_t n);
+void ui_recent_unpack(const uint8_t *p, uint16_t n);
+bool ui_recent_unsaved(void);	// changed since the last save
 uint8_t ui_recent_count(void);
 const ui_recent_t *ui_recent_get(uint8_t i);
 // The recent entry as an actions target (the caller of a heard call, the target of one we made)

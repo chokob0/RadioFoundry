@@ -131,13 +131,16 @@ static void hub_select(uint16_t i, bool hold)
 	(void)hold;
 	uint8_t e = hub_entry(i);
 	if (e == HUB_LAST_CALLER) {
-		if (ui_recent_count() == 0) {
-			ui_toast(TR(EMPTY_NO_CALLS_HEARD, "No calls heard yet"));
-			return;
+		for (uint8_t k = 0; k < ui_recent_count(); k++) {
+			const ui_recent_t *r = ui_recent_get(k);
+			if (r->mode == RADIO_MODE_DMR) {	// the last DMR call: the actions are DMR's
+				ui_target_t t;
+				ui_recent_target(r, &t);
+				ui_open_actions(&t);
+				return;
+			}
 		}
-		ui_target_t t;
-		ui_recent_target(ui_recent_get(0), &t);
-		ui_open_actions(&t);
+		ui_toast(TR(EMPTY_NO_CALLS_HEARD, "No calls heard yet"));
 		return;
 	}
 	if (!CONFIG_CHANNEL_LIST && e == HUB_CHANNELS) {
@@ -1111,8 +1114,8 @@ static uint16_t recent_count(void) { return ui_recent_count(); }
 static bool recent_target(uint16_t i, ui_target_t *t)
 {
 	const ui_recent_t *r = ui_recent_get((uint8_t)i);
-	if (r == NULL)
-		return false;
+	if (r == NULL || r->mode != RADIO_MODE_DMR)
+		return false;	// another mode's call: no DMR target to talk to
 	ui_recent_target(r, t);
 	if (!t->group && t->heard_tg) {
 		// PTT on a station heard on a talkgroup: that talkgroup (the same as Talk to in its actions)
@@ -1132,13 +1135,30 @@ static void recent_item(uint16_t i, ui_item_t *it)
 	sb_init(&b, it->label, sizeof it->label);
 	sbuf_t vb;
 	sb_init(&vb, it->value, sizeof it->value);
+	bool by_id = r->mode == RADIO_MODE_DMR || r->mode == RADIO_MODE_P25 || r->mode == RADIO_MODE_NXDN;
+	if (r->mode != RADIO_MODE_DMR) {
+		sb_str(&vb, ui_mode_name(r->mode));	// the mode first: another mode's call says so
+		sb_chr(&vb, ' ');
+	}
 	if (r->out) {
 		sb_str(&b, GLYPH_ARROW);
-		sb_str(&b, r->group ? "TG " : "");
-		sb_u32(&b, r->dst, 1);
+		if (by_id) {
+			sb_str(&b, r->group ? "TG " : "");
+			sb_u32(&b, r->dst, 1);
+		}
 		if (r->name[0]) {
-			sb_chr(&b, ' ');
+			if (by_id)
+				sb_chr(&b, ' ');
 			sb_str(&b, r->name);
+		}
+	} else if (!by_id) {
+		sb_str(&b, r->name);
+		if (r->dst_call[0]) {
+			char d[sizeof r->dst_call + 1];
+			memcpy(d, r->dst_call, sizeof r->dst_call);
+			d[sizeof r->dst_call] = 0;
+			sb_str(&vb, d);
+			sb_chr(&vb, ' ');
 		}
 	} else {
 		if (r->name[0])
@@ -1152,12 +1172,13 @@ static void recent_item(uint16_t i, ui_item_t *it)
 			sb_str(&vb, r->to_us ? TR(CALL_VALUE_TO_YOU, "To you") : TR(VALUE_PRIVATE, "Private"));
 		}
 		sb_chr(&vb, ' ');
-		if (r->gps_range) {	// the caller's position: how far
+		if (r->mode == RADIO_MODE_DMR && r->gps_range) {	// the caller's position: how far
 			sb_u32(&vb, (r->gps_dist_m + 500u) / 1000u, 1);
 			sb_str(&vb, "km ");
 		}
 	}
-	sb_age(&vb, ui_st.now_ms - r->ms);
+	if (r->ms != 0)
+		sb_age(&vb, ui_st.now_ms - r->ms);	// 0: heard before this power on, its age isn't known
 	if (r->to_us)
 		it->flags |= UI_ITEM_WARN;
 }
@@ -1167,13 +1188,17 @@ static void recent_select(uint16_t i, bool hold)
 	ui_target_t t;
 	if (recent_target(i, &t))
 		ui_talk(&t, hold);
+	else if (ui_recent_get((uint8_t)i) != NULL)
+		ui_toast(TR(HOME_WHY_CALL_BACK_DMR_ONLY, "Call back: DMR only"));
 }
 
 static void recent_context(uint16_t i)
 {
 	const ui_recent_t *r = ui_recent_get((uint8_t)i);
 	ui_target_t t;
-	if (r != NULL) {
+	if (r != NULL && r->mode != RADIO_MODE_DMR) {
+		ui_toast(TR(HOME_WHY_CALL_BACK_DMR_ONLY, "Call back: DMR only"));
+	} else if (r != NULL) {
 		ui_recent_target(r, &t);
 		ui_open_actions(&t);
 	}
@@ -8258,7 +8283,7 @@ static void picker_enter(void)
 	// Recent talkgroups
 	for (uint8_t i = 0; i < ui_recent_count(); i++) {
 		const ui_recent_t *r = ui_recent_get(i);
-		if (r->group) {
+		if (r->group && r->mode == RADIO_MODE_DMR) {
 			memset(&t, 0, sizeof t);
 			t.id = r->dst;
 			t.group = true;

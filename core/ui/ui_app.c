@@ -351,25 +351,35 @@ static void filter_type(char key)
 	dirty = true;
 }
 
-// --- Recent: every call heard and made, newest first ---
+// --- Recent: every call heard and made, newest first, in every mode; kept across power off ---
 
 static ui_recent_t recent[UI_RECENT_MAX];
 static uint8_t recent_n;
+static bool recent_dirty;		// changed since the last save
+static uint32_t recent_saved_ms;	// when it was last saved (or the UI started)
 #if CONFIG_DMR
 static uint32_t recent_seen_ms;
-static bool recent_tx;
 #endif
+static bool recent_tx;
 
 uint8_t ui_recent_count(void) { return recent_n; }
+bool ui_recent_unsaved(void) { return recent_dirty; }
 const ui_recent_t *ui_recent_get(uint8_t i) { return i < recent_n ? &recent[i] : NULL; }
 
-#if CONFIG_DMR
+static bool recent_same(const ui_recent_t *a, const ui_recent_t *b)
+{
+	return a->mode == b->mode && a->out == b->out && a->src == b->src && a->dst == b->dst &&
+	       (a->mode == RADIO_MODE_DMR || a->mode == RADIO_MODE_P25 || a->mode == RADIO_MODE_NXDN ||
+		(strcmp(a->name, b->name) == 0 && strncmp(a->dst_call, b->dst_call, sizeof a->dst_call) == 0));
+}
+
 static void recent_add(const ui_recent_t *r)
 {
 	// The same station and destination again: move it to the top instead of repeating it
 	uint8_t i;
+	ui_svc_recent_lock();	// the saved copy is packed on another task
 	for (i = 0; i < recent_n; i++)
-		if (recent[i].src == r->src && recent[i].dst == r->dst && recent[i].out == r->out)
+		if (recent_same(&recent[i], r))
 			break;
 	if (i == recent_n && recent_n < UI_RECENT_MAX)
 		recent_n++;
@@ -377,9 +387,10 @@ static void recent_add(const ui_recent_t *r)
 		i = recent_n - 1;
 	memmove(&recent[1], &recent[0], i * sizeof recent[0]);
 	recent[0] = *r;
+	ui_svc_recent_unlock();
+	recent_dirty = true;
 	dirty = true;
 }
-#endif
 
 void ui_recent_target(const ui_recent_t *r, ui_target_t *t)
 {
@@ -396,6 +407,85 @@ void ui_recent_target(const ui_recent_t *r, ui_target_t *t)
 	t->saved = t->name[0] != 0;
 }
 
+// Saved form (UI_RECENT_BLOB_LEN bytes): version 1, count, then per entry the mode (bits 0-3) with group, out and
+// to_us (bits 4-6), src and dst (little endian; M17, D-STAR, YSF: dst_call's first 8 bytes there instead) and the
+// name's first 9 bytes. Positions and ages aren't kept
+#define RECENT_BLOB_VERSION	1u
+#define RECENT_NAME_KEPT	9u
+static bool recent_by_call(uint8_t mode)
+{
+	return mode != RADIO_MODE_DMR && mode != RADIO_MODE_P25 && mode != RADIO_MODE_NXDN;
+}
+
+void ui_recent_pack(uint8_t *p, uint16_t n)
+{
+	memset(p, 0, n);
+	if (n < UI_RECENT_BLOB_LEN)
+		return;
+	ui_svc_recent_lock();
+	p[0] = RECENT_BLOB_VERSION;
+	p[1] = recent_n;
+	for (uint8_t i = 0; i < recent_n; i++) {
+		const ui_recent_t *r = &recent[i];
+		uint8_t *e = p + 2 + i * UI_RECENT_REC_LEN;
+		e[0] = (uint8_t)((r->mode & 0x0Fu) | (r->group ? 0x10u : 0) | (r->out ? 0x20u : 0) | (r->to_us ? 0x40u : 0));
+		if (recent_by_call(r->mode)) {
+			memcpy(&e[1], r->dst_call, 8);
+		} else {
+			for (uint8_t k = 0; k < 4; k++) {
+				e[1 + k] = (uint8_t)(r->src >> (8 * k));
+				e[5 + k] = (uint8_t)(r->dst >> (8 * k));
+			}
+		}
+		memcpy(&e[9], r->name, RECENT_NAME_KEPT);
+	}
+	ui_svc_recent_unlock();
+}
+
+void ui_recent_unpack(const uint8_t *p, uint16_t n)
+{
+	if (n < 2 || p[0] != RECENT_BLOB_VERSION)
+		return;
+	uint8_t count = p[1];
+	if (count > UI_RECENT_MAX || n < 2u + count * UI_RECENT_REC_LEN)
+		return;
+	ui_svc_recent_lock();
+	recent_n = 0;
+	for (uint8_t i = 0; i < count; i++) {
+		const uint8_t *e = p + 2 + i * UI_RECENT_REC_LEN;
+		ui_recent_t *r = &recent[recent_n];
+		memset(r, 0, sizeof *r);
+		r->mode = e[0] & 0x0Fu;
+		r->group = (e[0] & 0x10u) != 0;
+		r->out = (e[0] & 0x20u) != 0;
+		r->to_us = (e[0] & 0x40u) != 0;
+		if (recent_by_call(r->mode)) {
+			memcpy(r->dst_call, &e[1], 8);
+		} else {
+			for (uint8_t k = 0; k < 4; k++) {
+				r->src |= (uint32_t)e[1 + k] << (8 * k);
+				r->dst |= (uint32_t)e[5 + k] << (8 * k);
+			}
+		}
+		memcpy(r->name, &e[9], RECENT_NAME_KEPT);
+		r->name[RECENT_NAME_KEPT] = 0;
+		recent_n++;
+	}
+	ui_svc_recent_unlock();
+#if CONFIG_DMR
+	// A DMR name cut short when saved: the contact's whole name when there is one
+	for (uint8_t i = 0; i < recent_n; i++) {
+		ui_recent_t *r = &recent[i];
+		if (r->mode != RADIO_MODE_DMR)
+			continue;
+		char full[CODEPLUG_NAME_LEN + 1];
+		uint32_t id = r->out ? r->dst : r->src;
+		if (ui_contact_name(id, r->out && r->group, full))
+			strcpy(r->name, full);
+	}
+#endif
+}
+
 #if CONFIG_DMR
 // The caller's position (ETSI GPS Info) stays with its Recent entry; a later call without one keeps the last
 static void recent_gps(ui_recent_t *r, const radio_dmr_call_t *c)
@@ -406,16 +496,80 @@ static void recent_gps(ui_recent_t *r, const radio_dmr_call_t *c)
 	r->gps_dist_m = c->gps_dist_m;
 	r->gps_bearing = c->gps_bearing;
 }
+#endif
+
+#if CONFIG_P25 || CONFIG_NXDN || CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF
+static void str_cut(char *dst, size_t len, const char *src)
+{
+	size_t i = 0;
+	for (; i + 1 < len && src[i]; i++)
+		dst[i] = src[i];
+	dst[i] = 0;
+	while (i > 0 && dst[i - 1] == ' ')	// D-STAR pads its callsigns with spaces
+		dst[--i] = 0;
+}
+
+// A call heard in another mode than DMR: by ID (P25, NXDN) or by callsign. Each call once: while it lasts, the entry's
+// time moves
+static void recent_heard(uint8_t mode, uint32_t src, uint32_t dst, bool group, const char *call, const char *to)
+{
+	ui_recent_t r;
+	memset(&r, 0, sizeof r);
+	r.mode = mode;
+	r.src = src;
+	r.dst = dst;
+	r.group = group;
+	r.ms = now != 0 ? now : 1u;
+	if (call != NULL) {
+		str_cut(r.name, sizeof r.name, call);
+		char d[sizeof r.dst_call + 1];
+		str_cut(d, sizeof d, to != NULL ? to : "");
+		memcpy(r.dst_call, d, sizeof r.dst_call);	// 8 characters at most, no terminator at 8
+	} else {
+		ui_contact_name(src, false, r.name);
+	}
+	if (recent_n > 0 && recent_same(&recent[0], &r)) {
+		recent[0].ms = r.ms;	// the same call still going (or again): only its time
+		return;
+	}
+	recent_add(&r);
+}
+
+// A call we made in another mode than DMR
+static void recent_made(uint8_t mode, uint32_t dst, bool group, const char *to)
+{
+	ui_recent_t r;
+	memset(&r, 0, sizeof r);
+	r.mode = mode;
+	r.out = true;
+	r.dst = dst;
+	r.group = group;
+	r.ms = now != 0 ? now : 1u;
+	if (to != NULL)
+		str_cut(r.name, sizeof r.name, to);	// a call we made: the name says where it went
+	recent_add(&r);
+}
+
+#endif
 
 static void recent_update(const radio_view_t *v)
 {
+	bool tx = v->state == RS_TX;
+	bool tx_start = tx && !recent_tx;
+	recent_tx = tx;
+	uint8_t mode = v->ch.mode;
+	(void)tx_start;
+	(void)mode;
+#if CONFIG_DMR
 	const radio_dmr_view_t *d = &v->dmr;
 	if (d->last_ms != 0 && d->last_ms != recent_seen_ms && d->last.src != 0 && d->last.src != d->own_id) {
-		bool fresh = recent_n == 0 || recent[0].src != d->last.src || recent[0].dst != d->last.dst || recent[0].out;
+		bool fresh = recent_n == 0 || recent[0].mode != RADIO_MODE_DMR || recent[0].src != d->last.src ||
+			     recent[0].dst != d->last.dst || recent[0].out;
 		recent_seen_ms = d->last_ms;
 		if (fresh) {
 			ui_recent_t r;
 			memset(&r, 0, sizeof r);
+			r.mode = RADIO_MODE_DMR;
 			r.src = d->last.src;
 			r.dst = d->last.dst;
 			r.group = d->last.group;
@@ -429,21 +583,71 @@ static void recent_update(const radio_view_t *v)
 			recent_gps(&recent[0], &d->last);
 		}
 	}
-	bool tx = v->state == RS_TX && d->active;
-	if (tx && !recent_tx && d->target_id != 0) {
+	if (tx_start && d->active && d->target_id != 0) {
 		ui_recent_t r;
 		memset(&r, 0, sizeof r);
+		r.mode = RADIO_MODE_DMR;
 		r.src = d->own_id;
 		r.dst = d->target_id;
 		r.group = !d->target_private;
 		r.out = true;
-		r.ms = now;
+		r.ms = now != 0 ? now : 1u;
 		strcpy(r.name, d->target_name);
 		recent_add(&r);
+		return;
 	}
-	recent_tx = tx;
-}
 #endif
+#if CONFIG_P25
+	if (mode == RADIO_MODE_P25) {
+		const radio_p25_view_t *p = &v->p25;
+		if ((p->flags & RADIO_P25_RX) && p->src != 0)
+			recent_heard(RADIO_MODE_P25, p->src, p->dst, !(p->flags & RADIO_P25_UNIT), NULL, NULL);
+		if (tx_start && p->talk != 0)
+			recent_made(RADIO_MODE_P25, p->talk & 0xFFFFFFu, !(p->flags & RADIO_P25_TALK_UNIT), NULL);
+	}
+#endif
+#if CONFIG_NXDN
+	if (mode == RADIO_MODE_NXDN && !v->nxdn.dpmr) {
+		const radio_nxdn_view_t *x = &v->nxdn;
+		if ((x->flags & RADIO_NXDN_RX) && x->src != 0)
+			recent_heard(RADIO_MODE_NXDN, x->src, x->dst, !(x->flags & RADIO_NXDN_UNIT), NULL, NULL);
+		if (tx_start && x->talk != 0)
+			recent_made(RADIO_MODE_NXDN, x->talk, !(x->flags & RADIO_NXDN_TALK_UNIT), NULL);
+	}
+#endif
+#if CONFIG_M17
+	if (mode == RADIO_MODE_M17) {
+		const radio_m17_view_t *m = &v->m17;
+		if ((m->flags & RADIO_M17_RX) && m->src[0])
+			recent_heard(RADIO_MODE_M17, 0, 0, false, m->src, m->dst);
+		if (tx_start && m->tx_dst[0])
+			recent_made(RADIO_MODE_M17, 0, false, m->tx_dst);
+	}
+#endif
+#if CONFIG_DSTAR
+	if (mode == RADIO_MODE_DSTAR) {
+		const radio_dstar_view_t *ds = &v->dstar;
+		if ((ds->flags & RADIO_DSTAR_RX) && ds->src[0] && ds->src[0] != ' ')
+			recent_heard(RADIO_MODE_DSTAR, 0, 0, false, ds->src, NULL);
+		if (tx_start && ds->tx_ur[0])
+			recent_made(RADIO_MODE_DSTAR, 0, false, ds->tx_ur);
+	}
+#endif
+#if CONFIG_YSF
+	if (mode == RADIO_MODE_YSF) {
+		const radio_ysf_view_t *y = &v->ysf;
+		if ((y->flags & RADIO_YSF_RX) && y->src[0] && y->src[0] != ' ')
+			recent_heard(RADIO_MODE_YSF, 0, 0, false, y->src, NULL);
+		if (tx_start && y->talk[0])
+			recent_made(RADIO_MODE_YSF, 0, false, y->talk);
+	}
+#endif
+	// Saved at most every UI_RECENT_SAVE_MS (flash wear; power off saves the rest): a busy job tries again later
+	if (recent_dirty && now - recent_saved_ms >= UI_RECENT_SAVE_MS && ui_svc_recent_save()) {
+		recent_dirty = false;
+		recent_saved_ms = now;
+	}
+}
 
 bool ui_contact_name(uint32_t id, bool group, char *out)
 {
@@ -540,7 +744,7 @@ static bool caller_target(ui_target_t *t)
 	}
 #endif
 	for (uint8_t i = 0; i < recent_n; i++) {
-		if (!recent[i].out) {
+		if (!recent[i].out && recent[i].mode == RADIO_MODE_DMR) {
 			ui_recent_target(&recent[i], t);
 			return true;
 		}
@@ -2013,10 +2217,13 @@ void ui_app_init(void)
 	ui_dual_reset();
 #endif
 	recent_n = 0;
+	recent_dirty = false;
+	recent_tx = false;
 #if CONFIG_DMR
 	recent_seen_ms = 0;
-	recent_tx = false;
 #endif
+	recent_saved_ms = 0;
+	ui_svc_recent_load();	// the list from before power off (no ages)
 	ev_head = ev_tail = 0;
 	sp = 0;
 	stack[0].scr = SCR_HOME;
@@ -2168,7 +2375,7 @@ static void call_back_key(void)
 {
 	for (uint8_t i = 0; i < ui_recent_count(); i++) {
 		const ui_recent_t *r = ui_recent_get(i);
-		if (r->out)
+		if (r->out || r->mode != RADIO_MODE_DMR)
 			continue;
 		if (!CONFIG_DMR || view->ch.mode != RADIO_MODE_DMR) {
 			ui_toast(TR(HOME_WHY_CALL_BACK_DMR_ONLY, "Call back: DMR only"));
@@ -2660,8 +2867,8 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 	}
 	zone_queued = queued;
 #endif
-#if CONFIG_DMR
 	recent_update(v);
+#if CONFIG_DMR
 	// "DMR modem off" only once it's been off a while: a channel or mode change (APRS on FM and back, a retune)
 	// turns the modem off for a moment, and a warning that flashes up for a few frames only worries
 	static uint32_t dmr_off_since;

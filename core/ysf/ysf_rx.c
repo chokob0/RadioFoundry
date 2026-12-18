@@ -28,16 +28,28 @@ static void rx_frame(const air_frame_t *f, void *ctx)
 		return;
 	}
 	bool boundary = o->fich.fi == YSF_FI_HEADER || o->fich.fi == YSF_FI_TERMINATOR;
+	r->work.ok = 0;
 	if (ysf_frame_decode_dch_ws(frame, &o->fich, o->dch, o->dch2, &o->dch_len, &r->work)) {
 		o->header_dch2_valid = boundary;
+		o->dch_ok = 3;
 	} else {
 		r->dch_fail++;
 		// CSD1 contains the source and destination and has its own CRC.
 		if (!boundary || !ysf_frame_decode_dch_ws(frame, &o->fich, o->dch, NULL, &o->dch_len, &r->work))
 			o->dch_len = 0;
 		// The CRC covers data only. Keep call boundaries and independently coded voice.
-		if (o->fich.fi == YSF_FI_COMMUNICATION && o->fich.dt == YSF_DT_DATA_FR)
+		if (o->fich.fi == YSF_FI_COMMUNICATION && o->fich.dt == YSF_DT_DATA_FR) {
+			// Half a Data FR frame is still half a WIRES-X unit pair: rx_fr gets it, nothing else
+			if (!r->work.ok || !r->sink.frame)
+				return;
+			o->dch_ok = r->work.ok;
+			o->dch_len = 0;
+			o->t_us = f->t_us;
+			o->rssi_dbm = f->rssi_dbm;
+			r->frames++;
+			r->sink.frame(o, r->ctx);
 			return;
+		}
 	}
 	o->t_us = f->t_us;
 	o->rssi_dbm = f->rssi_dbm;

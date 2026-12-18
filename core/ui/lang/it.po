@@ -692,7 +692,7 @@ msgctxt "EMERG_TOAST_CANCELED"
 msgid "Emergency canceled"
 msgstr "Emergenza annullata"
 
-#: core/ui/ui_app.c
+#: core/ui/ui_app.c core/ui/ui_menus.c
 msgctxt "HOME_WHY_CALL_BACK_DMR_ONLY"
 msgid "Call back: DMR only"
 msgstr "Richiama: solo DMR"
@@ -4713,6 +4713,11 @@ msgid "Disconnect"
 msgstr "Disconnetti"
 
 #: core/ui/ui_menus.c
+msgctxt "YSF_WX_ROOMS"
+msgid "Rooms"
+msgstr "Stanze"
+
+#: core/ui/ui_menus.c
 msgctxt "YSF_WX_STATUS"
 msgid "Status"
 msgstr "Stato"
@@ -4768,6 +4773,11 @@ msgid "TX refused"
 msgstr "TX rifiutata"
 
 #: core/ui/ui_menus.c
+msgctxt "YSF_WX_LISTED"
+msgid "Rooms listed"
+msgstr "Stanze ricevute"
+
+#: core/ui/ui_menus.c
 msgctxt "YSF_WX_ENTER_ID"
 msgid "Type the room's 5 digits"
 msgstr "Digita le 5 cifre della stanza"
@@ -4776,6 +4786,36 @@ msgstr "Digita le 5 cifre della stanza"
 msgctxt "YSF_WX_HINT"
 msgid "OK send  0-9 room  Back"
 msgstr "OK invia  0-9 stanza  Indietro"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_PREV_PAGE"
+msgid "Previous page"
+msgstr "Pagina precedente"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_NEXT_PAGE"
+msgid "Next page"
+msgstr "Pagina successiva"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_ASKING"
+msgid "Asking the node..."
+msgstr "Interrogo il nodo..."
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_NO_ROOMS"
+msgid "The node has no rooms"
+msgstr "Il nodo non ha stanze"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_PART_LOST"
+msgid "Part of the list was lost"
+msgstr "Parte della lista persa"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_ROOMS_HINT"
+msgid "OK connect  Back"
+msgstr "OK connetti  Indietro"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_WHY_FOREIGN"

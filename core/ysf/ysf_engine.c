@@ -262,6 +262,9 @@ static void on_frame(const ysf_rx_frame_t *f, void *ctx)
 	view_end(e);
 	if (f->fich.dt == YSF_DT_DATA_FR && e->hooks.rx_fr)
 		e->hooks.rx_fr(f, e->ctx);
+	// Half a Data FR frame (one DCH failed its CRC) is for rx_fr alone, as a frame with both bad is for nobody
+	if (f->fich.dt == YSF_DT_DATA_FR && f->fich.fi == YSF_FI_COMMUNICATION && f->dch_ok != 3)
+		return;
 	// A DG-ID the squelch does not take ends the call in hand: it is a
 	// different transmission, not a continuation of this one.
 	if (!wanted(e, &f->fich)) {

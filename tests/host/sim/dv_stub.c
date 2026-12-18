@@ -65,3 +65,4 @@ void dstarVoiceSetMicGate(dstar_voice_mic_gate_t gate) { (void)gate; }
 bool ysf_conv_save(uint16_t number, const channel_t *ch, const ysf_conv_t *conv) { (void)number; (void)ch; (void)conv; return false; }
 bool radio_req_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz) { (void)command; (void)room; (void)rx_hz; return false; }
 void radio_get_ysf_wx(radio_ysf_wx_view_t *out) { (void)out; }
+bool radio_get_ysf_wx_room(uint8_t i, ysf_wx_room_t *out) { (void)i; (void)out; return false; }

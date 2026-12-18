@@ -48,6 +48,7 @@ typedef enum {
 	SCR_SIG_CHAIN,			// Settings > Signaling tones: one event's five steps (arg = sig_event_t)
 	SCR_OOK, SCR_OOK_EDIT, SCR_OOK_CODE,	// Tools > OOK remote: memories, one memory, its code (CONFIG_OOK)
 	SCR_YSF_WX,			// WIRES-X: the node's rooms (Quick tile 3 in YSF, CONFIG_YSF)
+	SCR_YSF_WX_ROOMS,		// WIRES-X > Rooms: a page of the node's rooms, OK links one (CONFIG_YSF)
 #if CONFIG_BACKLIGHT_TEST
 	SCR_BL_TEST,			// Settings > Advanced > Backlight tests
 #endif

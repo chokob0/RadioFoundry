@@ -17,6 +17,7 @@
 #include <stdint.h>
 #include "config.h"
 #include "codeplug/codeplug.h"
+#include "ysf/ysf_wiresx.h"	// ysf_wx_room_t, for the UI services whatever is built
 
 #define RADIO_YSF_ON		0x01u
 #define RADIO_YSF_RX		0x02u	// a call is being received
@@ -28,6 +29,7 @@
 enum {
 	RADIO_WX_IDLE, RADIO_WX_WAITING, RADIO_WX_LINKED, RADIO_WX_UNLINKED,
 	RADIO_WX_BUSY, RADIO_WX_OFFLINE, RADIO_WX_TIMEOUT, RADIO_WX_REFUSED,
+	RADIO_WX_LISTED,	// a page of the node's rooms came (radio_get_ysf_wx_room)
 };
 
 // The node's last reply, for the WIRES-X screen (radio_get_ysf_wx)
@@ -36,6 +38,12 @@ typedef struct {
 	char node[11];
 	char name[17];
 	uint8_t state;		// RADIO_WX_*
+	uint8_t command;	// the last command sent (YSF_WX_*)
+	// The last page of rooms (RADIO_WX_LISTED, kept until the next list is asked for)
+	uint16_t list_total;	// rooms the node has
+	uint16_t list_start;	// the page's first room number (1-based)
+	uint8_t list_count;	// rows (radio_get_ysf_wx_room 0..list_count-1)
+	bool list_partial;	// part of the reply was lost
 } radio_ysf_wx_view_t;
 
 typedef struct {
@@ -52,7 +60,6 @@ typedef struct {
 #if CONFIG_YSF
 #include "radio/radio_air.h"
 #include "ysf/ysf_engine.h"
-#include "ysf/ysf_wiresx.h"
 
 // What YSF runs in (P25's idle memory where it is lent, radio_p25.c): the engine and the WIRES-X exchange
 typedef struct {
@@ -61,6 +68,7 @@ typedef struct {
 		radio_ysf_wx_view_t view;
 		ysf_wx_rx_t rx;
 		ysf_wx_reply_t reply;
+		ysf_wx_list_t list;		// the last page of rooms, the radio task's
 		uint32_t room, started_ms;
 		uint8_t unit[YSF_WX_UNIT], sequence, command;
 		volatile uint8_t expected;	// the reply awaited (YSF_WX_*), 0: none
@@ -85,15 +93,17 @@ bool radio_ysf_no_call(void);
 void radio_ysf_retuned(void);
 bool radio_ysf_poll(radio_ysf_view_t *v);
 
-// WIRES-X, radio task. stage: command (YSF_WX_*) to the node, room for a link; air_key then sends it as one Data FR
+// WIRES-X, radio task. stage: command (YSF_WX_*) to the node, room for a link (the 1-based start for a list); air_key then sends it as one Data FR
 // burst, a transmission of the radio's own. False: not running, no transmit, no callsign, or a reply still awaited
 bool radio_ysf_wx_stage(uint8_t command, uint32_t room, uint32_t now_ms);
 bool radio_ysf_wx_transmitting(void);
 void radio_ysf_wx_refused(void);
-// The node's reply taken, or none in 6 s
+// The node's reply taken, or none in 6 s after the burst (a list: 12 s)
 void radio_ysf_wx_tick(uint32_t now_ms);
 // The node's last reply (any task, under the radio view's lock: radio_get_ysf_wx)
 void radio_ysf_wx_snapshot(radio_ysf_wx_view_t *out);
+// Row i of the last page of rooms (same lock). False: no such row
+bool radio_ysf_wx_room(uint8_t i, ysf_wx_room_t *out);
 #endif
 
 #endif

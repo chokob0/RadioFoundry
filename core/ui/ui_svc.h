@@ -504,9 +504,11 @@ bool ui_svc_setting_set(uint8_t id, int32_t value);
 bool ui_svc_m17_call(bool dst, char out[10]);
 bool ui_svc_m17_set_call(bool dst, const char *cs);
 // WIRES-X on the YSF channel tuned to rx_hz (radio_req_ysf_wx): send command (YSF_WX_*: 1 find, 2 link to room,
-// 3 unlink); false when it couldn't be asked. info: the node's last answer (its state is also ui_view()->ysf.wx_state)
+// 3 unlink, 4 a page of rooms from the 1-based start room); false when it couldn't be asked. info: the node's last
+// answer (its state is also ui_view()->ysf.wx_state); room: row i of the last page of rooms
 bool ui_svc_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz);
 void ui_svc_ysf_wx_info(radio_ysf_wx_view_t *out);
+bool ui_svc_ysf_wx_room(uint8_t i, ysf_wx_room_t *out);
 // The digital voice modes' callsign (radio_callsign.h): Settings > its group, named by the modes that use it. Without
 // M17, ui_svc_m17_call and ui_svc_m17_set_call reach it (dst false only)
 #define UI_CALLSIGN_MENU	(CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF)

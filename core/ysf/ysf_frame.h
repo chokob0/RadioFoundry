@@ -154,6 +154,7 @@ typedef struct {
 typedef struct {
 	ysf_viterbi v;
 	uint8_t air[45], air2[45];
+	uint8_t ok;	// Data FR communication: bit 0 DCH-1, bit 1 DCH-2 passed its CRC (each decoded alone)
 } ysf_dch_work_t;
 bool ysf_frame_decode_dch_ws(const uint8_t frame[YSF_FRAME_BYTES], const ysf_fich *f, uint8_t dch[20],
 			     uint8_t *dch2_or_null, unsigned *dch_len_or_null, ysf_dch_work_t *w);

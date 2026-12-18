@@ -748,10 +748,12 @@ void radio_req_ook(const ook_mem_t *m);
 bool radio_req_pocsag_page(uint32_t ric, const char *text, uint32_t rx_hz);
 #endif
 #if CONFIG_YSF
-// WIRES-X: send command (YSF_WX_*, room for a link) to the node on the YSF channel tuned to rx_hz, as a data burst of
+// WIRES-X: send command (YSF_WX_*, room for a link, the 1-based start for a list) to the node on the YSF channel tuned to rx_hz, as a data burst of
 // the radio's own; its answer comes in the view (ysf.wx_state) and here. False: the request couldn't be posted
 bool radio_req_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz);
 void radio_get_ysf_wx(radio_ysf_wx_view_t *out);
+// Row i of the last page of rooms the node sent (radio_ysf_wx_view_t.list_count). False: no such row
+bool radio_get_ysf_wx_room(uint8_t i, ysf_wx_room_t *out);
 #endif
 void radio_req_reply_cancel(void);		// BACK on Home: end the DMR reply window
 // Talk to someone else for now (until the channel changes or radio_req_dmr_target_clear): a typed ID or talkgroup,

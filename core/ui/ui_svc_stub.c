@@ -244,4 +244,5 @@ WEAK bool ui_svc_m17_call(bool dst, char out[10]) { (void)dst; out[0] = 0; retur
 WEAK bool ui_svc_m17_set_call(bool dst, const char *cs) { (void)dst; (void)cs; return false; }
 WEAK bool ui_svc_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz) { (void)command; (void)room; (void)rx_hz; return false; }
 WEAK void ui_svc_ysf_wx_info(radio_ysf_wx_view_t *out) { memset(out, 0, sizeof *out); }
+WEAK bool ui_svc_ysf_wx_room(uint8_t i, ysf_wx_room_t *out) { (void)i; (void)out; return false; }
 WEAK bool ui_svc_setting_set(uint8_t id, int32_t value) { return ui_svc_ram_set(id, value); }

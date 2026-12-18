@@ -694,7 +694,7 @@ msgctxt "EMERG_TOAST_CANCELED"
 msgid "Emergency canceled"
 msgstr "紧急呼叫已取消"
 
-#: core/ui/ui_app.c
+#: core/ui/ui_app.c core/ui/ui_menus.c
 msgctxt "HOME_WHY_CALL_BACK_DMR_ONLY"
 msgid "Call back: DMR only"
 msgstr "回呼：仅 DMR"
@@ -4715,6 +4715,11 @@ msgid "Disconnect"
 msgstr "断开"
 
 #: core/ui/ui_menus.c
+msgctxt "YSF_WX_ROOMS"
+msgid "Rooms"
+msgstr "聊天室"
+
+#: core/ui/ui_menus.c
 msgctxt "YSF_WX_STATUS"
 msgid "Status"
 msgstr "状态"
@@ -4770,6 +4775,11 @@ msgid "TX refused"
 msgstr "拒绝发射"
 
 #: core/ui/ui_menus.c
+msgctxt "YSF_WX_LISTED"
+msgid "Rooms listed"
+msgstr "已收到聊天室"
+
+#: core/ui/ui_menus.c
 msgctxt "YSF_WX_ENTER_ID"
 msgid "Type the room's 5 digits"
 msgstr "输入聊天室的5位数字"
@@ -4778,6 +4788,36 @@ msgstr "输入聊天室的5位数字"
 msgctxt "YSF_WX_HINT"
 msgid "OK send  0-9 room  Back"
 msgstr "OK 发送  0-9 聊天室  返回"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_PREV_PAGE"
+msgid "Previous page"
+msgstr "上一页"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_NEXT_PAGE"
+msgid "Next page"
+msgstr "下一页"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_ASKING"
+msgid "Asking the node..."
+msgstr "正在询问节点..."
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_NO_ROOMS"
+msgid "The node has no rooms"
+msgstr "节点无聊天室"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_PART_LOST"
+msgid "Part of the list was lost"
+msgstr "列表不全"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_ROOMS_HINT"
+msgid "OK connect  Back"
+msgstr "OK 连接  返回"
 
 #: core/ui/ui_ook.c
 msgctxt "OOK_WHY_FOREIGN"

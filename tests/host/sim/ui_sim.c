@@ -971,12 +971,24 @@ bool ysf_conv_load(uint16_t number, const channel_t *ch, ysf_conv_cfg_t *out)
 		out->conv = sim_air(number)->ysf;
 	return true;
 }
-// WIRES-X (ui_svc_ysf_wx): every command is answered at once, a link with the room asked for
+// WIRES-X (ui_svc_ysf_wx): every command is answered at once, a link with the room asked for, a list from a node
+// with SIM_WX_ROOMS rooms (room n is 2000n, "SIM ROOM n", n % 7 users)
+#define SIM_WX_ROOMS	45u
 static radio_view_t view;
 static radio_ysf_wx_view_t sim_wx;
 bool ui_svc_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz)
 {
 	(void)rx_hz;
+	sim_wx.command = command;
+	if (command == YSF_WX_ALL) {
+		sim_wx.state = RADIO_WX_LISTED;
+		sim_wx.list_total = SIM_WX_ROOMS;
+		sim_wx.list_start = (uint16_t)room;
+		sim_wx.list_count = room > SIM_WX_ROOMS ? 0 :
+			(uint8_t)(SIM_WX_ROOMS - room + 1 < YSF_WX_PAGE ? SIM_WX_ROOMS - room + 1 : YSF_WX_PAGE);
+		view.ysf.wx_state = sim_wx.state;
+		return true;
+	}
 	sim_wx.node_id = 12345;
 	strcpy(sim_wx.node, "EA3NODE");
 	sim_wx.room = command == YSF_WX_LINK ? room : 0;
@@ -987,6 +999,16 @@ bool ui_svc_ysf_wx(uint8_t command, uint32_t room, uint32_t rx_hz)
 	return true;
 }
 void ui_svc_ysf_wx_info(radio_ysf_wx_view_t *out) { *out = sim_wx; }
+bool ui_svc_ysf_wx_room(uint8_t i, ysf_wx_room_t *out)
+{
+	if (sim_wx.state != RADIO_WX_LISTED || i >= sim_wx.list_count)
+		return false;
+	unsigned n = sim_wx.list_start + i;
+	out->id = 20000u + n;
+	out->users = (uint16_t)(n % 7u);
+	snprintf(out->name, sizeof out->name, "SIM ROOM %u", n);
+	return true;
+}
 #endif
 
 // Zones the zone editor wrote (ui_svc_zone_edit, the real zone_edit.c on these fakes): once one is written, every

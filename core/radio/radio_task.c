@@ -852,6 +852,16 @@ void radio_get_ysf_wx(radio_ysf_wx_view_t *out)
 	radio_ysf_wx_snapshot(out);
 	xSemaphoreGive(view_lock);
 }
+
+bool radio_get_ysf_wx_room(uint8_t i, ysf_wx_room_t *out)
+{
+	if (view_lock == NULL)
+		return false;
+	xSemaphoreTake(view_lock, portMAX_DELAY);
+	bool ok = radio_ysf_wx_room(i, out);
+	xSemaphoreGive(view_lock);
+	return ok;
+}
 #endif
 
 #if CONFIG_AIR_RAW

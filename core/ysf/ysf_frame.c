@@ -607,8 +607,11 @@ bool ysf_frame_decode_dch_ws(const uint8_t frame[YSF_FRAME_BYTES], const ysf_fic
 			memcpy(air + 9 * b, payload + 18 * b, 9);
 			memcpy(air2 + 9 * b, payload + 18 * b + 9, 9);
 		}
-		ok = dch_decode(air, 20, ysf_interleave_9_20, 180, dch, &w->v);
-		if (ok && dch2_or_null != NULL) ok = dch_decode(air2, 20, ysf_interleave_9_20, 180, dch2_or_null, &w->v);
+		// Each half has its own CRC: one bad half leaves the other's data good (a WIRES-X reply keeps it)
+		w->ok = dch_decode(air, 20, ysf_interleave_9_20, 180, dch, &w->v) ? 1u : 0u;
+		if (dch2_or_null != NULL && dch_decode(air2, 20, ysf_interleave_9_20, 180, dch2_or_null, &w->v))
+			w->ok |= 2u;
+		ok = (w->ok & 1u) && (dch2_or_null == NULL || (w->ok & 2u));
 		dch_len = 20;
 	} else {
 		for (unsigned b = 0; b < YSF_BLOCKS; b++) memcpy(air + 9 * b, payload + 18 * b, 9);

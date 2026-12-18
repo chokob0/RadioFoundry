@@ -32,6 +32,8 @@ typedef struct {
 	uint8_t dch2[20];	// second DCH (CSD2 / Data FR DCH-2), zeros when none
 	unsigned dch_len;	// first DCH length in bytes: 20, 10 or 0 (absent or failed CRC)
 	bool header_dch2_valid;	// header/terminator CSD2 passed its own CRC
+	uint8_t dch_ok;		// Data FR communication: bit 0 dch, bit 1 dch2 passed its CRC; with one bad,
+				// dch_len is 0 and only rx_fr hooks see the frame (ysf_engine.h)
 	uint8_t voice[YSF_BLOCKS][18];	// voice bytes per 20 ms block (communication frames only;
 					// header/terminator frames carry DCHs there instead, voice_len 0)
 	uint8_t voice_first; // first voice block (three slots hold the VW sub-header and reserved data)

@@ -175,15 +175,13 @@ static void wx_frame(const ysf_rx_frame_t *f, void *ctx)
 	uint8_t expected = mem->wx.expected;
 
 	(void)ctx;
-	if (f == NULL || expected == 0 ||
-	    (f->fich.sc != 0 && f->fich.sc != eng->cfg.rx_dgid && f->fich.sc != eng->cfg.tx_dgid)) {
-		mem->wx.rx.next = 0;
+	if (expected == 0 || mem->wx.ready)
 		return;
-	}
-	if (mem->wx.ready)
+	// A node answers on any DG-ID: a channel listening to DG-ID 0 takes them all, one with its own DG-ID that one
+	// or the DG-ID it sends on (a split channel)
+	if (f != NULL && eng->cfg.rx_dgid != 0 && f->fich.sc != eng->cfg.rx_dgid && f->fich.sc != eng->cfg.tx_dgid)
 		return;
-	if (ysf_wx_rx_frame(&mem->wx.rx, f, &mem->wx.reply) &&
-	    mem->wx.reply.command == (expected == YSF_WX_DX ? YSF_WX_DX : YSF_WX_LINK)) {
+	if (ysf_wx_rx_frame(&mem->wx.rx, f)) {
 		__atomic_thread_fence(__ATOMIC_RELEASE);
 		mem->wx.ready = true;
 	}
@@ -197,14 +195,22 @@ bool radio_ysf_wx_stage(uint8_t command, uint32_t room, uint32_t now_ms)
 	ysf_identity_t id;
 	ysf_identity_load(&id);
 	src_ok = callsigns(&id, &eng->cfg);
-	if (!src_ok || !ysf_wx_request(command, room, mem->wx.sequence, mem->wx.unit))
+	if (!src_ok || !ysf_wx_request(command, room, &mem->wx.sequence, mem->wx.unit))
 		return false;
 	mem->wx.sequence++;
 	mem->wx.command = command;
+	mem->wx.view.command = command;
 	mem->wx.room = room;
 	mem->wx.started_ms = now_ms;
 	mem->wx.view.state = RADIO_WX_WAITING;
+	if (command == YSF_WX_ALL) {
+		mem->wx.view.list_count = 0;	// the rows go first: a reader takes count before a row
+		mem->wx.view.list_partial = false;
+		mem->wx.view.list_start = (uint16_t)room;
+	}
 	mem->wx.staged = true;
+	// Half duplex: anything assembled before this command is not its reply (expected is 0: the provider is out)
+	ysf_wx_rx_reset(&mem->wx.rx);
 	mem->wx.ready = false;
 	return true;
 }
@@ -223,31 +229,77 @@ void radio_ysf_wx_refused(void)
 	mem->wx.expected = 0;
 }
 
+static void wx_show_reply(const ysf_wx_reply_t *r)
+{
+	static const uint8_t states[] = {
+		[YSF_WX_OFFLINE] = RADIO_WX_OFFLINE, [YSF_WX_BUSY] = RADIO_WX_BUSY,
+		[YSF_WX_UNLINKED] = RADIO_WX_UNLINKED, [YSF_WX_LINKED] = RADIO_WX_LINKED,
+	};
+
+	memcpy(mem->wx.view.node, r->node, sizeof mem->wx.view.node);
+	memcpy(mem->wx.view.name, r->name, sizeof mem->wx.view.name);
+	mem->wx.view.node_id = r->node_id;
+	mem->wx.view.room = r->room;
+	mem->wx.view.state = states[r->status];
+	mem->wx.expected = 0;
+}
+
+// The reply in hand against the command sent: true when it settles the command
+static bool wx_take(uint8_t command)
+{
+	uint8_t kind = ysf_wx_rx_kind(&mem->wx.rx);
+
+	if (command == YSF_WX_ALL) {
+		if (kind != YSF_WX_ALL || !ysf_wx_parse_list(&mem->wx.rx, &mem->wx.list))
+			return false;
+		mem->wx.view.list_total = mem->wx.list.total;
+		mem->wx.view.list_partial = mem->wx.list.partial;
+		__atomic_thread_fence(__ATOMIC_RELEASE);
+		mem->wx.view.list_count = mem->wx.list.count;
+		mem->wx.view.state = RADIO_WX_LISTED;
+		mem->wx.expected = 0;
+		return true;
+	}
+	ysf_wx_reply_t *r = &mem->wx.reply;
+	if ((kind != YSF_WX_DX && kind != YSF_WX_LINK) || !ysf_wx_parse_reply(&mem->wx.rx, r))
+		return false;
+	if (command == YSF_WX_DX) {
+		if (kind != YSF_WX_DX)
+			return false;
+		wx_show_reply(r);
+		return true;
+	}
+	// A connect or disconnect: the node may answer with its DX status instead of the ACK (lyra's
+	// wiresx-status-confirmation). Only a status that agrees with the command settles it; a link answered with
+	// another room, or an unlink with "linked", is the node's old state: wait on
+	if (r->status == YSF_WX_LINKED && (command == YSF_WX_UNLINK || mem->wx.room != r->room))
+		return false;
+	if (command == YSF_WX_UNLINK && kind == YSF_WX_DX && r->status != YSF_WX_UNLINKED)
+		return false;
+	wx_show_reply(r);
+	return true;
+}
+
 void radio_ysf_wx_tick(uint32_t now_ms)
 {
-	if (eng == NULL || mem->wx.view.state != RADIO_WX_WAITING || mem->wx.transmitting)
+	if (eng == NULL || mem->wx.view.state != RADIO_WX_WAITING)
 		return;
+	if (mem->wx.staged || mem->wx.transmitting) {
+		// The node's time runs from the end of the burst: a long lead takes nothing off it
+		mem->wx.started_ms = now_ms;
+		return;
+	}
 	if (mem->wx.ready) {
-		static const uint8_t states[] = {
-			[YSF_WX_OFFLINE] = RADIO_WX_OFFLINE, [YSF_WX_BUSY] = RADIO_WX_BUSY,
-			[YSF_WX_UNLINKED] = RADIO_WX_UNLINKED, [YSF_WX_LINKED] = RADIO_WX_LINKED,
-		};
-		uint8_t command = mem->wx.expected, status = mem->wx.reply.status;
-
 		__atomic_thread_fence(__ATOMIC_ACQUIRE);
-		// A link answered with another room, or an unlink with "linked", is the node's old state: wait on
-		if (status != YSF_WX_LINKED ||
-		    (command != YSF_WX_UNLINK && (command != YSF_WX_LINK || mem->wx.room == mem->wx.reply.room))) {
-			memcpy(mem->wx.view.node, mem->wx.reply.node, sizeof mem->wx.view.node);
-			memcpy(mem->wx.view.name, mem->wx.reply.name, sizeof mem->wx.view.name);
-			mem->wx.view.node_id = mem->wx.reply.node_id;
-			mem->wx.view.room = mem->wx.reply.room;
-			mem->wx.view.state = states[status];
-			mem->wx.expected = 0;
+		if (!wx_take(mem->wx.expected)) {
+			// Not the reply awaited, or broken: listen for the next one
+			ysf_wx_rx_reset(&mem->wx.rx);
 		}
+		__atomic_thread_fence(__ATOMIC_RELEASE);
 		mem->wx.ready = false;
 	}
-	if (mem->wx.view.state == RADIO_WX_WAITING && now_ms - mem->wx.started_ms >= 6000u) {
+	uint32_t wait = mem->wx.command == YSF_WX_ALL ? 12000u : 6000u;
+	if (mem->wx.view.state == RADIO_WX_WAITING && now_ms - mem->wx.started_ms >= wait) {
 		mem->wx.view.state = RADIO_WX_TIMEOUT;
 		mem->wx.expected = 0;
 	}
@@ -261,6 +313,16 @@ void radio_ysf_wx_snapshot(radio_ysf_wx_view_t *out)
 	*out = mem->wx.view;
 	out->node[sizeof out->node - 1] = 0;
 	out->name[sizeof out->name - 1] = 0;
+}
+
+bool radio_ysf_wx_room(uint8_t i, ysf_wx_room_t *out)
+{
+	if (eng == NULL || i >= mem->wx.view.list_count || i >= YSF_WX_PAGE)
+		return false;
+	__atomic_thread_fence(__ATOMIC_ACQUIRE);
+	*out = mem->wx.list.room[i];
+	out->name[sizeof out->name - 1] = 0;
+	return true;
 }
 
 static const ysf_engine_hooks_t voice_hooks = {

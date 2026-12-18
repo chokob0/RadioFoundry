@@ -649,4 +649,9 @@ void ui_svc_ysf_wx_info(radio_ysf_wx_view_t *out)
 {
 	radio_get_ysf_wx(out);
 }
+
+bool ui_svc_ysf_wx_room(uint8_t i, ysf_wx_room_t *out)
+{
+	return radio_get_ysf_wx_room(i, out);
+}
 #endif

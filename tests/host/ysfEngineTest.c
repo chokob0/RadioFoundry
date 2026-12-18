@@ -631,20 +631,132 @@ static void testVW(bool narrow)
 	ysf_engine_end(&r[1].e);
 }
 
+// A node's reply on the air as YSFGateway lays it out (CWiresX::createReply): the data padded to blocks (a 0x00
+// filler opens each block after the first), FN0 of a block carries no data, FN1 one unit in DCH-2, FN2..7 two. Each
+// frame goes to the assembler; drop_frame (bn * 8 + fn) is lost, drop_half (bn * 8 + fn, bit 7: DCH-1, else DCH-2)
+// loses one half
+static bool wx_feed(ysf_wx_rx_t *rx, const uint8_t *msg, unsigned len, int drop_frame, int drop_half)
+{
+	static uint8_t data[1100];
+	unsigned bt = 0, ft;
+
+	memcpy(data, msg, len);
+	if (len > 260)
+		bt = 1 + (len - 260) / 259;
+	unsigned total = len + bt;
+	total = total > 20 ? ((total - 20 + 39) / 40) * 40 + 20 : 20;
+	memset(data + len, 0, total - len);
+	ysf_rx_frame_t f = { .fich = { .fi = YSF_FI_HEADER, .dt = YSF_DT_DATA_FR, .bt = (uint8_t)bt, .ft = 7 },
+			     .dch_len = 20, .dch_ok = 3 };
+	bool ended = ysf_wx_rx_frame(rx, &f);
+	unsigned off = 0, fn = 0, bn = 0;
+
+	f.fich.fi = YSF_FI_COMMUNICATION;
+	ft = 7;
+	while (off < total) {
+		unsigned left = total - off;
+		if (fn == 0)
+			ft = left > 220 ? 7 : left > 180 ? 6 : left > 140 ? 5 : left > 100 ? 4 : left > 60 ? 3 :
+			     left > 20 ? 2 : 1;
+		memset(f.dch, 0, 20);
+		memset(f.dch2, 0, 20);
+		if (fn == 1) {
+			if (bn == 0) {
+				memcpy(f.dch2, data + off, 20);
+				off += 20;
+			} else {
+				memcpy(f.dch2 + 1, data + off, 19);
+				off += 19;
+			}
+		} else if (fn > 1) {
+			memcpy(f.dch, data + off, 20);
+			memcpy(f.dch2, data + off + 20, 20);
+			off += 40;
+		}
+		f.fich.fn = (uint8_t)fn;
+		f.fich.ft = (uint8_t)ft;
+		f.fich.bn = (uint8_t)bn;
+		f.dch_ok = 3;
+		f.dch_len = 20;
+		int id = (int)(bn * 8 + fn);
+		if (id == (drop_half & 0x7f))
+			f.dch_ok = (drop_half & 0x80) ? 2 : 1;
+		if (f.dch_ok != 3)
+			f.dch_len = 0;
+		if (id != drop_frame)
+			ended |= ysf_wx_rx_frame(rx, &f);
+		if (++fn >= 8) {
+			fn = 0;
+			bn++;
+		}
+	}
+	f.fich.fi = YSF_FI_TERMINATOR;
+	ended |= ysf_wx_rx_frame(rx, &f);
+	return ended;
+}
+
+static uint8_t wx_sum(const uint8_t *d, unsigned n)
+{
+	uint8_t s = 0;
+
+	while (n--)
+		s += *d++;
+	return s;
+}
+
+// YSFGateway's sendAllReply for n_rooms rooms from start (1-based)
+static unsigned wx_all_reply(uint8_t *data, unsigned total, unsigned start)
+{
+	unsigned n = total - (start - 1) < 20 ? total - (start - 1) : 20, off = 29;
+
+	memset(data, 0, 1100);
+	memcpy(data, "\x07\x5d\x46\x5f\x26" "21" "54321" "EA3NODE   ", 22);
+	snprintf((char *)data + 22, 7, "%03u%03u", 20u, total);
+	data[28] = 0x0d;
+	for (unsigned j = 0; j < n; j++, off += 50) {
+		char row[51];
+		snprintf(row, sizeof row, "5%05u%-16.16s%03u%10s%-14.14s", 10000 + start + j, "ROOM", (start + j) % 9,
+			 "", "DESC");
+		memcpy(data + off, row, 49);
+		data[off + 6 + 4] = (uint8_t)('A' + (start + j) % 26);	// "ROOMx": a name of its own
+		data[off + 49] = 0x0d;
+	}
+	for (unsigned i = 0; off + i < 1029; i++)
+		data[off + i] = (i % 50 == 49) ? 0x0d : 0x20;
+	data[1029] = 0x03;
+	data[1030] = wx_sum(data, 1030);
+	return 1031;
+}
+
 static void testWiresX(void)
 {
 	static const uint8_t expected[] = { 1, 0x5d, 0x23, 0x5f, ' ', '1', '2', '3', '4', '5', 3, 2 };
-	uint8_t command[YSF_WX_UNIT];
-	CHECK(ysf_wx_request(YSF_WX_LINK, 12345, 1, command) &&
-	      memcmp(command, expected, sizeof(expected)) == 0, "WIRES-X known connect packet");
-	CHECK(!ysf_wx_request(YSF_WX_LINK, 100000, 0, command), "WIRES-X rejects a six-digit room");
-	CHECK(ysf_wx_request(YSF_WX_LINK, 14, 3, command) &&
+	uint8_t command[YSF_WX_UNIT], serial = 1;
+	CHECK(ysf_wx_request(YSF_WX_LINK, 12345, &serial, command) &&
+	      memcmp(command, expected, sizeof(expected)) == 0 && serial == 1, "WIRES-X known connect packet");
+	CHECK(!ysf_wx_request(YSF_WX_LINK, 100000, &serial, command), "WIRES-X rejects a six-digit room");
+	serial = 3;
+	CHECK(ysf_wx_request(YSF_WX_LINK, 14, &serial, command) &&
 	      memcmp(command + 5, "00014", 5) == 0, "WIRES-X preserves leading zeroes");
-	CHECK(ysf_wx_request(YSF_WX_UNLINK, 0, 0, command) && command[2] == 0x2a &&
+	serial = 0;
+	CHECK(ysf_wx_request(YSF_WX_UNLINK, 0, &serial, command) && command[2] == 0x2a &&
 	      command[4] == 3 && command[5] == 0xe9, "WIRES-X disconnect packet");
-	CHECK(ysf_wx_request(YSF_WX_DX, 0, 0, command) && command[2] == 0x71 &&
+	serial = 0;
+	CHECK(ysf_wx_request(YSF_WX_DX, 0, &serial, command) && command[2] == 0x71 &&
 	      command[4] == 3 && command[5] == 0x30, "WIRES-X discovery packet");
+	// 0x5d + 0x71 + 0x5f + 3 = 0x130: serial 0xd3 gives a checksum of 3, the end marker
+	serial = 0xd3;
+	CHECK(ysf_wx_request(YSF_WX_DX, 0, &serial, command) && serial == 0xd4 && command[0] == 0xd4 &&
+	      command[5] != 3, "WIRES-X skips a serial whose checksum equals ETX");
+	serial = 9;
+	CHECK(ysf_wx_request(YSF_WX_ALL, 21, &serial, command) &&
+	      memcmp(command, "\x09\x5d\x66\x5f" " 01021     \x03", 16) == 0 && command[16] == wx_sum(command, 16),
+	      "WIRES-X room list packet (ALL from room 21)");
+	CHECK(!ysf_wx_request(YSF_WX_ALL, 0, &serial, command) && !ysf_wx_request(YSF_WX_ALL, 1000, &serial, command),
+	      "WIRES-X list start is 1..999");
 
+	serial = 1;
+	ysf_wx_request(YSF_WX_LINK, 12345, &serial, command);
 	ysf_engine_cfg_t cfg = base_cfg(YSF_DT_VD_MODE2, false);
 	cfg.silence = NULL;  // A Data FR burst needs no speech frames.
 	begin(0, &cfg, &hooks);
@@ -652,58 +764,85 @@ static void testWiresX(void)
 	CHECK(ysf_engine_tx_prepare_data(&r[0].e, command), "prepare Data FR without a vocoder");
 	prov[0].keyed = true;
 	CHECK(ysf_engine_tx_go(&r[0].e), "start Data FR");
-	for (unsigned i = 0; i < 60 && prov[0].on; i++) {
+	for (unsigned i = 0; i < 80 && prov[0].on; i++) {
 		step(0);
 		step(1);
 	}
+	// The header goes out 10 times (YSF_DATA_LEAD_HEADERS, the hotspot's mode scan), then two communication
+	// frames and the terminator
 	CHECK(ysf_engine_tx_state(&r[0].e) == AIR_TX_DONE &&
-	      prov[0].sent_syms == 4 * YSF_FRAME_DIBITS && !prov[0].underruns,
-	      "Data FR finishes after header, two communications, and terminator");
-	CHECK(r[1].starts == 1 && r[1].ends == 1 && r[1].call.fich.dt == YSF_DT_DATA_FR &&
+	      prov[0].sent_syms == 13 * YSF_FRAME_DIBITS && !prov[0].underruns,
+	      "Data FR finishes after the headers, two communications, and terminator");
+	CHECK(r[1].ends >= 1 && r[1].call.fich.dt == YSF_DT_DATA_FR &&
 	      r[1].call.fich.ft == 1 && r[1].call.fich.fn == 2 && !r[1].nvoice &&
-	      r[1].ndata == 1 && memcmp(r[1].data[0], command, sizeof(command)) == 0,
+	      r[1].ndata >= 1 && memcmp(r[1].data[r[1].ndata - 1], command, sizeof(command)) == 0,
 	      "WIRES-X payload and FICH survive the RF engine");
 	ysf_engine_tx_clear(&r[0].e);
 	CHECK(!ysf_engine_tx_prepare(&r[0].e), "voice still requires its codec after the Data FR burst");
 	ysf_engine_end(&r[0].e);
 	ysf_engine_end(&r[1].e);
 
-	ysf_wx_rx_t rx = {0};
+	// A connect reply: one block, FT 3
+	static ysf_wx_rx_t rx;
 	ysf_wx_reply_t reply;
-	uint8_t payload[100];
+	uint8_t payload[91];
 	memset(payload, ' ', sizeof(payload));
 	memcpy(payload, "\x00\x5d\x41\x5f\x26" "01234NODE-1    ", 20);
 	payload[35] = '3';
 	memcpy(payload + 36, "00014GB-HUBNET", 14);
 	payload[89] = 3;
-	payload[90] = 0;
-	for (unsigned i = 0; i < 90; i++)
-		payload[90] += payload[i];
-	ysf_rx_frame_t f = { .fich = { .fi = YSF_FI_COMMUNICATION, .dt = YSF_DT_DATA_FR, .ft = 3, .fn = 1 },
-			     .dch_len = 20 };
-	memcpy(f.dch2, payload, 20);
-	CHECK(!ysf_wx_rx_frame(&rx, &f, &reply), "WIRES-X waits for the rest of the reply");
-	f.fich.fn = 3;
-	CHECK(!ysf_wx_rx_frame(&rx, &f, &reply), "WIRES-X discards a reply with a missing frame");
-	f.fich.fn = 1;
-	ysf_wx_rx_frame(&rx, &f, &reply);
-	for (unsigned i = 2; i <= 3; i++) {
-		f.fich.fn = (uint8_t)i;
-		memcpy(f.dch, payload + 20 + (i - 2) * 40, 20);
-		memcpy(f.dch2, payload + 40 + (i - 2) * 40, 20);
-		bool got = ysf_wx_rx_frame(&rx, &f, &reply);
-		CHECK(got == (i == 3), "WIRES-X completes only at FT");
-	}
+	payload[90] = wx_sum(payload, 90);
+	ysf_wx_rx_reset(&rx);
+	CHECK(wx_feed(&rx, payload, sizeof payload, -1, -1) && ysf_wx_rx_complete(&rx) &&
+	      ysf_wx_rx_kind(&rx) == YSF_WX_LINK && ysf_wx_parse_reply(&rx, &reply), "WIRES-X takes a whole reply");
 	CHECK(reply.command == YSF_WX_LINK && reply.status == YSF_WX_LINKED && reply.room == 14 &&
 	      !strcmp(reply.node, "NODE-1") && !strcmp(reply.name, "GB-HUBNET"), "WIRES-X parses the reply");
+	ysf_wx_rx_reset(&rx);
+	wx_feed(&rx, payload, sizeof payload, 2, -1);
+	CHECK(!ysf_wx_rx_complete(&rx) && !ysf_wx_parse_reply(&rx, &reply), "WIRES-X discards a reply with a missing frame");
+	ysf_wx_rx_reset(&rx);
+	wx_feed(&rx, payload, sizeof payload, -1, 0x80 | 2);
+	CHECK(!ysf_wx_parse_reply(&rx, &reply), "WIRES-X discards a reply with a missing half");
+	ysf_wx_rx_reset(&rx);
+	CHECK(wx_feed(&rx, payload, sizeof payload, -1, 0x80 | 1) && ysf_wx_parse_reply(&rx, &reply) &&
+	      reply.room == 14, "WIRES-X keeps a reply whose FN1 lost only CSD3");
 	payload[90] ^= 1;
-	for (unsigned i = 1; i <= 3; i++) {
-		f.fich.fn = (uint8_t)i;
-		memcpy(f.dch2, payload + (i - 1) * 40, 20);
-		if (i > 1)
-			memcpy(f.dch, payload + (i - 1) * 40 - 20, 20);
-		CHECK(!ysf_wx_rx_frame(&rx, &f, &reply), "WIRES-X discards a bad checksum");
-	}
+	ysf_wx_rx_reset(&rx);
+	wx_feed(&rx, payload, sizeof payload, -1, -1);
+	CHECK(!ysf_wx_parse_reply(&rx, &reply), "WIRES-X discards a bad checksum");
+
+	// A list: 1031 bytes, four blocks
+	static uint8_t all[1100];
+	static ysf_wx_list_t list;
+	unsigned n = wx_all_reply(all, 45, 21);
+	ysf_wx_rx_reset(&rx);
+	CHECK(wx_feed(&rx, all, n, -1, -1) && rx.bt == 3 && ysf_wx_rx_complete(&rx) &&
+	      ysf_wx_rx_kind(&rx) == YSF_WX_ALL, "WIRES-X assembles a four-block list");
+	CHECK(ysf_wx_parse_list(&rx, &list) && list.total == 45 && list.count == 20 && !list.partial &&
+	      list.room[0].id == 10021 && list.room[19].id == 10040 && !strcmp(list.room[0].name, "ROOMV") &&
+	      list.room[0].users == 21 % 9, "WIRES-X parses a page of rooms");
+	n = wx_all_reply(all, 45, 41);
+	ysf_wx_rx_reset(&rx);
+	wx_feed(&rx, all, n, -1, -1);
+	CHECK(ysf_wx_parse_list(&rx, &list) && list.count == 5 && list.room[4].id == 10045 && !list.partial,
+	      "WIRES-X parses the last, short page");
+	n = wx_all_reply(all, 0, 1);
+	ysf_wx_rx_reset(&rx);
+	wx_feed(&rx, all, n, -1, -1);
+	CHECK(ysf_wx_parse_list(&rx, &list) && list.count == 0 && list.total == 0, "WIRES-X: a node with no rooms");
+	// Block 1 FN4 lost: bytes 260+19+80.. 260+19+120 (rows 6 and 7 of the page) go, the rest stay
+	n = wx_all_reply(all, 45, 1);
+	ysf_wx_rx_reset(&rx);
+	wx_feed(&rx, all, n, 8 + 4, -1);
+	CHECK(ysf_wx_parse_list(&rx, &list) && list.partial && list.count == 18 && list.room[0].id == 10001 &&
+	      list.room[6].id == 10009 && list.room[17].id == 10020, "WIRES-X keeps the rows a lost frame spares");
+	ysf_wx_rx_reset(&rx);
+	wx_feed(&rx, all, n, 1, -1);
+	CHECK(!ysf_wx_parse_list(&rx, &list), "WIRES-X: a list without its head is no list");
+	// The last block lost entirely: the radio still shows what came, as partial
+	ysf_wx_rx_reset(&rx);
+	CHECK(wx_feed(&rx, all, n, 3 * 8 + 1, -1) && ysf_wx_parse_list(&rx, &list) && list.partial,
+	      "WIRES-X: a lost frame in the last block marks the list partial");
 }
 
 // Replay MSB-first packed AMBE parameters through the firmware's TX engine.

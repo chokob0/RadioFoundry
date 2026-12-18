@@ -8501,7 +8501,7 @@ static const ui_scr_def_t cpf_screen = {
 #if CONFIG_YSF
 // ======================= WIRES-X (lyra's screen): the node's rooms, from Quick tile 3 in YSF =======================
 // Each command goes out as a short data burst of the radio's own; the node's answer fills Status, Node and Room
-enum { WX_FIND, WX_LINK, WX_UNLINK, WX_STATUS, WX_NODE, WX_ROOM, WX_ROWS };
+enum { WX_FIND, WX_LINK, WX_UNLINK, WX_ROOMS, WX_STATUS, WX_NODE, WX_ROOM, WX_ROWS };
 
 static uint32_t wx_id;		// the room typed so far
 static uint8_t wx_digits;
@@ -8523,7 +8523,7 @@ static void wx_item(uint16_t i, ui_item_t *it)
 {
 	static const tr_id_t labels[] = {
 		TRN(YSF_WX_FIND, "Find node"), TRN(YSF_WX_CONNECT, "Connect to room"),
-		TRN(YSF_WX_DISCONNECT, "Disconnect"), TRN(YSF_WX_STATUS, "Status"),
+		TRN(YSF_WX_DISCONNECT, "Disconnect"), TRN(YSF_WX_ROOMS, "Rooms"), TRN(YSF_WX_STATUS, "Status"),
 		TRN(YSF_WX_NODE, "Node"), TRN(YSF_WX_ROOM, "Room"),
 	};
 	static const tr_id_t states[] = {
@@ -8531,6 +8531,7 @@ static void wx_item(uint16_t i, ui_item_t *it)
 		[RADIO_WX_LINKED] = TRN(YSF_WX_LINKED, "Connected"), [RADIO_WX_UNLINKED] = TRN(YSF_WX_UNLINKED, "Disconnected"),
 		[RADIO_WX_BUSY] = TRN(YSF_WX_BUSY, "Node busy"), [RADIO_WX_OFFLINE] = TRN(YSF_WX_OFFLINE, "Unavailable"),
 		[RADIO_WX_TIMEOUT] = TRN(YSF_WX_NO_REPLY, "No reply"), [RADIO_WX_REFUSED] = TRN(YSF_WX_REFUSED, "TX refused"),
+		[RADIO_WX_LISTED] = TRN(YSF_WX_LISTED, "Rooms listed"),
 	};
 	uint8_t state = ui_view()->ysf.wx_state;
 	sbuf_t b;
@@ -8577,6 +8578,14 @@ static void wx_select(uint16_t i, bool hold)
 		}
 		wx_edit = false;
 	}
+	if (i == WX_ROOMS) {
+		// The first page; the list screen asks for the others
+		if (!ui_svc_ysf_wx(YSF_WX_ALL, 1, ui_view()->ch.rx_hz))
+			ui_toast(TR(YSF_WX_REFUSED, "TX refused"));
+		else
+			ui_push(SCR_YSF_WX_ROOMS, 0);
+		return;
+	}
 	uint8_t command = i == WX_FIND ? YSF_WX_DX : i == WX_LINK ? YSF_WX_LINK : YSF_WX_UNLINK;
 	if (!ui_svc_ysf_wx(command, i == WX_LINK ? wx_id : 0, ui_view()->ch.rx_hz))
 		ui_toast(TR(YSF_WX_REFUSED, "TX refused"));
@@ -8622,11 +8631,155 @@ static const ui_scr_def_t wx_screen = {
 	.hint = TRN(YSF_WX_HINT, "OK send  0-9 room  Back"), .count = wx_count, .item = wx_item,
 	.enter = wx_enter, .select = wx_select, .key = wx_key,
 };
+
+// ── WIRES-X > Rooms: a page of up to YSF_WX_PAGE rooms as the node sent it (its own order). Previous / Next page
+// rows ask the node again; OK on a room links it and goes back to WIRES-X, where the node's answer shows ──
+static bool wx_listed(radio_ysf_wx_view_t *info)
+{
+	ui_svc_ysf_wx_info(info);
+	return info->command == YSF_WX_ALL && info->state == RADIO_WX_LISTED;
+}
+
+static bool wx_has_prev(const radio_ysf_wx_view_t *info)
+{
+	return info->list_start > 1;
+}
+
+static bool wx_has_next(const radio_ysf_wx_view_t *info)
+{
+	return (uint32_t)info->list_start + YSF_WX_PAGE <= info->list_total;
+}
+
+static uint16_t rooms_count(void)
+{
+	radio_ysf_wx_view_t info;
+
+	if (!wx_listed(&info))
+		return 0;
+	return (uint16_t)(info.list_count + wx_has_prev(&info) + wx_has_next(&info));
+}
+
+// Row i: -1 previous page, -2 next page, else the room's index in the page
+static int rooms_row(const radio_ysf_wx_view_t *info, uint16_t i)
+{
+	if (wx_has_prev(info)) {
+		if (i == 0)
+			return -1;
+		i--;
+	}
+	return i < info->list_count ? (int)i : -2;
+}
+
+static void rooms_item(uint16_t i, ui_item_t *it)
+{
+	radio_ysf_wx_view_t info;
+	ysf_wx_room_t room;
+	sbuf_t b;
+
+	if (!wx_listed(&info))
+		return;
+	int r = rooms_row(&info, i);
+	if (r == -1) {
+		str_copy(it->label, sizeof it->label, TR(YSF_WX_PREV_PAGE, "Previous page"));
+		return;
+	}
+	if (r == -2) {
+		str_copy(it->label, sizeof it->label, TR(YSF_WX_NEXT_PAGE, "Next page"));
+		return;
+	}
+	if (!ui_svc_ysf_wx_room((uint8_t)r, &room))
+		return;
+	sb_init(&b, it->label, sizeof it->label);
+	sb_u32(&b, room.id, 5);
+	sb_chr(&b, ' ');
+	sb_str(&b, room.name);
+	if (room.users != 0xffff) {
+		sb_init(&b, it->value, sizeof it->value);
+		sb_u32(&b, room.users, 1);
+	}
+}
+
+static void rooms_ask(uint16_t start)
+{
+	if (!ui_svc_ysf_wx(YSF_WX_ALL, start, ui_view()->ch.rx_hz)) {
+		ui_toast(TR(YSF_WX_REFUSED, "TX refused"));
+		return;
+	}
+	ui_frame()->focus = 0;
+	ui_frame()->top = 0;
+}
+
+static void rooms_select(uint16_t i, bool hold)
+{
+	radio_ysf_wx_view_t info;
+	ysf_wx_room_t room;
+
+	if (hold || !wx_listed(&info))
+		return;
+	int r = rooms_row(&info, i);
+	if (r == -1) {
+		rooms_ask(info.list_start > YSF_WX_PAGE ? (uint16_t)(info.list_start - YSF_WX_PAGE) : 1);
+		return;
+	}
+	if (r == -2) {
+		rooms_ask((uint16_t)(info.list_start + YSF_WX_PAGE));
+		return;
+	}
+	if (!ui_svc_ysf_wx_room((uint8_t)r, &room))
+		return;
+	if (!ui_svc_ysf_wx(YSF_WX_LINK, room.id, ui_view()->ch.rx_hz)) {
+		ui_toast(TR(YSF_WX_REFUSED, "TX refused"));
+		return;
+	}
+	ui_pop();	// WIRES-X shows the node's answer
+}
+
+// What the node said, above the rows: the page and total, or why there are none
+static const char *rooms_body(void)
+{
+	static char text[48];
+	radio_ysf_wx_view_t info;
+	sbuf_t b;
+
+	ui_svc_ysf_wx_info(&info);
+	sb_init(&b, text, sizeof text);
+	if (info.command != YSF_WX_ALL)
+		return NULL;
+	switch (info.state) {
+	case RADIO_WX_WAITING: sb_str(&b, TR(YSF_WX_ASKING, "Asking the node...")); break;
+	case RADIO_WX_TIMEOUT: sb_str(&b, TR(YSF_WX_NO_REPLY, "No reply")); break;
+	case RADIO_WX_REFUSED: sb_str(&b, TR(YSF_WX_REFUSED, "TX refused")); break;
+	case RADIO_WX_LISTED:
+		if (info.list_total == 0 && info.list_count == 0) {
+			sb_str(&b, TR(YSF_WX_NO_ROOMS, "The node has no rooms"));
+			break;
+		}
+		sb_u32(&b, info.list_start, 1);
+		sb_chr(&b, '-');
+		sb_u32(&b, (uint32_t)info.list_start + (info.list_count ? info.list_count - 1u : 0u), 1);
+		sb_chr(&b, '/');
+		sb_u32(&b, info.list_total, 1);
+		if (info.list_partial) {
+			sb_chr(&b, ' ');
+			sb_str(&b, TR(YSF_WX_PART_LOST, "Part of the list was lost"));
+		}
+		break;
+	default:
+		return NULL;
+	}
+	return text;
+}
+
+static const ui_scr_def_t wx_rooms_screen = {
+	.name = "wiresx-rooms", .flags = SF_LIST | SF_FIELD, .prefix = TRN(YSF_WX_ROOMS, "Rooms"),
+	.hint = TRN(YSF_WX_ROOMS_HINT, "OK connect  Back"), .count = rooms_count, .item = rooms_item,
+	.select = rooms_select, .body = rooms_body,
+};
 #endif
 
 const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 #if CONFIG_YSF
-	[SCR_YSF_WX] = &wx_screen,
+	[SCR_YSF_WX] = &wx_screen, [SCR_YSF_WX_ROOMS] = &wx_rooms_screen,
 #endif
 	[SCR_HOME] = &home_screen, [SCR_QUICK] = &quick_screen, [SCR_HUB] = &hub_screen,
 	[SCR_FIND] = &ui_find_screen, [SCR_ACTIONS] = &actions_screen, [SCR_CONTACTS] = &contacts_screen,

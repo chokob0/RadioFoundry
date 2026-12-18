@@ -4788,16 +4788,6 @@ msgid "OK send  0-9 room  Back"
 msgstr "OK envoie  0-9 salon  Retour"
 
 #: core/ui/ui_menus.c
-msgctxt "YSF_WX_PREV_PAGE"
-msgid "Previous page"
-msgstr "Page précédente"
-
-#: core/ui/ui_menus.c
-msgctxt "YSF_WX_NEXT_PAGE"
-msgid "Next page"
-msgstr "Page suivante"
-
-#: core/ui/ui_menus.c
 msgctxt "YSF_WX_ASKING"
 msgid "Asking the node..."
 msgstr "Interrogation du noeud..."
@@ -4811,6 +4801,16 @@ msgstr "Le noeud n'a aucun salon"
 msgctxt "YSF_WX_PART_LOST"
 msgid "Part of the list was lost"
 msgstr "Une partie de la liste est perdue"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_PREV_PAGE"
+msgid "Previous page"
+msgstr "Page précédente"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_NEXT_PAGE"
+msgid "Next page"
+msgstr "Page suivante"
 
 #: core/ui/ui_menus.c
 msgctxt "YSF_WX_ROOMS_HINT"

@@ -4790,16 +4790,6 @@ msgid "OK send  0-9 room  Back"
 msgstr "OK 发送  0-9 聊天室  返回"
 
 #: core/ui/ui_menus.c
-msgctxt "YSF_WX_PREV_PAGE"
-msgid "Previous page"
-msgstr "上一页"
-
-#: core/ui/ui_menus.c
-msgctxt "YSF_WX_NEXT_PAGE"
-msgid "Next page"
-msgstr "下一页"
-
-#: core/ui/ui_menus.c
 msgctxt "YSF_WX_ASKING"
 msgid "Asking the node..."
 msgstr "正在询问节点..."
@@ -4813,6 +4803,16 @@ msgstr "节点无聊天室"
 msgctxt "YSF_WX_PART_LOST"
 msgid "Part of the list was lost"
 msgstr "列表不全"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_PREV_PAGE"
+msgid "Previous page"
+msgstr "上一页"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_NEXT_PAGE"
+msgid "Next page"
+msgstr "下一页"
 
 #: core/ui/ui_menus.c
 msgctxt "YSF_WX_ROOMS_HINT"

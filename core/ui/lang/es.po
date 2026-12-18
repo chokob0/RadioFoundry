@@ -4788,16 +4788,6 @@ msgid "OK send  0-9 room  Back"
 msgstr "OK envía  0-9 sala  Atrás"
 
 #: core/ui/ui_menus.c
-msgctxt "YSF_WX_PREV_PAGE"
-msgid "Previous page"
-msgstr "Página anterior"
-
-#: core/ui/ui_menus.c
-msgctxt "YSF_WX_NEXT_PAGE"
-msgid "Next page"
-msgstr "Página siguiente"
-
-#: core/ui/ui_menus.c
 msgctxt "YSF_WX_ASKING"
 msgid "Asking the node..."
 msgstr "Consultando al nodo..."
@@ -4811,6 +4801,16 @@ msgstr "El nodo no tiene salas"
 msgctxt "YSF_WX_PART_LOST"
 msgid "Part of the list was lost"
 msgstr "Se perdió parte de la lista"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_PREV_PAGE"
+msgid "Previous page"
+msgstr "Página anterior"
+
+#: core/ui/ui_menus.c
+msgctxt "YSF_WX_NEXT_PAGE"
+msgid "Next page"
+msgstr "Página siguiente"
 
 #: core/ui/ui_menus.c
 msgctxt "YSF_WX_ROOMS_HINT"

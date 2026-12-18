@@ -5576,6 +5576,11 @@ static void scan_service(radio_sm_t *sm, const radio_status_t *st, uint32_t now_
 	{
 		active = sm->view.state == RS_RX && (sm->view.squelch != 0 || carrier);
 	}
+#if CONFIG_YSF && CONFIG_DUAL_WATCH
+	// Dual watch: a WIRES-X command's reply window holds the selected channel, as DMR's does. A look at the other
+	// would lose the reply's frames, and another mode there would end the YSF engine that waits for it
+	active = active || (dual_running(sm) && sm->dual_at == sm->dual_sel && sm->view.ysf.wx_state == RADIO_WX_WAITING);
+#endif
 	sc->cfg.probe_ms = dmr ? RADIO_SCAN_DMR_PROBE_MS : air ? RADIO_SCAN_AIR_PROBE_MS :
 			   tone_needed(sm) ? RADIO_SCAN_FM_PROBE_MS : 0;
 	sc->cfg.sync_ms = dmr ? RADIO_SCAN_DMR_SYNC_MS : air ? RADIO_SCAN_AIR_SYNC_MS : 0;
@@ -6324,14 +6329,28 @@ static void pocsag_page_request(radio_sm_t *sm, const radio_req_t *req, bool bus
 static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz);
 static void ysf_wx_req(radio_sm_t *sm, const radio_req_t *req, bool busy, uint32_t now_ms)
 {
-	if (sm->view.ch.mode != RADIO_MODE_YSF || req->arg2 != sm->view.ch.rx_hz)
+	bool dual = false;
+#if CONFIG_SCAN && CONFIG_DUAL_WATCH
+	// Dual watch: the command is for the selected channel, as PTT talks there (dual_talk). The screen's frequency may
+	// be the other's, read while the receiver looked at it
+	dual = dual_running(sm) && !busy && !sm->ptt && sm->view.state == RS_IDLE;
+	if (dual) {
+		dual_to_selected(sm, now_ms);
+		dual = dual_running(sm) && dual_here(sm, sm->dual_sel);
+	}
+#endif
+	if (sm->view.ch.mode != RADIO_MODE_YSF || (!dual && req->arg2 != sm->view.ch.rx_hz))
 		return;
-	if (busy || sm->ptt || sm->power_off_req || sm->air_tx || sm->view.state != RS_IDLE || sm->view.scan ||
-	    dual_running(sm) || tx_check(sm) != TXDENY_NONE ||
+	if (busy || sm->ptt || sm->power_off_req || sm->air_tx || sm->view.state != RS_IDLE ||
+	    (!dual && (sm->view.scan || dual_running(sm))) || tx_check(sm) != TXDENY_NONE ||
 	    !radio_ysf_wx_stage((uint8_t)req->arg, (uint32_t)req->arg >> 8, now_ms)) {
 		if (sm->view.ysf.wx_state != RADIO_WX_WAITING)
 			radio_ysf_wx_refused();
 	} else {
+#if CONFIG_SCAN && CONFIG_DUAL_WATCH
+		if (dual)
+			scan_talked(&sm->scan, now_ms);	// the wait after the burst starts when it ends
+#endif
 		air_key(sm, now_ms, sm->view.ch.tx_hz);
 		if (sm->view.state != RS_TX)
 			radio_ysf_wx_refused();

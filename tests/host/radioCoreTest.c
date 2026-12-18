@@ -12213,10 +12213,62 @@ static void test_detour(void)
 }
 #endif
 
+#if RCORE_DV_ONLY && CONFIG_YSF && CONFIG_SCAN && CONFIG_DUAL_WATCH
+// WIRES-X in dual watch: the command goes out on the selected YSF channel even while the receiver looks at the other
+// (the screen's frequency may be the other's), and the reply window holds the watch there
+extern unsigned dv_wx_stages;
+extern uint8_t dv_wx_state, dv_ysf_tx;
+static void test_ysf_wx_dual(void)
+{
+	setup_codeplug();
+	chans[6].mode = RADIO_MODE_YSF;
+	chans[6].kind = CODEPLUG_KIND_YSF;
+	chans[6].rx_only = false;
+	start();
+	req(RREQ_ZONE, 1);
+	CHECK(sm.view.channel_number == 6 && sm.view.ch.mode == RADIO_MODE_YSF);
+	uint32_t ysf_hz = sm.view.ch.rx_hz;
+	const ui_dual_ref_t a = { false, 1, 0 }, b = { false, 0, 0 }, pair[2] = { a, b };
+	CHECK(ui_svc_dual(pair, 0) && sm.view.scan == SCAN_DUAL);
+	for (int i = 0; i < 1000 && sm.dual_at != 1; i++)
+		poll_for(RADIO_POLL_MS);
+	CHECK(sm.dual_at == 1 && sm.view.ch.mode != RADIO_MODE_YSF);
+	uint32_t other_hz = sm.view.ch.rx_hz;
+	dv_wx_stages = 0;
+	dv_wx_state = RADIO_WX_IDLE;
+	sm.view.ysf.wx_state = RADIO_WX_IDLE;
+	dv_ysf_tx = AIR_TX_ON;	// the engine takes the burst
+	radio_req_t wx = { RREQ_YSF_WX, YSF_WX_ALL | (1 << 8), other_hz };
+	radio_sm_request(&sm, &wx, now);
+	CHECK(dv_wx_stages == 1 && sm.view.state == RS_TX && sm.view.channel_number == 6);
+	CHECK(sm.view.ch.rx_hz == ysf_hz && sm.view.scan == SCAN_DUAL);
+	// The burst ends; the node's reply is awaited: the watch stays on the YSF channel
+	run(300);
+	dv_ysf_tx = AIR_TX_DONE;
+	uint32_t away = 0;
+	for (uint32_t t = 0; t < 4 * RADIO_DUAL_DELAY_MS + 3000; t += RADIO_POLL_MS) {
+		run(RADIO_POLL_MS);
+		away += sm.dual_at != 0;
+	}
+	CHECK(sm.view.state != RS_TX && away == 0 && sm.view.scan == SCAN_DUAL);
+	// Answered: the watch goes on
+	dv_wx_state = RADIO_WX_LISTED;
+	for (int i = 0; i < 2000 && sm.dual_at != 1; i++)
+		run(RADIO_POLL_MS);
+	CHECK(sm.dual_at == 1 && sm.view.scan == SCAN_DUAL);
+	CHECK(ui_svc_dual(NULL, 0) && sm.view.scan == SCAN_OFF);
+	dv_wx_state = RADIO_WX_IDLE;
+	setup_codeplug();
+}
+#endif
+
 int main(void)
 {
 #if RCORE_DV_ONLY
 	test_stored_dv_not_parked();
+#if CONFIG_YSF && CONFIG_SCAN && CONFIG_DUAL_WATCH
+	test_ysf_wx_dual();
+#endif
 	test_dstar_treble_setting();
 	printf("# radioCoreDvTest: %d checks, %s\n", checks, failures ? "FAILED" : "PASSED");
 	return failures != 0;

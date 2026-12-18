@@ -14,7 +14,11 @@ static void nothing(void) {}
 static uint8_t tx_idle(void) { return AIR_TX_IDLE; }
 
 const radio_air_ops_t radio_dstar_air = { running_ok, NULL, prepare_ok, prepare_ok, nothing, nothing, tx_idle, nothing };
-const radio_air_ops_t radio_ysf_air = { running_ok, NULL, prepare_ok, prepare_ok, nothing, nothing, tx_idle, nothing };
+// YSF's transmission as the test sets it (AIR_TX_IDLE: none); its clear goes back to idle
+uint8_t dv_ysf_tx = AIR_TX_IDLE;
+static uint8_t ysf_tx(void) { return dv_ysf_tx; }
+static void ysf_tx_clear(void) { dv_ysf_tx = AIR_TX_IDLE; }
+const radio_air_ops_t radio_ysf_air = { running_ok, NULL, prepare_ok, prepare_ok, nothing, nothing, ysf_tx, ysf_tx_clear };
 
 void radio_dstar_init(const hal_audio_t *audio) { (void)audio; }
 bool radio_dstar_fits(void) { return true; }
@@ -25,9 +29,10 @@ bool radio_dstar_take(channel_t *ch)
 	ch->mode = RADIO_MODE_DSTAR;
 	return true;
 }
-bool radio_dstar_begin(const channel_t *ch, uint16_t number) { (void)ch; (void)number; return true; }
-void radio_dstar_end(void) {}
-bool radio_dstar_running(void) { return true; }
+static bool dstar_on;	// between begin and end: the core picks the running engine's operations
+bool radio_dstar_begin(const channel_t *ch, uint16_t number) { (void)ch; (void)number; dstar_on = true; return true; }
+void radio_dstar_end(void) { dstar_on = false; }
+bool radio_dstar_running(void) { return dstar_on; }
 bool radio_dstar_no_call(void) { return false; }
 void radio_dstar_retuned(void) {}
 bool radio_dstar_poll(radio_dstar_view_t *v) { (void)v; return false; }
@@ -45,10 +50,27 @@ bool radio_ysf_begin(const channel_t *ch, uint16_t number) { (void)ch; (void)num
 void radio_ysf_end(void) {}
 bool radio_ysf_running(void) { return true; }
 bool radio_ysf_no_call(void) { return false; }
-bool radio_ysf_poll(radio_ysf_view_t *v) { (void)v; return false; }
-bool radio_ysf_wx_stage(uint8_t command, uint32_t room, uint32_t now_ms) { (void)command; (void)room; (void)now_ms; return false; }
+// WIRES-X: the commands staged and the state the view shows, set by the test as the node's reply would
+unsigned dv_wx_stages;
+uint8_t dv_wx_state;
+bool radio_ysf_poll(radio_ysf_view_t *v)
+{
+	if (v->wx_state == dv_wx_state)
+		return false;
+	v->wx_state = dv_wx_state;
+	return true;
+}
+bool radio_ysf_wx_stage(uint8_t command, uint32_t room, uint32_t now_ms)
+{
+	(void)command;
+	(void)room;
+	(void)now_ms;
+	dv_wx_stages++;
+	dv_wx_state = RADIO_WX_WAITING;
+	return true;
+}
 bool radio_ysf_wx_transmitting(void) { return false; }
-void radio_ysf_wx_refused(void) {}
+void radio_ysf_wx_refused(void) { dv_wx_state = RADIO_WX_REFUSED; }
 void radio_ysf_wx_tick(uint32_t now_ms) { (void)now_ms; }
 
 // What the rest of the core reaches for when D-STAR and YSF are built (the voice path, WIRES-X, the YSF records)

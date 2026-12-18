@@ -494,8 +494,10 @@ YSF (System Fusion) voice on radios with `CONFIG_YSF` ([Radio reference](23-radi
   every DG-ID) and **Data type** (DN, DN narrow, V/D-1, V/D-1 narrow). The web codeplug editor also sets a
   destination and different RX and TX DG-IDs.
 - **WIRES-X**: in YSF, **\*** (quick settings) **> 3 WIRES-X** opens the node's page: **Find node**, **Connect to room**
-  (type the 5 digits, **OK**), **Disconnect**. Each sends a short data burst; **Status**, **Node** and **Room** show
-  the node's answer, or "No reply" after 6 seconds.
+  (type the 5 digits, **OK**), **Disconnect**, **Rooms**. Each sends a short data burst; **Status**, **Node** and
+  **Room** show the node's answer, or "No reply" after 6 seconds. **Rooms** lists the node's rooms 20 at a time
+  (ID, name, users), with **Previous page** and **Next page**; **OK** on a room connects to it. If part of the list
+  was lost on the air, the rooms that came are shown and the count line says so.
 - **Receive**: DN and V/D-1 calls play and show the caller; VW calls show but don't play.
 
 ### Leaving the VFO

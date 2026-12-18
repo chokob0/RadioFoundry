@@ -8632,8 +8632,10 @@ static const ui_scr_def_t wx_screen = {
 	.enter = wx_enter, .select = wx_select, .key = wx_key,
 };
 
-// ── WIRES-X > Rooms: a page of up to YSF_WX_PAGE rooms as the node sent it (its own order). Previous / Next page
-// rows ask the node again; OK on a room links it and goes back to WIRES-X, where the node's answer shows ──
+// ── WIRES-X > Rooms: a page of up to YSF_WX_PAGE rooms as the node sent it (its own order). The first row says
+// what the node said (the page and total, or why there are none); Previous / Next page rows ask the node again; OK
+// on a room links it and goes back to WIRES-X, where the node's answer shows. No text buffer of its own: every
+// string is built in the row ──
 static bool wx_listed(radio_ysf_wx_view_t *info)
 {
 	ui_svc_ysf_wx_info(info);
@@ -8655,13 +8657,16 @@ static uint16_t rooms_count(void)
 	radio_ysf_wx_view_t info;
 
 	if (!wx_listed(&info))
-		return 0;
-	return (uint16_t)(info.list_count + wx_has_prev(&info) + wx_has_next(&info));
+		return 1;
+	return (uint16_t)(1u + info.list_count + wx_has_prev(&info) + wx_has_next(&info));
 }
 
-// Row i: -1 previous page, -2 next page, else the room's index in the page
+// Row i: -3 the node's answer, -1 previous page, -2 next page, else the room's index in the page
 static int rooms_row(const radio_ysf_wx_view_t *info, uint16_t i)
 {
+	if (i == 0)
+		return -3;
+	i--;
 	if (wx_has_prev(info)) {
 		if (i == 0)
 			return -1;
@@ -8670,14 +8675,44 @@ static int rooms_row(const radio_ysf_wx_view_t *info, uint16_t i)
 	return i < info->list_count ? (int)i : -2;
 }
 
+static void rooms_status(const radio_ysf_wx_view_t *info, ui_item_t *it)
+{
+	sbuf_t b;
+
+	if (info->command != YSF_WX_ALL)
+		return;
+	switch (info->state) {
+	case RADIO_WX_WAITING: str_copy(it->label, sizeof it->label, TR(YSF_WX_ASKING, "Asking the node...")); return;
+	case RADIO_WX_TIMEOUT: str_copy(it->label, sizeof it->label, TR(YSF_WX_NO_REPLY, "No reply")); return;
+	case RADIO_WX_REFUSED: str_copy(it->label, sizeof it->label, TR(YSF_WX_REFUSED, "TX refused")); return;
+	case RADIO_WX_LISTED: break;
+	default: return;
+	}
+	if (info->list_total == 0 && info->list_count == 0) {
+		str_copy(it->label, sizeof it->label, TR(YSF_WX_NO_ROOMS, "The node has no rooms"));
+		return;
+	}
+	str_copy(it->label, sizeof it->label, info->list_partial ? TR(YSF_WX_PART_LOST, "Part of the list was lost") :
+		 TR(YSF_WX_ROOMS, "Rooms"));
+	sb_init(&b, it->value, sizeof it->value);
+	sb_u32(&b, info->list_start, 1);
+	sb_chr(&b, '-');
+	sb_u32(&b, (uint32_t)info->list_start + (info->list_count ? info->list_count - 1u : 0u), 1);
+	sb_chr(&b, '/');
+	sb_u32(&b, info->list_total, 1);
+}
+
 static void rooms_item(uint16_t i, ui_item_t *it)
 {
 	radio_ysf_wx_view_t info;
 	ysf_wx_room_t room;
 	sbuf_t b;
+	bool listed = wx_listed(&info);
 
-	if (!wx_listed(&info))
+	if (i == 0 || !listed) {
+		rooms_status(&info, it);
 		return;
+	}
 	int r = rooms_row(&info, i);
 	if (r == -1) {
 		str_copy(it->label, sizeof it->label, TR(YSF_WX_PREV_PAGE, "Previous page"));
@@ -8717,6 +8752,8 @@ static void rooms_select(uint16_t i, bool hold)
 	if (hold || !wx_listed(&info))
 		return;
 	int r = rooms_row(&info, i);
+	if (r == -3)
+		return;
 	if (r == -1) {
 		rooms_ask(info.list_start > YSF_WX_PAGE ? (uint16_t)(info.list_start - YSF_WX_PAGE) : 1);
 		return;
@@ -8734,46 +8771,10 @@ static void rooms_select(uint16_t i, bool hold)
 	ui_pop();	// WIRES-X shows the node's answer
 }
 
-// What the node said, above the rows: the page and total, or why there are none
-static const char *rooms_body(void)
-{
-	static char text[48];
-	radio_ysf_wx_view_t info;
-	sbuf_t b;
-
-	ui_svc_ysf_wx_info(&info);
-	sb_init(&b, text, sizeof text);
-	if (info.command != YSF_WX_ALL)
-		return NULL;
-	switch (info.state) {
-	case RADIO_WX_WAITING: sb_str(&b, TR(YSF_WX_ASKING, "Asking the node...")); break;
-	case RADIO_WX_TIMEOUT: sb_str(&b, TR(YSF_WX_NO_REPLY, "No reply")); break;
-	case RADIO_WX_REFUSED: sb_str(&b, TR(YSF_WX_REFUSED, "TX refused")); break;
-	case RADIO_WX_LISTED:
-		if (info.list_total == 0 && info.list_count == 0) {
-			sb_str(&b, TR(YSF_WX_NO_ROOMS, "The node has no rooms"));
-			break;
-		}
-		sb_u32(&b, info.list_start, 1);
-		sb_chr(&b, '-');
-		sb_u32(&b, (uint32_t)info.list_start + (info.list_count ? info.list_count - 1u : 0u), 1);
-		sb_chr(&b, '/');
-		sb_u32(&b, info.list_total, 1);
-		if (info.list_partial) {
-			sb_chr(&b, ' ');
-			sb_str(&b, TR(YSF_WX_PART_LOST, "Part of the list was lost"));
-		}
-		break;
-	default:
-		return NULL;
-	}
-	return text;
-}
-
 static const ui_scr_def_t wx_rooms_screen = {
 	.name = "wiresx-rooms", .flags = SF_LIST | SF_FIELD, .prefix = TRN(YSF_WX_ROOMS, "Rooms"),
 	.hint = TRN(YSF_WX_ROOMS_HINT, "OK connect  Back"), .count = rooms_count, .item = rooms_item,
-	.select = rooms_select, .body = rooms_body,
+	.select = rooms_select,
 };
 #endif
 

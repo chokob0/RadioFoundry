@@ -218,7 +218,20 @@ WIRES-X (lyra's `ysf_wiresx.c` and her screen): Quick tile 3 in YSF (in place of
 to room (five digits) and Disconnect each go out as one Data FR burst of the radio's own (`RREQ_YSF_WX`, keyed as a
 transmission of the channel: `tx_check`, 200 ms lead, 10 headers), with the request serial; the node's Data FR answer is
 assembled in the provider's task and taken by the radio task's tick (`radio_ysf_wx_tick`), which drops a reply naming
-another room, and gives up after 6 s. Status, Node and Room show the answer. The exchange lives with the engine in
+another room, and gives up 6 s after the burst ends (12 s for a list). A connect or disconnect also takes the node's DX
+status as its answer when the status agrees with it. Status, Node and Room show the answer. Any DG-ID's reply is heard
+on a channel that receives DG-ID 0; a channel with its own DG-ID hears its RX and TX DG-IDs. A request serial whose
+checksum would equal the end marker (0x03) is skipped: a gateway finds the end by scanning back for it.
+
+Rooms asks for the node's room list a page at a time (ALL_REQ `5D 66 5F`: `"01"` and the 1-based first room as three
+digits from byte 5, the end marker at byte 15). The node answers with 20 rooms of 50 bytes after a 29-byte head that
+holds the total (`5D 46 5F 26`, 1031 bytes): four Data FR blocks (BT 3), FN1 one unit in DCH-2 (a 0x00 filler opens
+every block after the first), FN2..7 two units. The assembler (`ysf_wx_rx_t`) keeps each 20-byte unit where it
+belongs, in any order, with a bitmap of those that came; a row whose bytes all came is listed, so a lost frame loses
+only its rows and the page is marked partial. A Data FR frame whose DCH-1 or DCH-2 alone failed its CRC still hands its
+good half to WIRES-X (`ysf_rx_frame_t.dch_ok`); the engine ignores it otherwise. The page lives with the exchange;
+`radio_get_ysf_wx_room` reads a row under the view's lock. The Rooms screen lists ID, name and users, with Previous
+and Next page rows; OK on a room sends Connect for it. The exchange lives with the engine in
 P25's idle memory (`radio_ysf_mem_t`); only its state is in the radio view. The tile is dimmed where the radio can't
 both send and receive YSF, and in hotspot mode.
 

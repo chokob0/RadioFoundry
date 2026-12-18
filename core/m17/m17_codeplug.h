@@ -2,7 +2,7 @@
 // Copyright (c) 2026 lyra XE1POC
 // Copyright (c) 2026 M17Forge contributors
 // M17 channels in the codeplug (docs/spec/m17.md, Channels): the parameter block of a channel of kind 7, lyra's layout
-// (her DM32 fork), so a codeplug moves between the two. Bytes in, values out. Built with CONFIG_M17
+// (her fork), so a codeplug moves between the two firmwares. Bytes in, values out. Built with CONFIG_M17
 #ifndef M17_CODEPLUG_H
 #define M17_CODEPLUG_H
 

@@ -497,7 +497,8 @@ YSF (System Fusion) voice on radios with `CONFIG_YSF` ([Radio reference](23-radi
   (type the 5 digits, **OK**), **Disconnect**, **Rooms**. Each sends a short data burst; **Status**, **Node** and
   **Room** show the node's answer, or "No reply" after 6 seconds. **Rooms** lists the node's rooms 20 at a time
   (ID, name, users), with **Previous page** and **Next page**; **OK** on a room connects to it. If part of the list
-  was lost on the air, the rooms that came are shown and the count line says so.
+  was lost on the air, the rooms that came are shown and the count line says so. In dual watch the commands go out
+  on the selected channel, and the watch stays there while the WIRES-X page is open.
 - **Receive**: DN and V/D-1 calls play and show the caller; VW calls show but don't play.
 
 ### Leaving the VFO

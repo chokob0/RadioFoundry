@@ -235,6 +235,11 @@ and Next page rows; OK on a room sends Connect for it. The exchange lives with t
 P25's idle memory (`radio_ysf_mem_t`); only its state is in the radio view. The tile is dimmed where the radio can't
 both send and receive YSF, and in hotspot mode.
 
+In dual watch a command goes out on the selected channel, tuned first if the receiver is on the other, as PTT does.
+The watch holds the selected channel while the reply is awaited and while a WIRES-X screen is open: the screens read
+the reply each redraw (`radio_ysf_wx_reads`), and the hold lasts `RADIO_WX_SCREEN_HOLD_MS` after the last read. A hop
+away would lose the reply's frames, and a hop back starts the engine again, which forgets the reply.
+
 The channel editor (ui.md 2.1): the Mode row steps to YSF where the radio runs it; a YSF channel has a DG-ID row (one
 DG-ID both ways, 0-99; 0 receives every DG-ID and sends none) and a Data type row that steps DN, DN narrow, V/D-1,
 V/D-1 narrow. Saving writes the tag's block (`ysf_conv_save`); the destination and a TX DG-ID apart from the RX one

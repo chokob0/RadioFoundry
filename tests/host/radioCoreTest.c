@@ -12217,6 +12217,7 @@ static void test_detour(void)
 // WIRES-X in dual watch: the command goes out on the selected YSF channel even while the receiver looks at the other
 // (the screen's frequency may be the other's), and the reply window holds the watch there
 extern unsigned dv_wx_stages;
+extern uint32_t dv_wx_reads;
 extern uint8_t dv_wx_state, dv_ysf_tx;
 static void test_ysf_wx_dual(void)
 {
@@ -12251,8 +12252,17 @@ static void test_ysf_wx_dual(void)
 		away += sm.dual_at != 0;
 	}
 	CHECK(sm.view.state != RS_TX && away == 0 && sm.view.scan == SCAN_DUAL);
-	// Answered: the watch goes on
+	// Answered, the screen still open (it reads the reply each redraw): the watch stays, the reply kept
 	dv_wx_state = RADIO_WX_LISTED;
+	away = 0;
+	for (uint32_t t = 0; t < 4 * RADIO_DUAL_DELAY_MS + 3000; t += RADIO_POLL_MS) {
+		if (t % 1000 == 0)
+			dv_wx_reads++;
+		run(RADIO_POLL_MS);
+		away += sm.dual_at != 0;
+	}
+	CHECK(away == 0 && sm.view.scan == SCAN_DUAL);
+	// The screen closed: the watch goes on
 	for (int i = 0; i < 2000 && sm.dual_at != 1; i++)
 		run(RADIO_POLL_MS);
 	CHECK(sm.dual_at == 1 && sm.view.scan == SCAN_DUAL);

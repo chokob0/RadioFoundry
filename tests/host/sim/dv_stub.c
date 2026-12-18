@@ -70,6 +70,8 @@ bool radio_ysf_wx_stage(uint8_t command, uint32_t room, uint32_t now_ms)
 	return true;
 }
 bool radio_ysf_wx_transmitting(void) { return false; }
+uint32_t dv_wx_reads;
+uint32_t radio_ysf_wx_reads(void) { return dv_wx_reads; }
 void radio_ysf_wx_refused(void) { dv_wx_state = RADIO_WX_REFUSED; }
 void radio_ysf_wx_tick(uint32_t now_ms) { (void)now_ms; }
 

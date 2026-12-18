@@ -156,6 +156,8 @@ typedef struct {
 // scan dwell after each dwell back on the signal's
 #define RADIO_DUAL_DELAY_MS	1000u
 #define RADIO_DUAL_DELAY_MAX_MS	10000u
+// Dual watch: a WIRES-X screen counts as open this long after its last read (it redraws every second)
+#define RADIO_WX_SCREEN_HOLD_MS	2500u
 
 typedef enum { RADIO_BATT_OK, RADIO_BATT_LOW, RADIO_BATT_CRITICAL } radio_batt_t;	// = batt_level_t
 

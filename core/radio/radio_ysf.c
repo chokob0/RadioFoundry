@@ -305,8 +305,16 @@ void radio_ysf_wx_tick(uint32_t now_ms)
 	}
 }
 
+static volatile uint32_t wx_reads;
+
+uint32_t radio_ysf_wx_reads(void)
+{
+	return wx_reads;
+}
+
 void radio_ysf_wx_snapshot(radio_ysf_wx_view_t *out)
 {
+	wx_reads = wx_reads + 1;	// the UI task only: one writer
 	memset(out, 0, sizeof *out);
 	if (eng == NULL)
 		return;

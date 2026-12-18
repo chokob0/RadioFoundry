@@ -102,6 +102,8 @@ void radio_ysf_wx_refused(void);
 void radio_ysf_wx_tick(uint32_t now_ms);
 // The node's last reply (any task, under the radio view's lock: radio_get_ysf_wx)
 void radio_ysf_wx_snapshot(radio_ysf_wx_view_t *out);
+// How many times the WIRES-X screens read it: a count that moves means one is open (dual watch holds there)
+uint32_t radio_ysf_wx_reads(void);
 // Row i of the last page of rooms (same lock). False: no such row
 bool radio_ysf_wx_room(uint8_t i, ysf_wx_room_t *out);
 #endif

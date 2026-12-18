@@ -419,6 +419,11 @@ typedef struct {
 	bool dual_peek;
 	bool dual_peek_heard;
 	uint32_t dual_wait_ms;
+#if CONFIG_YSF
+	// The WIRES-X screens' reads (radio_ysf_wx_reads): the last count seen and when it moved
+	uint32_t wx_reads;
+	uint32_t wx_read_ms;
+#endif
 #endif
 #endif
 	batt_t batt;

@@ -5577,9 +5577,17 @@ static void scan_service(radio_sm_t *sm, const radio_status_t *st, uint32_t now_
 		active = sm->view.state == RS_RX && (sm->view.squelch != 0 || carrier);
 	}
 #if CONFIG_YSF && CONFIG_DUAL_WATCH
-	// Dual watch: a WIRES-X command's reply window holds the selected channel, as DMR's does. A look at the other
-	// would lose the reply's frames, and another mode there would end the YSF engine that waits for it
-	active = active || (dual_running(sm) && sm->dual_at == sm->dual_sel && sm->view.ysf.wx_state == RADIO_WX_WAITING);
+	// Dual watch: a WIRES-X screen open, or a command's reply awaited, holds the selected channel, as DMR's reply
+	// window does. A look at the other would lose the reply's frames, and a hop back starts the YSF engine again,
+	// which forgets the reply the screen shows
+	uint32_t reads = radio_ysf_wx_reads();
+	if (reads != sm->wx_reads) {
+		sm->wx_reads = reads;
+		sm->wx_read_ms = now_ms != 0 ? now_ms : 1;
+	}
+	bool wx_open = sm->wx_read_ms != 0 && now_ms - sm->wx_read_ms < RADIO_WX_SCREEN_HOLD_MS;
+	active = active || (dual_running(sm) && sm->dual_at == sm->dual_sel &&
+			    (wx_open || sm->view.ysf.wx_state == RADIO_WX_WAITING));
 #endif
 	sc->cfg.probe_ms = dmr ? RADIO_SCAN_DMR_PROBE_MS : air ? RADIO_SCAN_AIR_PROBE_MS :
 			   tone_needed(sm) ? RADIO_SCAN_FM_PROBE_MS : 0;

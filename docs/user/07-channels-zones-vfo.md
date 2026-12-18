@@ -465,6 +465,18 @@ on air yet.
 - **Send**: clear **RX only** on the channel first. Then, on that channel, write a message as for DMR: the number you
   send it to is the pager's RIC. PTT alone sends nothing. Sends simplex on the RX frequency.
 
+### M17
+
+M17 voice on radios with `CONFIG_M17` ([Radio reference](23-radios.md)).
+
+- **Callsign**: **Settings > M17 / D-STAR / YSF** (one callsign for the three modes), or the radio name when that is
+  empty.
+- **VFO**: the Mode tile steps to **M17**. PTT sends the CAN and destination of **Settings > M17 / D-STAR / YSF**.
+- **Channels**: make an M17 channel in the web codeplug editor (mode **M17**): its **CAN** (0-15) and
+  **Destination** (blank or `ALL`: broadcast; a reflector such as `M17-213 A` to link a hotspot). On the channel,
+  PTT sends those instead of the settings'. It hears every CAN while **RX CAN** in the settings is **Any**,
+  otherwise only its own. The radio's channel editor doesn't make M17 channels yet.
+
 ### D-STAR
 
 D-STAR DV voice on radios with `CONFIG_DSTAR` ([Radio reference](23-radios.md)).

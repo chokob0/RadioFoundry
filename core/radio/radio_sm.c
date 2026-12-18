@@ -888,6 +888,9 @@ static bool channel_read(uint16_t number, channel_t *ch)
 #if CONFIG_DSTAR
 	radio_dstar_take(ch);
 #endif
+#if CONFIG_M17
+	radio_m17_take(ch);
+#endif
 #if CONFIG_YSF
 	radio_ysf_take(ch);
 #endif

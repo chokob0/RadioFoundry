@@ -10,6 +10,9 @@
 #include "radio/radio_m17.h"
 #include "settings/settings.h"
 #include "hal_time.h"
+#include "m17/m17_codeplug.h"
+#include "radio/radio_bands.h"
+#include "codeplug/codeplug_modes.h"
 #if CONFIG_P25
 #include "radio/radio_p25.h"
 #define M17_MEM_SHARED	1	// P25's memory is idle while M17 runs, and made large enough for it (radio_p25.c)
@@ -24,6 +27,9 @@ static radio_m17_mem_t *mem;		// while running
 static radio_m17_stats_t stats;
 static air_session_stats_t air_base;
 static m17_engine_view_t ev_base;
+// A stored M17 channel's own CAN and destination (its tag, m17_codeplug.h), over the settings' while it runs
+static bool chan_on;
+static m17_conv_t chan;
 
 // The stored settings (settings_t m17_*), or the defaults: broadcast, CAN 0, every call heard
 static void load(void)
@@ -88,6 +94,21 @@ bool radio_m17_fits(void)
 	return board.air != NULL && (m17_engine_fit(board.air) & (AIR_FIT_RX | AIR_FIT_TX)) != 0;
 }
 
+bool radio_m17_take(channel_t *ch)
+{
+	if (ch->kind != CODEPLUG_KIND_M17 || !radio_m17_fits() || radio_listen_band(ch->rx_hz))
+		return false;
+	ch->mode = RADIO_MODE_M17;
+	ch->bw = RADIO_BW_12K5;
+	return true;
+}
+
+// Where PTT goes: a stored channel's destination, else the settings'
+static const char *tx_dst(void)
+{
+	return chan_on ? chan.dest : set.dst;
+}
+
 static void params(m17_engine_cfg_t *c)
 {
 	char name[CODEPLUG_NAME_LEN + 1];
@@ -104,10 +125,16 @@ static void params(m17_engine_cfg_t *c)
 		src = name;
 	}
 	c->tx_inhibit = !m17_callsign_encode(src, c->src);
-	if (!m17_callsign_encode(set.dst, c->dst))
+	if (!m17_callsign_encode(tx_dst(), c->dst))
 		m17_callsign_encode("@ALL", c->dst);
 	c->tx_can = set.tx_can;
 	c->rx_can = set.rx_can;
+	// A stored channel sends its own CAN; it hears every CAN when the settings' CAN RX is Any, else its own only
+	if (chan_on) {
+		c->tx_can = chan.can;
+		if (set.rx_can != M17_CAN_ANY)
+			c->rx_can = chan.can;
+	}
 }
 
 __attribute__((weak)) void radio_m17_lend(m17_voice_region_t out[M17_VOICE_REGIONS])
@@ -138,9 +165,8 @@ bool radio_m17_begin(const channel_t *ch, uint16_t number)
 	m17_engine_cfg_t cfg;
 	m17_voice_region_t lent[M17_VOICE_REGIONS];
 
-	(void)ch;
-	(void)number;
 	radio_m17_end();
+	chan_on = m17_conv_load(number, ch, &chan);
 	stats.begins++;
 	set_taken = set_seq;
 	params(&cfg);
@@ -259,7 +285,7 @@ bool radio_m17_poll(radio_m17_view_t *v)
 		}
 	}
 	n.fit = board.air != NULL ? (uint16_t)m17_engine_fit(board.air) : 0;
-	memcpy(n.tx_dst, set.dst, sizeof n.tx_dst);
+	memcpy(n.tx_dst, tx_dst(), sizeof n.tx_dst);
 	changed = memcmp(&n, v, sizeof n) != 0;
 	*v = n;
 	return changed;

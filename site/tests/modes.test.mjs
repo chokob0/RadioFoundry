@@ -17,6 +17,7 @@ import { nameCheck } from "../static/js/codeplug/modebytes.js";
 import { decodeConv, encodeConv, decodeUnit, decodeTsys, p25System, NAC_ANY } from "../static/js/codeplug/mode_p25.js";
 import { t3System, OPTS as T3_OPTS } from "../static/js/codeplug/mode_t3.js";
 import { aesSystem, randomAesKey } from "../static/js/codeplug/mode_aes.js";
+import { m17Kind, decodeConv as m17Decode, encodeConv as m17Encode, m17CallValid } from "../static/js/codeplug/mode_m17.js";
 
 const VECTORS = new URL("../../tests/vectors/channel-modes.txt", import.meta.url);
 const bytes = (s) => (s === "-" ? null : Uint8Array.from(s.match(/../g) ?? [], (x) => parseInt(x, 16)));
@@ -49,6 +50,25 @@ test("vectors: P25 conventional block, unit ID record", () => {
 		const u = decodeUnit(bytes(b)).unitId;
 		assert.equal(u || parseInt(dmr, 16), parseInt(unit, 16), l);
 	}
+});
+
+test("vectors: M17 channel block (lyra's layout)", () => {
+	const dec = vectors("m17conv"), enc = vectors("m17enc");
+	assert.ok(dec.length >= 8 && enc.length >= 4);
+	for (const l of dec) {
+		const [b, can, dest] = l.split(" ");
+		assert.deepEqual(m17Decode(bytes(b)), { can: parseInt(can, 16), dest }, l);
+	}
+	for (const l of enc) {
+		const [can, dest, b] = l.split(" ");
+		assert.equal(hexOf(m17Encode({ can: parseInt(can, 16), dest })), b, l);
+	}
+	// A reflector with its module, bits 4-7 of byte 0 kept, the alphabet
+	assert.equal(hexOf(m17Encode({ can: 2, dest: "M17-213 A" }, Uint8Array.of(0x50))), "524D31372D3231332041");
+	assert.ok(m17CallValid("M17-213 A") && m17CallValid("") && m17CallValid("ALL") && m17CallValid("@ALL"));
+	assert.ok(!m17CallValid("C31AG*") && !m17CallValid("ABCDEFGHIJ"));
+	assert.equal(KINDS.find((k) => k.id === 7)?.module, m17Kind);
+	assert.equal(kindName(7), "M17");
 });
 
 test("vectors: P25 trunked system block and identifier plan rows", () => {

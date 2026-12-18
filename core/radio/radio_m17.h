@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 // Copyright (c) 2026 M17Forge contributors
-// M17 stream voice on the VFO or a channel whose mode was changed to M17, the radio core's side: the engine
+// M17 stream voice on the VFO, a stored M17 channel (its own CAN and destination) or a channel whose mode was changed
+// to M17, the radio core's side: the engine
 // (core/m17/m17_engine.h) and its Codec2 voice path (m17Voice.h) on the memory they run in, the settings, and a compact
 // view for the radio view. radio_sm.c decides when M17 runs and keys the transmitter (radio_air.h).
 //
@@ -38,7 +39,7 @@ typedef struct {
 	uint16_t fit;		// AIR_FIT_* of the provider, 0: nothing
 	char src[RADIO_M17_CS_LEN + 1];	// the call heard now, or the last one
 	char dst[RADIO_M17_CS_LEN + 1];
-	char tx_dst[RADIO_M17_CS_LEN + 1];	// where PTT goes (the settings')
+	char tx_dst[RADIO_M17_CS_LEN + 1];	// where PTT goes (a stored channel's, else the settings')
 } radio_m17_view_t;
 
 typedef struct {
@@ -66,6 +67,8 @@ void radio_m17_lend(m17_voice_region_t out[M17_VOICE_REGIONS]);
 void radio_m17_unlend(void);
 void radio_m17_init(const hal_audio_t *audio);
 bool radio_m17_fits(void);
+// A stored channel of kind M17 (m17_codeplug.h) the board can run, outside the listen-only bands: it becomes the mode
+bool radio_m17_take(channel_t *ch);
 void radio_m17_settings(radio_m17_settings_t *out);
 // Any task (the debug link's): taken by the engine at the radio task's next poll, not while transmitting
 void radio_m17_set_settings(const radio_m17_settings_t *s);

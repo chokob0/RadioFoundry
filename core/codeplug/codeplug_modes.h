@@ -55,6 +55,14 @@ bool radio_ysf_fits(void);
 #define CODEPLUG_RUNS_YSF	0
 #endif
 
+// What runs M17: the build (CONFIG_M17) and a board whose air interface carries it (radio_m17.c)
+#if CONFIG_M17
+bool radio_m17_fits(void);
+#define CODEPLUG_RUNS_M17	radio_m17_fits()
+#else
+#define CODEPLUG_RUNS_M17	0
+#endif
+
 // Channel kinds: the first byte of a channel tag
 #define CODEPLUG_KINDS(X) \
 	X(1, DMR_TRUNK, "T3", CONFIG_DMR_TRUNK)	/* DMR Tier III trunked (radio/radio_trunk.h) */ \
@@ -63,6 +71,7 @@ bool radio_ysf_fits(void);
 	X(4, NXDN, "NXDN", CODEPLUG_RUNS_NXDN)	/* NXDN conventional: the radio core runs it (core/radio/radio_nxdn.c) */ \
 	X(5, DMR_AES, "AES", CONFIG_DMR_AES) \
 	X(6, YSF, "YSF", CODEPLUG_RUNS_YSF)	/* YSF conventional: DG-IDs, data type, destination in the tag (core/ysf/ysf_codeplug.c, radio_ysf.c) */ \
+	X(7, M17, "M17", CODEPLUG_RUNS_M17)	/* M17 stream voice: CAN and destination in the tag, lyra's layout (core/m17/m17_codeplug.c, radio_m17.c) */ \
 	X(9, DSTAR, "D-STAR", CODEPLUG_RUNS_DSTAR)	/* D-STAR DV: UR, RPT1, RPT2 in the tag (core/dstar/dstar_codeplug.c, radio_dstar.c) */ \
 	X(12, POCSAG, "POCSAG", CODEPLUG_RUNS_POCSAG)	/* POCSAG paging: pages to the inbox, messages sent as pages (radio_pocsag.c) */
 

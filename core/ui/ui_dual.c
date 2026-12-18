@@ -188,6 +188,9 @@ static uint8_t shown_mode(const channel_t *c)
 #if CONFIG_DSTAR
 	case CODEPLUG_KIND_DSTAR: return RADIO_MODE_DSTAR;
 #endif
+#if CONFIG_M17
+	case CODEPLUG_KIND_M17: return RADIO_MODE_M17;
+#endif
 #if CONFIG_POCSAG
 	case CODEPLUG_KIND_POCSAG: return RADIO_MODE_POCSAG;
 #endif

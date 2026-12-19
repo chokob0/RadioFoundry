@@ -8587,7 +8587,6 @@ static void test_p25_trunk(void)
 	CHECK(!far_tx && hw.rx_hz == TS_CC1 && v->trunk == RADIO_P25_TRUNK_CONTROL && sm.view.state == RS_IDLE);
 	p25VoiceGetStats(&vs);
 	CHECK(!hw.led[LED_GREEN] && !hw.audio);
-	imbeVoiceGetStats(&vs);
 	radio_p25_stats(&st);
 	CHECK(vs.rx_calls == 1 && vs.rx_in > 0 && st.trunk_retunes >= 2 && st.trunk_untuned == 0 && st.tx_calls == 0);
 	p25t_view_text(buf, sizeof buf);

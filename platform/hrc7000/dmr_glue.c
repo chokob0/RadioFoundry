@@ -56,9 +56,9 @@ _Static_assert(sizeof(air_mem_t) <= sizeof(eng.evq), "the air session no longer 
 // halted; air_give clears txq_head/txq_tail, and tx_begin clears last_kind before last_hdr can be read; aligned for
 // the state, or the first word store faults because the queue sits at an odd offset in the engine)
 #define AIR_SM_ALIGN	(_Alignof(air_softmodem_t))
-#define AIR_SM_SPAN	(offsetof(hrc7000_dmr_t, last_hdr) + sizeof(eng.last_hdr) - offsetof(hrc7000_dmr_t, txq))
-_Static_assert(offsetof(hrc7000_dmr_t, last_hdr) > offsetof(hrc7000_dmr_t, txq),
-	       "last_hdr no longer follows txq in hrc7000_dmr_t");
+#define AIR_SM_SPAN	(offsetof(hrc7000_dmr_t, emb_lc) + sizeof(eng.emb_lc) - offsetof(hrc7000_dmr_t, txq))
+_Static_assert(offsetof(hrc7000_dmr_t, last_hdr) > offsetof(hrc7000_dmr_t, txq) && offsetof(hrc7000_dmr_t, emb_lc) > offsetof(hrc7000_dmr_t, last_hdr),
+	       "last_hdr and emb_lc no longer follow txq in hrc7000_dmr_t");
 _Static_assert(sizeof(air_softmodem_t) + AIR_SM_ALIGN - 1u <= AIR_SM_SPAN,
 	       "the soft modem no longer fits the slot engine's TX state");
 #define AIR_SM \
@@ -572,6 +572,7 @@ HRC_FLASHFUNC static void air_give(void)
 	air_on = false;
 	eng.evq_head = eng.evq_tail = 0;
 	eng.txq_head = eng.txq_tail = 0;
+	eng.emb_set = false;	// emb_lc went with it
 	unlock(NULL);
 	if (active) {
 		hrc7000_dmr_run(&eng);

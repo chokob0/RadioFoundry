@@ -66,12 +66,12 @@ typedef struct {
 } __attribute__((may_alias)) air_mem_t;
 _Static_assert(sizeof(air_mem_t) <= sizeof(eng.evq), "the air session no longer fits the slot engine's event queue");
 // ... and the soft modem of a session that receives through the FM copy lives in the engine's transmit queue and
-// last-header buffer (txq through last_hdr, unused while halted; air_close clears txq_head/txq_tail, and tx_begin
+// last-header and embedded LC buffers (txq through emb_lc, unused while halted; air_close clears txq_head/txq_tail, and tx_begin
 // clears last_kind before last_hdr can be read; aligned for the state, or the first aligned access faults)
 #define AIR_SM_ALIGN	(_Alignof(air_softmodem_t))
-#define AIR_SM_SPAN	(offsetof(hrc6000_dmr_t, last_hdr) + sizeof(eng.last_hdr) - offsetof(hrc6000_dmr_t, txq))
-_Static_assert(offsetof(hrc6000_dmr_t, last_hdr) > offsetof(hrc6000_dmr_t, txq),
-	       "last_hdr no longer follows txq in hrc6000_dmr_t");
+#define AIR_SM_SPAN	(offsetof(hrc6000_dmr_t, emb_lc) + sizeof(eng.emb_lc) - offsetof(hrc6000_dmr_t, txq))
+_Static_assert(offsetof(hrc6000_dmr_t, last_hdr) > offsetof(hrc6000_dmr_t, txq) && offsetof(hrc6000_dmr_t, emb_lc) > offsetof(hrc6000_dmr_t, last_hdr),
+	       "last_hdr and emb_lc no longer follow txq in hrc6000_dmr_t");
 _Static_assert(sizeof(air_softmodem_t) + AIR_SM_ALIGN - 1u <= AIR_SM_SPAN,
 	       "the soft modem no longer fits the slot engine's TX state");
 #define AIR_SM \
@@ -1033,6 +1033,7 @@ static bool air_open(const air_profile_t *p, air_event_cb_t cb, void *ctx)
 	unlock(NULL);
 	if (!ok) {
 		eng.txq_head = eng.txq_tail = 0;
+		eng.emb_set = eng.emb_pending = false;	// emb_lc went with it
 		hrc6000_dmr_run(&eng);
 		return false;
 	}
@@ -1052,6 +1053,7 @@ static void air_close(void)
 	hrc6000_air_close(AIR, active);
 	air_on = false;
 	eng.txq_head = eng.txq_tail = 0;	// the soft modem's memory is the engine's queue again
+	eng.emb_set = eng.emb_pending = false;	// emb_lc went with it
 	unlock(NULL);
 	air_cb = NULL;
 	if (was_tx) {
@@ -1163,6 +1165,7 @@ bool stm32_hrc_tap_start(void)
 	unlock(NULL);
 	if (!ok) {
 		eng.txq_head = eng.txq_tail = 0;
+		eng.emb_set = eng.emb_pending = false;	// emb_lc went with it
 		hrc6000_dmr_run(&eng);
 		return false;
 	}
@@ -1186,6 +1189,7 @@ void stm32_hrc_tap_stop(void)
 	hrc6000_air_tap_stop(AIR, active);
 	air_on = false;
 	eng.txq_head = eng.txq_tail = 0;
+	eng.emb_set = eng.emb_pending = false;	// emb_lc went with it
 	unlock(NULL);
 	if (active) {
 		hrc6000_dmr_run(&eng);

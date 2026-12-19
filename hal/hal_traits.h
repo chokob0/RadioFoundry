@@ -26,6 +26,11 @@
 #define RFOUNDRY_SLOPE_TAP	1
 #endif
 
+// The air tap sits behind a first-order high-pass to undo (hal_baseband_t.rx_hp_hz)
+#ifndef RFOUNDRY_HP_TAP
+#define RFOUNDRY_HP_TAP		1
+#endif
+
 // A second volume knob, side B's (hal_power_t.volume_b): the view and the volume bar show both
 #ifndef RFOUNDRY_VOLUME_B
 #define RFOUNDRY_VOLUME_B	1

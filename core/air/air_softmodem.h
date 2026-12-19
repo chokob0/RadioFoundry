@@ -29,6 +29,7 @@
 
 #include "../../hal/hal_air.h"
 #include "../../hal/hal_baseband.h"
+#include "../../hal/hal_traits.h"
 
 #define AIR_SOFTMODEM_SPS	5			// filtered samples per symbol
 #define AIR_SOFTMODEM_CHUNK	48			// symbols per chunk handed out, at most
@@ -42,6 +43,10 @@
 #endif
 #define AIR_SOFTMODEM_NXDN_TAPS	31			// its taps: three symbols each side at five samples a symbol
 
+// The state and code for a slope tap or a high-pass to undo: only in a build whose board has one (the state's room is
+// lent memory, and short)
+#define AIR_SOFTMODEM_UNDO	(RFOUNDRY_SLOPE_TAP || RFOUNDRY_HP_TAP)
+
 typedef void (*air_softmodem_out_t)(const air_chunk_t *c, void *ctx);
 
 // The receiver's state: the caller's memory (a provider with no RAM to spare lays it over buffers its idle DMR
@@ -53,10 +58,19 @@ typedef struct {
 	uint16_t rate_hz;			// of the tap (rx_open takes 48 kHz at most)
 	uint16_t track_n;			// samples until the averages slow down a step
 	uint32_t t_next_us;			// time of the next input sample, to see a hole in them
-	// A slope tap's integrator: the tap's own offset (x 1024; its average's window, slope_shift and slope_n, below)
-	// and the sum (its leak and the baseline below: their fields sit where the others leave room)
+#if AIR_SOFTMODEM_UNDO
+	// A slope tap's integrator, or a high-pass undone: the tap's own offset (x 1024; its average's window 2^slope_shift
+	// samples, which doubles each time slope_n wraps, to 2^10), the sum and its leak (it loses 1 / 2^leak a sample)
 	int32_t slope_dc;
 	int32_t integ;
+	uint8_t slope_shift, slope_n;
+	uint8_t leak;				// a slope tap's (0: a flat tap)
+	uint8_t hp_leak;			// a high-pass undone (rx_hp): its sum's leak (0: none) ...
+	uint16_t hp_gain;			// ... and the sum's share, 2 pi corner / rate, x 4096
+	int16_t two_past;			// a slope tap's two-sided sum (TWO_K, air_softmodem.c): the next symbol's past half
+						// less its line value, x8 line units
+	int16_t base;				// their decision-directed baseline, soft units x 16
+#endif
 	// Input: offset, level, the interpolator
 	int32_t dc;				// slow average of the input, x 1024: the tap's own offset
 	int32_t env;				// slow average of its magnitude, x 1024 (a tap of unknown scale only)
@@ -68,20 +82,16 @@ typedef struct {
 	bool locked;				// a sync set the timing and levels not long ago: the averages hold
 	int16_t in[2 * AIR_SOFTMODEM_TAPS];	// the newest input samples, each written twice, TAPS apart: the last TAPS
 	uint8_t in_at;				// are always one run, in[in_at + 1] the oldest
-	uint8_t slope_shift;			// the slope tap offset's window, 2^shift samples, from an open ...
 	uint16_t step, den;			// input samples per filtered sample, as a fraction
 	uint16_t pos;				// the next filtered sample's place between two input samples, in 1/den
 	uint16_t ph_r;				// pos x phases / den, kept without a divide: its remainder ...
 	uint8_t ph;				// ... and its whole part, the interpolator phase
-	uint8_t slope_n;			// ... which doubles each time this wraps (256 samples), to 2^10
 	// The receive filter (an integrate and dump over box samples, or NXDN's, fir) and its output, the line
 #if AIR_SOFTMODEM_NXDN_RX
 	int16_t sum[AIR_SOFTMODEM_NXDN_TAPS];	// the box's samples, or the filter's: the newest at sum_at - 1
 #else
 	int16_t sum[AIR_SOFTMODEM_SPS];
 #endif
-	int16_t two_past;			// a slope tap's two-sided sum (TWO_K, air_softmodem.c): the next symbol's past half
-						// less its line value, x8 line units
 	int32_t acc;
 	uint8_t sum_at, box;		// box: the samples summed, 1 with the filter (its output is the level)
 #if AIR_SOFTMODEM_NXDN_RX
@@ -104,9 +114,6 @@ typedef struct {
 	int8_t lev_sum[AIR_SYNCS_MAX];		// |sum| <= 3 x 24
 	int16_t lev_det[AIR_SYNCS_MAX];		// <= 24 x 216
 	uint8_t max_n;
-	uint8_t leak;				// a slope tap's: the sum loses 1 / 2^leak a sample (0: a flat tap)
-	uint8_t hp_leak;			// a high-pass undone (rx_hp): its sum's leak (0: none) ...
-	uint16_t hp_gain;			// ... and the sum's share, 2 pi corner / rate, x 4096
 	// The receive equalizer (rx_eq): its taps (NULL none), their count, time 0, and its input, a ring with the newest
 	// at eq_pos (the state lives in memory lent from the slot engine: a single ring, not a doubled one)
 	const int16_t *eq;
@@ -130,7 +137,6 @@ typedef struct {
 	int16_t sync_at;
 	uint8_t sync_id;
 	uint8_t flags;
-	int16_t base;				// a slope or undone high-pass tap's decision-directed baseline, soft units x 16
 	uint32_t t_chunk_us;
 	int8_t soft[AIR_SOFTMODEM_CHUNK];	// (the hard symbols are sliced from these when the chunk goes out)
 } air_softmodem_t;

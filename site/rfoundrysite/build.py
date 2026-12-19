@@ -6,6 +6,7 @@ Layout of the output:
 
   index.html, radios/, features/, flash/, tools/, docs/   pages of the default language
   <lang>/...                                              the same pages in another language
+  sw.js                                                   keeps the Codeplug Editor for use offline (pwa.py)
   data/*.json                                             what the pages and the flasher read (also a public API)
   static/                                                 CSS, scripts, images (shared by every language)
   firmware/<board>/                                       release images and manifests, with --firmware
@@ -21,7 +22,7 @@ import posixpath
 import re
 import shutil
 
-from . import device, docs as docsmod, i18n, repo, shots, social, tmpl, toolzip
+from . import device, docs as docsmod, i18n, pwa, repo, shots, social, tmpl, toolzip
 
 
 def _release_version():
@@ -83,6 +84,7 @@ class Site:
 		self.built_at, self.built_iso = now.strftime("%Y-%m-%d %H:%M UTC"), now.strftime("%Y-%m-%dT%H:%MZ")
 		self.git_full = repo.git("rev-parse", "HEAD", default="")
 		self.asset_version = self.static_hash()
+		self.build_id = "%s %s" % (self.git + ("-dirty" if self.git_dirty else ""), now.strftime("%Y-%m-%dT%H:%M:%SZ"))
 		self.tool = None	# downloads/rfoundry-tool.zip, once built (toolzip.write)
 
 	@staticmethod
@@ -363,6 +365,7 @@ class Site:
 			b["look_renders"] = {lk["id"]: device.render(b, lk["name"], lk["id"]) for lk in b["looks"]}
 		with open(os.path.join(self.out, "static", "img", "social.png"), "wb") as f:
 			f.write(social.png(social.card(self.boards)))
+		pwa.write_icons(self.out)
 		self.tool = toolzip.write(os.path.join(self.out, "downloads"))
 		data = self.json_data()
 		for name, obj in data.items():
@@ -393,6 +396,8 @@ class Site:
 		scales = self.shots.write(self.out)
 		self.log("screenshots: " + ", ".join("%s x%d" % gk for gk in scales.items()))
 		self.write(".nojekyll", "")
+		self.log("codeplug editor offline: %d files, %d bytes" % pwa.write_worker(
+			self.out, [self.i18n.prefix(lang) + "codeplug/" for lang in self.i18n.codes], self.build_id))
 		self.check_screenshots()
 		self.check_links()
 		for problem in i18n.check(self.i18n_dir):
@@ -827,7 +832,11 @@ class Site:
 			   '<script type="module" src="{{root}}static/js/editor/app.js?v=%s"></script>' % (strings, self.asset_version, self.asset_version))
 		# ahead of site.css, whose rules give the lists the site's look
 		styles = '<link rel="stylesheet" href="{{root}}static/vendor/tom-select/tom-select.default.css?v=%s">\n' % self.asset_version
-		self.page(lang, "codeplug/index.html", self.t(lang, "editor.title"), self.tpl.render("codeplug", {}, lang),
+		styles += '<link rel="manifest" href="manifest.webmanifest">\n'
+		here = self.i18n.prefix(lang) + "codeplug/"
+		self.write(here + "manifest.webmanifest", pwa.manifest(lang, self.t(lang, "editor.lead"), "../" * here.count("/"),
+								       SITE_URL, self.asset_version))
+		self.page(lang, "codeplug/index.html", self.t(lang, "editor.title"), self.tpl.render("codeplug", {"build": self.build_id}, lang),
 			  "codeplug", description=self.t(lang, "editor.lead"), scripts=scripts, styles=styles, nav="codeplug", footer=self.reports_footer(lang))
 
 	def errors_paragraph(self, lang):

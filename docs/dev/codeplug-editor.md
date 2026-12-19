@@ -34,6 +34,7 @@ use it too. Both are plain ES modules that also run in Node. The user's view is 
 | `codeplug/iddb.js` | The DMR ID database in format N and format C ([iddb-compact.md](../spec/iddb-compact.md)): write, read, convert, size |
 | `codeplug/sources/` | Contacts sources: `radioid.js` (RadioID.net's `user.csv` and API), `regions.js` (generated region names), `output.js` (users to the ID database or contacts) |
 | `editor/app.js` | The page: tabs, the file menu, radio read and write, the draft |
+| `editor/installapp.js` | Installing the editor as an app, and the new version notice ([As an app](#as-an-app)) |
 | `editor/grid.js`, `views.js` | The table (in-place edit, sort, filter, selection, keyboard) and each record kind's columns, form and membership editor |
 | `editor/undo.js` | Snapshots of every table's order and every record's fields |
 | `editor/modesview.js`, `modefields.js` | The Systems tab, its dialogs (system, entries, key) and the Radio tab's mode settings; the fields a mode module declares turned into form fields |
@@ -52,6 +53,26 @@ compared by commit time (`git_time=` against the release's `git_time`) and is of
 from before `git_time=` that isn't a release gets no offer. The dialog lists what the editor gains (`CPS_FAST`,
 `IDDB_COMPACT`, when the release has them and the radio doesn't) and opens the installer for the radio. It comes once
 per tab for each radio, running release and new release, after the compact database offer when both apply.
+
+## As an app
+
+Chrome and Edge can install the editor (a web app manifest per language, one app `id` for all), and a service worker
+keeps it in the browser, so it opens and works without an internet connection, installed or not. Reading and writing a
+radio needs no connection. RadioID downloads and links to other pages of the site do.
+
+| Part | Does |
+|---|---|
+| `site/rfoundrysite/pwa.py` | Writes the icons, `codeplug/manifest.webmanifest` in each language and `sw.js`, with the files to keep and their hashes: what the editor's pages load, every script those import, and the `data/` files those fetch (`${ROOT}data/...`). A new script needs no entry anywhere |
+| `site/templates/sw.js` | The service worker, at the site root. It answers only for those files; the rest of the site never goes through it. Pages and data come from the network, from the kept copy when there is none or it takes over 4 seconds; files with `?v=` from the kept copy |
+| `editor/installapp.js` | The Install App button (shown when the browser offers the install) and the new version notice |
+
+A new build's worker keeps its files next to the old ones and waits. A page that is already the new build lets it take
+over at once. An older page, left open, shows "A new version of the editor is ready" and reloads only when the user
+says so: not during a radio operation, and with the edits kept in the draft. A file whose hash doesn't match (a host in
+the middle of a deployment) cancels that install, and the browser tries again on a later visit.
+
+To take the worker away, publish a `sw.js` that deletes the `m17forge-cps:` caches and calls
+`self.registration.unregister()`: a missing `sw.js` alone leaves the installed one working.
 
 ## Transports
 
@@ -105,6 +126,8 @@ data is in the repository or on the site: `regions.js` holds only country and st
 (`site/rfoundrysite/radioid_regions.py`).
 
 ## Tests
+
+`site/tests/pwa_test.py` checks the list of files kept for offline use and the manifests.
 
 `site/tests/codeplug.test.mjs` checks the decoder and encoder against the radio's own codeplug code: `fixtures.py`
 builds `tests/host/cpsSim`, stores a populated codeplug, and records what the radio reads back (`--detail`). The JS

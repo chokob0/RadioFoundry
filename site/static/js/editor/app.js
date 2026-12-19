@@ -24,6 +24,7 @@ import { systemsTab, systemsShown, modeSettingsPart } from "./modesview.js";
 import { syncModes, countSecrets, withoutSecrets } from "../codeplug/channelmodes.js";
 import { openFile, saveBytes, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js";
 import { extensions } from "./extensions.js";
+import { initApp } from "./installapp.js";
 import "./parts.js";
 import * as diag from "../diag.js";
 import { initReporting, reportedLine } from "../report.js";
@@ -87,15 +88,29 @@ function change(label, fn) {
 }
 
 let draftTimer = null;
+const draftNow = () => saveDraft({ bytes: saveBytes(encode(S.model)), name: S.fileName, dirty: S.dirty, at: new Date().toISOString() });
+
 function draftSoon() {
 	clearTimeout(draftTimer);
 	draftTimer = setTimeout(() => {
 		try {
-			saveDraft({ bytes: saveBytes(encode(S.model)), name: S.fileName, dirty: S.dirty, at: new Date().toISOString() });
+			draftNow();
 		} catch {
 			// an invalid model can't be encoded yet; the next change saves it
 		}
 	}, 800);
+}
+
+// Before a reload for a new version (installapp.js): the draft kept now. Why it must wait, or null
+async function beforeReload() {
+	if (radioBusy) return t("editor.app.busy");
+	clearTimeout(draftTimer);
+	try {
+		await draftNow();
+	} catch {
+		return t("editor.app.invalid");
+	}
+	return null;
 }
 
 // report: a failure worth a bug report gets the way to make one
@@ -1247,6 +1262,7 @@ function reportFiles() {
 
 async function start() {
 	initReporting({ tool: "editor", context: reportContext, attachments: reportFiles });
+	initApp(document.getElementById("editor-app"), beforeReload);
 	root.replaceChildren(h("div", { class: "ed-head" }, toolbar, status), messages, tabs, view);
 	try {
 		const r = await fetch(`${ROOT}data/radios.json`);

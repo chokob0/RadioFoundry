@@ -558,6 +558,7 @@ dialog.beta-notice .confirm-actions { position: sticky; bottom: calc(-1 * var(--
 .page-codeplug .wrap { max-width: 1400px; }
 .editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
 .ed-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.ed-app, .ed-app-update { margin: var(--space-3) 0 0; }
 .ed-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: center; }
 .ed-group { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .ed-status { text-align: end; }

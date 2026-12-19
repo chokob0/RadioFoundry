@@ -154,6 +154,7 @@ a copy up a little, smoothly. `site/tests/shots_test.py` checks the scaling.
 | `site/rfoundrysite/devserver.py` | `--serve`: serving, watching and rebuilding ([Serving while editing](#serving-while-editing)) |
 | `site/rfoundrysite/cache.py` | The slow results `--serve` builds keep |
 | `site/rfoundrysite/toolzip.py` | `downloads/rfoundry-tool.zip`: rfoundry from the site's commit for the flasher's manual install kit, with a launcher; `data/site.json` `tool` gives its path, size and SHA-256 ([web-flasher.md](web-flasher.md#the-manual-install-kit)). `site/tests/toolzip_test.py` runs it unpacked |
+| `site/rfoundrysite/pwa.py`, `site/templates/sw.js` | The Codeplug Editor as an app that works offline ([codeplug-editor.md](codeplug-editor.md#as-an-app)) |
 | `site/rfoundrysite/social.py` | The link preview image (`static/img/social.png`, every page's `og:image`): each radio with a different screen, rasterized with resvg |
 | `site/rfoundrysite/tmpl.py`, `site/templates/` | Page markup (below) |
 | `site/i18n/` | String catalogs (below) |

@@ -406,6 +406,12 @@ for f in sys.argv[1:]:
 			tail -20 "$OUT/glossary-site.log"
 			bad "glossary markup tests (see $OUT/glossary-site.log)"
 		fi
+		if $SITE_PY site/tests/pwa_test.py > "$OUT/pwa-site.log" 2>&1; then
+			ok "site offline editor tests: $(tail -3 "$OUT/pwa-site.log" | head -1)"
+		else
+			tail -20 "$OUT/pwa-site.log"
+			bad "site offline editor tests (see $OUT/pwa-site.log)"
+		fi
 		if $SITE_PY site/tests/release_test.py > "$OUT/release-site.log" 2>&1; then
 			ok "site release and beta tests: $(tail -3 "$OUT/release-site.log" | head -1)"
 		else

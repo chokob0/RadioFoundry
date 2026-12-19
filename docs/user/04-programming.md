@@ -21,6 +21,9 @@ back in the others. How each radio is wired for this is in the [Radio reference]
 Open **Codeplug Editor** in the site's menu. It reads and writes the radio from the browser. Nothing is sent to a
 server: files, the codeplug and your RadioID API key stay on your computer.
 
+To use it without an internet connection, open it once in Chrome or Edge with a connection. **Install App** adds it to
+the computer or phone with its own window and icon. It updates itself when there is a connection.
+
 ### Reading and writing the radio
 
 1. Turn the radio on with RadioFoundry running and connect it: the USB cable on a radio with USB, otherwise the

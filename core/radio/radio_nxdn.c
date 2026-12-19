@@ -13,7 +13,6 @@
 #include "codeplug/codeplug_modes.h"
 #include "codeplug/codeplug_tag.h"
 #include "dmr/ambe/ambeVoice.h"
-#include "radio/voice_play.h"
 #include "dmr/call/dmr_call.h"
 #if CONFIG_P25 && !defined(HAL_VOCODER_LEND_BYTES)
 #include "radio/radio_p25.h"
@@ -171,11 +170,13 @@ static void params(const channel_t *ch, uint16_t number, nxdn_engine_cfg_t *c)
 #endif
 }
 
-// ── Voice: the DMR side's voice path, played on receive by voice_play.h and its source on transmit. The hooks run in
+// ── Voice: the DMR side's voice path (ambeVoice.h), its sink on receive and its source on transmit. The hooks run in
 // the provider's task, which is the only one feeding that path while NXDN runs (the DMR stack is stopped); the
 // audio stream is started and stopped by the radio task (begin, end) ──
 static void v_start(const nxdn_call_t *c, void *ctx)
 {
+	const dmr_voice_sink_t *s = ambeVoiceSink();
+
 	(void)c;
 	(void)ctx;
 	s->begin(NULL, s->ctx);
@@ -183,12 +184,16 @@ static void v_start(const nxdn_call_t *c, void *ctx)
 
 static void v_voice(const uint8_t ehr[NXDN_EHR_BYTES], void *ctx)
 {
+	const dmr_voice_sink_t *s = ambeVoiceSink();
+
 	(void)ctx;
 	s->frame(ehr, s->ctx);
 }
 
 static void v_end(void *ctx)
 {
+	const dmr_voice_sink_t *s = ambeVoiceSink();
+
 	(void)ctx;
 	s->end(s->ctx);
 }
@@ -254,9 +259,9 @@ bool radio_nxdn_begin(const channel_t *ch, uint16_t number)
 		stats.begin_fails++;
 		return false;
 	}
-	voice_play_open();	// before the engine: its first call may come at once
+	ambeVoiceStart();	// before the engine: its first call may come at once
 	if (!nxdn_engine_begin(eng, board.air, &cfg, &voice_hooks, NULL)) {
-		voice_play_close();
+		ambeVoiceStop();
 		eng = NULL;
 		stats.begin_fails++;
 		return false;

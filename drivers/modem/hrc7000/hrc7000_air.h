@@ -40,6 +40,7 @@
 					// carries no modulation for about 45 ms after the carrier (modem-hrc7000.md 10.2)
 #define HRC7000_AIR_TIME_US	2000	// t_us accuracy: interrupt latency; the receive delay through the chips is not measured
 #define HRC7000_AIR_RATE_HZ	8000u
+#define HRC7000_AIR_WIDE_HZ	32000u	// the wide tap (10.5)
 #define HRC7000_AIR_RX_LO_HZ	0u	// with the band-pass off (10.1: not measured)
 #define HRC7000_AIR_RX_HI_HZ	3000u	// the copy's low-pass (10.1: not measured)
 #define HRC7000_AIR_DMR_DEV_HZ	1820u	// outer deviation the board's DMR modulation bytes give (measured, 10.3), not
@@ -94,6 +95,10 @@ typedef struct hrc7000_air {
 	uint32_t t_half[2];	// the time of each ring half's first sample
 	bool gap;		// the next half taken does not follow the ring's last (lost or a new set-up)
 	bool gap_half[2];	// ... per ring half as taken: the session's receiver starts over there
+	bool wide;		// the tap is the wide one: the copy at HRC7000_AIR_WIDE_HZ, each half to wide_fn from the task
+	uint32_t saved_div;	// AUDIO_DIV before it
+	hal_baseband_wide_fn_t wide_fn;
+	void *wide_ctx;
 	uint32_t t_copy;	// the last half that came (taken or dropped for a full ring) or the set-up: the watchdog's start
 
 	// The session
@@ -139,6 +144,9 @@ void hrc7000_air_init(hrc7000_air_t *a, hrc7000_t *dev, const hrc7000_dmr_ops_t 
 
 // The tap (hal_baseband_t receive). The chip in DMR with the slot engine halted (task level)
 bool hrc7000_air_tap_start(hrc7000_air_t *a);
+// The wide tap: the RF chip's wide receive filter is the board's to set. False also when the audio clock isn't the one
+// this knows. tap_stop ends it
+bool hrc7000_air_wide_start(hrc7000_air_t *a, hal_baseband_wide_fn_t fn, void *ctx);
 uint16_t hrc7000_air_tap_read(hrc7000_air_t *a, int16_t *buf, uint16_t max);
 uint32_t hrc7000_air_tap_time(const hrc7000_air_t *a);	// the next sample rx_read gives
 // The copy set-up undone: the chip back in DMR receive (WORK_MODE through FM to DMR, the mask and band bits as they

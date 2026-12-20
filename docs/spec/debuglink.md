@@ -1045,6 +1045,14 @@ unavailable (4).
 | 9 | TX_KEY | max_ms u16 (0: 30 s) | none. Refused (7) by the core's transmit checks |
 | 10 | TX_END | none | none (`hal_air_t.tx_end`) |
 | 11 | TX_ABORT | none | none (`hal_air_t.tx_abort`) |
+| 12 | DATA_START | kind u8: 0 AX.25 packet, 1 AIS | rate_hz u32. The wide tap with the 9600 bit/s receiver on it ([data9600.md](data9600.md)); `CONFIG_DATA9600` builds, else bad argument (2), as 13 to 15. Unavailable (4) without a wide tap, refused (7) when it doesn't open |
+| 13 | DATA_READ | none | dropped u32, count u8, then per frame: t_ms u32, len u16, the frame without its FCS |
+| 14 | DATA_STOP | none | none |
+| 15 | DATA_SNAP | at u16: the first sample wanted; 0xFFFF takes a new snapshot | total u16 (1024), n u16, n samples int16 in a row. Busy (3) while it fills |
+
+STATUS in a `CONFIG_DATA9600` build adds `data.built`, `data.tap` (the board has a wide tap), `data.on`, and while on
+`data.kind`, `data.blocks`, `data.gaps`, `data.bits`, `data.frames`, `data.fcs_errors`, `data.dropped`, `data.lo`,
+`data.hi` (the last block's extremes) and `data.level` (the slicing level).
 
 The profile is `air_profile_t` packed: sym_rate u16, levels u8, shape u8, shape_param u8, dev_outer_hz u16, timing u8,
 bw u8, slot_syms u16, sync_every_syms u16, idle u8, nsyncs u8 (15 bytes), then per sync 11 bytes: id u8, nsyms u8,
@@ -1065,7 +1073,7 @@ with `AIR_TX_LAST` (or TX_END). The core keys the transmitter at the lowest powe
 the core for TX off; the core's own time-out and max_ms end it otherwise. Nothing here keys the transmitter by itself.
 
 `rfoundry_debug.py air status`, `air tap --seconds S --out F.raw [--bits 8]`, `air open --profile p25`,
-`air rx --seconds S --out F.jsonl`, `air tx --syms F`, `air close`.
+`air rx --seconds S --out F.jsonl`, `air packet`, `air ais`, `air snap --out F.raw`, `air tx --syms F`, `air close`.
 
 ### 3.29 SUPPORT
 

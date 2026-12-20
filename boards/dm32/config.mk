@@ -49,6 +49,8 @@ BOARD_NOT_WRITTEN += NET_USRP	# USRP's 8 kHz PCM both ways needs more than the h
 CONFIG_M17 ?= y
 CONFIG_DSTAR ?= y
 CONFIG_YSF ?= y
+# TETRA receive (docs/spec/tetra.md), in the same idle memory: this radio's discriminator copy runs wide enough for it
+CONFIG_TETRA ?= y
 CONFIG_NET_HTTP ?= n
 CONFIG_NET_HTTP_GZIP ?= n
 CONFIG_NET_WEBCTL ?= n

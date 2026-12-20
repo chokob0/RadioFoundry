@@ -12,8 +12,12 @@
 #include "debuglink/dl_fmt.h"
 #include "debuglink/dlog.h"
 #include "radio/radio.h"
+#include "hal_time.h"
 #include "FreeRTOS.h"
 #include "task.h"
+#if CONFIG_DATA9600
+#include "data9600/fsk9600.h"
+#endif
 
 #define RING_BYTES	1280u	// receive records: 18 soft modem chunks of 48 symbols with soft values, 58 without
 #define OPEN_SOFT	0x01u	// OPEN flags: soft values in the receive records (7 kB/s at 4800 symbols/s, 1.8 without)
@@ -29,6 +33,7 @@ typedef struct {
 
 static const debuglink_air_core_t *core;
 static rx_mem_t *mem;
+static volatile uint8_t in_event;	// the modem task is inside one of our callbacks: its memory is in use
 static bool tap_on, open_on, entered, keyed, want_soft;
 static uint8_t tap_bits = 16, tap_shift;
 static uint32_t tap_seq, tap_next_us, tap_gaps;
@@ -74,6 +79,205 @@ static void give_radio(void)
 	entered = false;
 }
 
+#if CONFIG_DATA9600
+// --- The 9600 bit/s receiver on the wide tap (docs/spec/data9600.md) ---
+
+#define DATA_RING	1024u	// frames waiting for the host
+#define DATA_REC	6u	// t_ms u32, len u16
+#define DATA_SNAP	1024u	// samples of a snapshot: 32 ms at 32 kHz, enough to see the tap's spectrum
+
+typedef struct {
+	fsk9600_t rx;
+	volatile uint32_t head, tail;
+	uint32_t dropped, gaps, blocks;
+	int16_t lo, hi;			// of the last block
+	volatile uint16_t snap_n;	// samples in snap; DATA_SNAP: whole, held
+	int16_t snap[DATA_SNAP];
+	uint8_t ring[DATA_RING];
+} data_mem_t;
+
+static data_mem_t *volatile dat;
+#define WIDE_ON()	(dat != NULL)
+
+// A frame, from the modem task: into the ring whole or not at all
+static void data_frame(const uint8_t *f, size_t n, void *ctx)
+{
+	data_mem_t *m = ctx;
+	uint32_t h = m->head, t = hal_millis();
+	uint8_t hdr[DATA_REC];
+
+	if (DATA_RING - (h - m->tail) < n + DATA_REC) {
+		m->dropped++;
+		return;
+	}
+	put32(hdr, t);
+	put16(hdr + 4, (uint32_t)n);
+	for (uint32_t i = 0; i < n + DATA_REC; i++) {
+		m->ring[(h + i) % DATA_RING] = i < DATA_REC ? hdr[i] : f[i - DATA_REC];
+	}
+	__atomic_thread_fence(__ATOMIC_RELEASE);
+	m->head = h + (uint32_t)n + DATA_REC;
+}
+
+static void data_samples(const int16_t *s, uint16_t n, bool gap, void *ctx)
+{
+	data_mem_t *m = ctx;
+	int16_t lo = s[0], hi = s[0];
+
+	in_event = 1;
+	__atomic_thread_fence(__ATOMIC_SEQ_CST);
+	if (dat == m) {
+		m->blocks++;
+		m->gaps += gap;
+		for (uint16_t i = 1; i < n; i++) {
+			lo = s[i] < lo ? s[i] : lo;
+			hi = s[i] > hi ? s[i] : hi;
+		}
+		m->lo = lo;
+		m->hi = hi;
+		uint16_t at = m->snap_n;
+		if (at < DATA_SNAP) {
+			at = gap ? 0 : at;	// a snapshot has no hole in it
+			uint16_t k = n < DATA_SNAP - at ? n : (uint16_t)(DATA_SNAP - at);
+			memcpy(m->snap + at, s, 2u * k);
+			__atomic_thread_fence(__ATOMIC_RELEASE);
+			m->snap_n = (uint16_t)(at + k);
+		}
+		fsk9600_rx(&m->rx, s, n);
+	}
+	__atomic_thread_fence(__ATOMIC_SEQ_CST);
+	in_event = 0;
+}
+
+static void data_free(data_mem_t *m)
+{
+	dat = NULL;
+	__atomic_thread_fence(__ATOMIC_SEQ_CST);
+	for (int i = 0; in_event && i < 50; i++) {
+		vTaskDelay(1);
+	}
+	vPortFree(m);
+	give_radio();
+}
+
+static size_t data_start(const uint8_t *req, uint16_t len, uint8_t *out)
+{
+	const hal_baseband_t *bb = board.baseband;
+	if (bb == NULL || bb->rx_wide_start == NULL) {
+		return status(out, DL_ST_UNAVAILABLE);
+	}
+	if (len != 1 || req[0] > 1) {
+		return status(out, DL_ST_BAD_ARG);
+	}
+	if (tap_on || open_on || dat != NULL) {
+		return status(out, DL_ST_BUSY);
+	}
+	uint8_t st = take_radio();
+	if (st != DL_ST_OK) {
+		return status(out, st);
+	}
+	data_mem_t *m = pvPortMalloc(sizeof(*m));
+	if (m == NULL) {
+		dlog("debuglink: data9600, no heap for %u bytes", (unsigned)sizeof(*m));
+		give_radio();
+		return status(out, DL_ST_REFUSED);
+	}
+	memset(m, 0, sizeof(*m));
+	bool ok = fsk9600_init(&m->rx, req[0] ? FSK9600_AIS : FSK9600_PACKET, bb->rx_wide_rate_hz, data_frame, m);
+	dat = m;
+	if (!ok || !bb->rx_wide_start(data_samples, m)) {
+		data_free(m);
+		return status(out, DL_ST_REFUSED);
+	}
+	dlog("debuglink: data9600 on, %s", req[0] ? "AIS" : "packet");
+	out[0] = DL_ST_OK;
+	put32(out + 1, bb->rx_wide_rate_hz);
+	return 5;
+}
+
+static size_t data_stop(uint8_t *out)
+{
+	if (dat != NULL) {
+		board.baseband->rx_stop();
+		data_free(dat);
+		dlog("debuglink: data9600 off");
+	}
+	return status(out, DL_ST_OK);
+}
+
+static size_t data_read(uint8_t *out, size_t cap)
+{
+	data_mem_t *m = dat;
+	if (m == NULL) {
+		return status(out, DL_ST_UNAVAILABLE);
+	}
+	size_t at = 6;
+	uint32_t t = m->tail, h = m->head;
+	__atomic_thread_fence(__ATOMIC_ACQUIRE);
+	out[0] = DL_ST_OK;
+	put32(out + 1, m->dropped);
+	out[5] = 0;
+	while (t != h && out[5] < 255u) {
+		uint32_t n = DATA_REC + (m->ring[(t + 4u) % DATA_RING] | (uint32_t)m->ring[(t + 5u) % DATA_RING] << 8);
+		if (at + n > cap) {
+			break;
+		}
+		for (uint32_t i = 0; i < n; i++) {
+			out[at++] = m->ring[(t + i) % DATA_RING];
+		}
+		t += n;
+		out[5]++;
+	}
+	__atomic_thread_fence(__ATOMIC_RELEASE);
+	m->tail = t;
+	return at;
+}
+
+static size_t data_snap(const uint8_t *req, uint16_t len, uint8_t *out, size_t cap)
+{
+	data_mem_t *m = dat;
+	if (m == NULL) {
+		return status(out, DL_ST_UNAVAILABLE);
+	}
+	if (len != 2) {
+		return status(out, DL_ST_BAD_ARG);
+	}
+	uint16_t at = get16(req);
+	if (at == 0xFFFFu) {
+		if (m->snap_n == DATA_SNAP) {
+			m->snap_n = 0;
+		}
+		at = DATA_SNAP;
+	} else if (m->snap_n != DATA_SNAP) {
+		return status(out, DL_ST_BUSY);		// still filling
+	}
+	uint32_t n = at < DATA_SNAP ? DATA_SNAP - at : 0u, room = (uint32_t)(cap - 5u) / 2u;
+	n = n < room ? n : room;
+	out[0] = DL_ST_OK;
+	put16(out + 1, DATA_SNAP);
+	put16(out + 3, n);
+	memcpy(out + 5, m->snap + (n != 0 ? at : 0u), 2u * n);
+	return 5u + 2u * n;
+}
+
+static void data_text(dl_text_t *t)
+{
+	data_mem_t *m = dat;
+	dl_text(t, "data.built=1\ndata.tap=%u\ndata.on=%u\n",
+		board.baseband != NULL && board.baseband->rx_wide_start != NULL, m != NULL);
+	if (m == NULL) {
+		return;
+	}
+	dl_text(t, "data.kind=%s\ndata.blocks=%u\ndata.gaps=%u\ndata.bits=%u\ndata.frames=%u\n",
+		m->rx.kind == FSK9600_AIS ? "ais" : "packet", (unsigned)m->blocks, (unsigned)m->gaps, (unsigned)m->rx.bits,
+		(unsigned)m->rx.frames);
+	dl_text(t, "data.fcs_errors=%u\ndata.dropped=%u\ndata.lo=%d\ndata.hi=%d\ndata.level=%d\n",
+		(unsigned)m->rx.hdlc.fcs_errors, (unsigned)m->dropped, m->lo, m->hi, (int)m->rx.dc);
+}
+#else
+#define WIDE_ON()	false
+#endif
+
 // --- The tap ---
 
 static size_t tap_start(const uint8_t *req, uint16_t len, uint8_t *out)
@@ -85,7 +289,7 @@ static size_t tap_start(const uint8_t *req, uint16_t len, uint8_t *out)
 	if (len != 2 || (req[0] != 8 && req[0] != 16) || req[1] > 15) {
 		return status(out, DL_ST_BAD_ARG);
 	}
-	if (tap_on || open_on) {
+	if (tap_on || open_on || WIDE_ON()) {
 		return status(out, DL_ST_BUSY);
 	}
 	uint8_t st = take_radio();
@@ -165,7 +369,6 @@ static size_t tap_stop(uint8_t *out)
 // --- A session ---
 
 // The provider's events (its modem task). Receive chunks go to the ring whole or not at all
-static volatile uint8_t in_event;	// the modem task is inside on_event: the ring's memory is in use
 
 static void on_event(const air_event_t *ev, void *ctx)
 {
@@ -296,7 +499,7 @@ static size_t air_open(const uint8_t *req, uint16_t len, uint8_t *out)
 	if (air == NULL) {
 		return status(out, DL_ST_UNAVAILABLE);
 	}
-	if (tap_on || open_on) {
+	if (tap_on || open_on || WIDE_ON()) {
 		return status(out, DL_ST_BUSY);
 	}
 	if (len < 1) {
@@ -443,13 +646,16 @@ static void status_text(dl_text_t *t)
 		dl_text(t, "air.tx_chunk_syms=%u\nair.tx_queue_depth=%u\n", board.air->tx_chunk_syms,
 			board.air->tx_queue_depth);
 	}
-	if (open_on && board.air != NULL && board.air->rx_load != NULL) {
+	if ((open_on || WIDE_ON()) && board.air != NULL && board.air->rx_load != NULL) {
 		uint32_t work, span;
 
 		if (board.air->rx_load(&work, &span)) {
 			dl_text(t, "air.rx_work_us=%u\nair.rx_span_us=%u\n", (unsigned)work, (unsigned)span);
 		}
 	}
+#if CONFIG_DATA9600
+	data_text(t);
+#endif
 	if (open_on && board.air != NULL) {
 		dl_text(t, "air.tx_space=%u\nair.now_us=%u\n", board.air->tx_space(), (unsigned)board.air->now_us());
 	}
@@ -508,6 +714,16 @@ size_t debuglink_cmd_air(const uint8_t *req, uint16_t len, uint8_t *out, size_t 
 		}
 		board.air->tx_abort();	// TX_DONE follows: the core's tx_off from on_event
 		return status(out, DL_ST_OK);
+#if CONFIG_DATA9600
+	case DL_AIR_OP_DATA_START:
+		return data_start(a, n, out);
+	case DL_AIR_OP_DATA_READ:
+		return data_read(out, cap);
+	case DL_AIR_OP_DATA_STOP:
+		return data_stop(out);
+	case DL_AIR_OP_DATA_SNAP:
+		return data_snap(a, n, out, cap);
+#endif
 	default:
 		return status(out, DL_ST_BAD_ARG);
 	}

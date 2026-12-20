@@ -35,6 +35,9 @@ typedef struct {
 	// The air interface provider (hrc_air) has been checked on air on this board, receive and transmit: its fits lose
 	// AIR_FIT_UNTESTED
 	bool air_verified;
+	// Optional (task level): the RF chip's receive filter opened for the wide tap (modem-hrc7000.md 10.5), and back.
+	// NULL: no wide tap
+	void (*air_wide)(bool on);
 } hrc_dmr_board_t;
 
 #if CONFIG_DMR
@@ -62,6 +65,17 @@ extern const hal_dmr_modem_t hrc_dmr;
 // radio in DMR (set_mode) and takes the chip from the slot engine until close / rx_stop
 extern const hal_air_t hrc_air;
 extern const hal_baseband_t hrc_baseband;
+// A board's own copy descriptor, for the wide tap's fields
+#define HRC_BASEBAND(hi_hz, ...) { __VA_ARGS__ \
+	.rx_rate_hz = HRC7000_AIR_RATE_HZ, .rx_channels = 1, .rx_lo_hz = HRC7000_AIR_RX_LO_HZ, .rx_hi_hz = (hi_hz), \
+	.rx_counts_per_khz = 0, .rx_start = hrc_tap_start, .rx_read = hrc_tap_read, .rx_stop = hrc_tap_stop, \
+	.rx_wide_rate_hz = HRC7000_AIR_WIDE_HZ, .rx_wide_start = hrc_wide_start, .now_us = hrc_air_now_us, .rx_time_us = hrc_tap_time }
+bool hrc_tap_start(void);
+bool hrc_wide_start(hal_baseband_wide_fn_t fn, void *ctx);
+uint16_t hrc_tap_read(int16_t *buf, uint16_t max);
+void hrc_tap_stop(void);
+uint32_t hrc_tap_time(void);
+uint32_t hrc_air_now_us(void);
 // The counters of the session or tap open now (zero when none)
 void hrc_air_stats(hrc7000_air_stats_t *st);
 #endif

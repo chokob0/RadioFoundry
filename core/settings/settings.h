@@ -535,6 +535,7 @@ typedef struct {
 // newest record of each blob page is kept from erasure like the set in force. Not for settings: for state that is
 // saved on its own schedule (Recent)
 #define SETTINGS_BLOB_FIRST	14u
+#define SETTINGS_BLOB_TETRA	14u	// radio_tetra.c: the mode, its frequencies, the filter and the marked groups
 #define SETTINGS_BLOB_RECENT	15u	// ui_app.c's Recent list
 _Static_assert(SETTINGS_PAGES <= SETTINGS_BLOB_FIRST, "settings_t reaches the blob pages");
 typedef void (*settings_blob_fill_fn)(uint8_t *payload, uint16_t n, void *ctx);

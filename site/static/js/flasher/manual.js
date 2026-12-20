@@ -206,7 +206,7 @@ export async function toolEntries(site, root = "", fetchFn = globalThis.fetch) {
 // null; text: kitReadme()
 export function kitEntries(tool, fw, base, stock, text) {
 	const out = [{ name: "README.txt", data: text.replace(/\n/g, "\r\n") }];	// CRLF: Notepad of any age
-	out.push({ name: `firmware/${base}.bin`, data: fw.image }, { name: `firmware/${base}.json`, data: JSON.stringify(fw.manifest, null, 1) + "\n" });
+	out.push({ name: `firmware/${base}.bin`, data: fw.plain || fw.image }, { name: `firmware/${base}.json`, data: JSON.stringify(fw.manifest, null, 1) + "\n" });
 	if (stock) out.push({ name: `stock/${stock.name}`, data: stock.data });
 	else out.push({ name: "stock/PUT-YOUR-STOCK-FILE-HERE.txt", data: "Copy your stock firmware file (or program flash read) here. README.txt says which.\r\n" });
 	for (const [name, data] of tool) out.push({ name, data });

@@ -6,6 +6,9 @@
 #include <string.h>
 #include "board.h"
 #include "ui_screens.h"
+#if CONFIG_TETRA
+#include "ui_nav.h"		// ui_tetra_on
+#endif
 #include "fmt.h"
 #include "i18n.h"
 #include "ui_svc.h"
@@ -548,6 +551,10 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 #endif
 	if (v->aprs_tx)
 		mw = "FM";
+#if CONFIG_TETRA
+	if (ui_tetra_on())
+		mw = "TETRA";		// the channel under it waits
+#endif
 	int lx = gfx_text(f, x, ty, mw, sfg);
 #if CONFIG_DUAL_WATCH
 	if (s->dual.on && !v->aprs_tx && strip_fits(f, lx, rx, TR(TOP_CHIP_DUAL, "DUAL")))
@@ -1463,7 +1470,13 @@ const char *ui_deny_text(const radio_view_t *v, uint8_t why, char *buf, size_t l
 	case TXDENY_SFR_RPT: sb_str(&b, TR(DENY_WHY_REPEATER_CHANNEL, "Repeater channel: PTT off")); break;
 	case TXDENY_HWOPT: hwopt_needed(&b); break;
 	case TXDENY_REFUSED: sb_str(&b, TR(DENY_WHY_RADIO_REFUSED, "Radio refused to send")); break;
+#if CONFIG_TETRA
+	case TXDENY_BENCH:
+		sb_str(&b, ui_tetra_on() ? TR(DENY_WHY_TETRA, "TETRA: receive only") : TR(DENY_WHY_AIR_BENCH, "Air bench: PTT off"));
+		break;
+#else
 	case TXDENY_BENCH: sb_str(&b, TR(DENY_WHY_AIR_BENCH, "Air bench: PTT off")); break;
+#endif
 	case TXDENY_AIR_NO_TX: sb_str(&b, TR(DENY_WHY_AIR_NO_TX, "This mode: receive only")); break;
 	case TXDENY_NOT_DMR: sb_str(&b, TR(SHARE_BANNER_TRY_ON_DMR, "Try again on a DMR channel")); break;
 	case TXDENY_NO_CALLSIGN:	// M17, D-STAR, YSF: where to set it
@@ -1521,7 +1534,12 @@ static const char *deny_action(const radio_view_t *v)
 	case TXDENY_SFR_RPT: return TR(DENY_FIX_PICK_USER_CHANNEL, "Pick a user channel to talk");
 	case TXDENY_HWOPT: return hwopt_action();
 	case TXDENY_REFUSED: return TR(DENY_FIX_RELEASE_AND_RETRY, "Release PTT, try again");
-	case TXDENY_BENCH: return TR(DENY_FIX_END_BENCH_ON_PC, "End the bench on the PC");
+	case TXDENY_BENCH:
+#if CONFIG_TETRA
+		if (ui_tetra_on())
+			return TR(DENY_FIX_TETRA, "Back leaves TETRA");
+#endif
+		return TR(DENY_FIX_END_BENCH_ON_PC, "End the bench on the PC");
 #if CONFIG_P25_TRUNK || CONFIG_DMR_TRUNK
 	case TXDENY_TRUNK:
 		if (trunk_why(v) == RADIO_TRUNK_WHY_OTHER_SYS || trunk_why(v) == RADIO_TRUNK_WHY_UNMAPPED)
@@ -3859,6 +3877,11 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
 		return v->ch.mode == RADIO_MODE_FM;
 	}
 	case QT_MODE:
+#if CONFIG_TETRA
+		if (s->vfo_tetra)
+			sb_str(&b, "TETRA");
+		else
+#endif
 		sb_str(&b, mode_word(v));	// what it is, as every other tile
 		// Only in the VFO (a channel's tile 4 is QT_TO_VFO), in a build with both VFO kinds; it keeps the mode like
 		// its other settings

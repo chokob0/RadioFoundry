@@ -4,6 +4,7 @@
 // M17 voice: engine frames <-> Codec2 3200 <-> PCM blocks (m17Voice.h)
 #include "config.h"
 #if CONFIG_M17	// the whole file
+#include "radio/on_stack.h"
 #include "m17Voice.h"
 #include "dsp/miclimit.h"
 #include "dsp/micagc.h"
@@ -98,53 +99,6 @@ void codec2_free(void *p)
 // ── Codec2's own stack ──
 #define STACK_FILL	0x5AA5A55Au
 static uint8_t *stack_top;		// set while M17 runs
-
-#if defined(__arm__) && defined(__thumb2__)
-// fn(arg) with sp at top (8-byte aligned); the caller's stack comes back after. Interrupts use the main stack, and a
-// context switch in between saves this task's registers here, the stack it runs on until fn returns
-__attribute__((naked, noinline)) static void on_stack(void (*fn)(void *), void *arg, void *top)
-{
-	__asm volatile(
-		"push	{r4, lr}\n"
-		"mov	r4, sp\n"
-		"mov	sp, r2\n"
-		"mov	r3, r0\n"
-		"mov	r0, r1\n"
-		"blx	r3\n"
-		"mov	sp, r4\n"
-		"pop	{r4, pc}\n");
-}
-#elif defined(__csky__)
-// The same on C-SKY (abiv2: arguments in r0-r3, r4-r11 callee-saved, r14 sp, r15 the link register). Interrupts run on
-// a stack of their own (platform/hrc7000/freertos/portasm.S)
-void on_stack_csky(void (*fn)(void *), void *arg, void *top);
-__asm__(
-	"	.text\n"
-	"	.align	2\n"
-	"	.type	on_stack_csky, @function\n"
-	"on_stack_csky:\n"
-	"	subi	sp, 8\n"
-	"	st.w	r4, (sp, 0)\n"
-	"	st.w	r15, (sp, 4)\n"
-	"	mov	r4, sp\n"
-	"	mov	sp, r2\n"
-	"	mov	r3, r0\n"
-	"	mov	r0, r1\n"
-	"	jsr	r3\n"
-	"	mov	sp, r4\n"
-	"	ld.w	r15, (sp, 4)\n"
-	"	ld.w	r4, (sp, 0)\n"
-	"	addi	sp, 8\n"
-	"	rts\n"
-	"	.size	on_stack_csky, . - on_stack_csky\n");
-#define on_stack	on_stack_csky
-#else
-static void on_stack(void (*fn)(void *), void *arg, void *top)
-{
-	(void)top;
-	fn(arg);
-}
-#endif
 
 static struct CODEC2 *c2;
 

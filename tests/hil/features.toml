@@ -130,6 +130,11 @@ spec = "docs/spec/ysf.md"
 source = ["core/ysf", "core/radio/radio_ysf.c", "core/radio/radio_ysf.h"]
 planned_tests = ["tests/hil/test_ysf.py::test_ysf_voice"]
 
+[feature.tetra]
+switch = "TETRA"
+spec = "docs/spec/tetra.md"
+source = ["core/tetra", "core/ui/ui_tetra.c"]
+
 [feature.pocsag]
 switch = "POCSAG"
 spec = "docs/spec/pocsag.md"
@@ -640,6 +645,11 @@ source = ["tools/rfoundry/rfoundry"]
 switch = "AIR_RAW"
 spec = "docs/spec/debuglink.md"
 source = ["core/debuglink/debuglink_air.c", "core/debuglink/debuglink_air.h"]
+
+[feature.data9600]
+switch = "DATA9600"
+spec = "docs/spec/data9600.md"
+source = ["core/data9600"]
 
 [feature.debuglink_dmrip]
 switch = "DEBUGLINK_DMRIP"

@@ -117,12 +117,14 @@ typedef struct {
 #define FD6818_BW_FM_12K5	0x4008u
 #define FD6818_BW_DMR		0x4048u
 // AM: the narrowest receive filter (firlpf_bw 14:12 = 0, about 1.7 kHz; weak-signal bandwidth 0; narrow, bit 5 = 0)
+#define FD6818_BW_WIDEST	0x7E20u		// 0x43, ORed into a receive word: its widest filters (modem-hrc7000.md 10.5)
 #define FD6818_BW_AM		0x0048u
 
 // 0x47 AF output words. Bits 11:8 pick the demodulator whose audio the output carries, as on the BK4819 class of chips
 // (docs/spec/airband-and-broadcast.md 3.3): type 1 is FM, type 7 is AM. FD6818_AF_FM is the word the FM and DMR tables
 // write (checked on the radio). FD6818_AF_AM is the radio's own air band word (hardware-dm32.md 8.7)
 #define FD6818_AF_FM		0x0140u
+#define FD6818_AF_WIDE		0x6140u	// FM with bits 14:13 set, for the wide tap (modem-hrc7000.md 10.5)
 #define FD6818_AF_AM		0x6740u
 // The rest of the radio's own AM set-up (hardware-dm32.md 8.7): 0x13 at full gain (the top of the gain loop's table)
 // and 0x4A

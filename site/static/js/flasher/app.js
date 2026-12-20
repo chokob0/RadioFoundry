@@ -46,6 +46,7 @@ import { groups as variantGroups } from "./variant.js";
 import { FakeC7000, c7000Simulation, fakeC7000Options } from "./fakec7000.js";
 import { APP_ENTRY } from "./iap.js";
 import { slotBytes, locateCodec } from "./c7000.js";
+import { withTables } from "./tetratables.js";
 import { Stub, StubError } from "./stub.js";
 import { F4Stub, f4Image, registerShort, withCodec } from "./f4stub.js";
 import { f4LoaderReader } from "./readers.js";
@@ -1231,8 +1232,8 @@ function releaseView() {
 					fetch(ROOT + r.image).then((x) => x.arrayBuffer()).then((x) => new Uint8Array(x))]);
 				await verify(m, img, fb(), S.board.id);
 				S.buildOptions = { ...S.buildOptions, ...releaseOptions(r) };
-				S.firmware = { manifest: m, image: img, source: `${r.version} (${r.image.split("/").pop()})`, origin: "release",
-					variant: r.variant, release: r };
+				S.firmware = await withTables({ manifest: m, image: img, source: `${r.version} (${r.image.split("/").pop()})`, origin: "release",
+					variant: r.variant, release: r });
 			} catch (e) {
 				S.loadError = t("flash.release.failed", { error: errorText(e) });
 			}
@@ -1525,9 +1526,10 @@ async function requestBuild(redraw) {
 		await verify(m, img, fb(), S.board.id);
 		for (const [name, value] of Object.entries(S.buildOptions || {}))
 			if (m.build_options?.[name] !== value) throw new Error(t("flash.build.wrong_options", { name, value }));
+		const filled = await withTables({ manifest: m, image: img });	// TETRA voice: the tables kept in this browser
 		if (!current()) return;
 		// variant: the prebuilt choice this is, for the flash log (the service names every image it builds "custom")
-		S.firmware = { manifest: m, image: img, source: t("flash.build.built", { version: m.version }), origin: "custom",
+		S.firmware = { ...filled, source: t("flash.build.built", { version: m.version }), origin: "custom",
 			variant: sel.matches(startCode) || "custom", build: b.id, selection: key, pinned: !!VERSION_REF };
 		S.build = null;
 	} catch (e) {
@@ -1562,7 +1564,7 @@ async function loadOwnImage(f, redraw) {
 		if (backend().ownImage) f = { ...f, data: await backend().ownImage(fb(), S.radio.flash.board, f.data) };
 		const m = S.ownManifest || await forDevBuild(S.board, f.data);
 		const board = await verify(m, f.data, fb(), S.board.id);
-		S.firmware = { manifest: m, image: f.data, source: f.name, origin: "own", board };
+		S.firmware = await withTables({ manifest: m, image: f.data, source: f.name, origin: "own", board });
 	} catch (e) {
 		const text = errorText(e);
 		alert(reportingActive() && diag.currentError()?.eventId ? `${text}\n\n${t("report.reported_short")}` : text);

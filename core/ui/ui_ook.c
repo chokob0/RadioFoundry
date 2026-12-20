@@ -311,7 +311,7 @@ static void edit_select(uint16_t row, bool hold)
 	(void)hold;
 	uint8_t i = edit_row(row);
 	switch (i) {
-	case E_NAME: ui_menus_ook_text(edit.name, OOK_NAME_LEN, name_kept); return;
+	case E_NAME: ui_menus_name_text(edit.name, OOK_NAME_LEN, name_kept); return;
 	case E_FREQ: edit.hz = next_freq(edit.hz); break;
 	case E_PROTO:
 		edit.proto = (uint8_t)((edit.proto + 1u) % OOK_PROTOS);

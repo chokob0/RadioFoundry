@@ -33,7 +33,11 @@
 #include "hotspot/hotspot.h"
 #endif
 
+#if CONFIG_TETRA
+#define UI_STACK_MAX		8	// Home, Menu, Tools, TETRA, its options, its memories, one of them, its name
+#else
 #define UI_STACK_MAX		6
+#endif
 #define TOAST_MS		1800
 #define VOLUME_MS		3000	// the volume screen closes this long after the last key, the knob's bar after its last turn
 #define ENTRY_TIMEOUT_MS	10000
@@ -168,6 +172,11 @@ static void left(uint8_t from)
 #define ON_BL_TEST()	(stack[sp].scr == SCR_BL_TEST)
 #else
 #define ON_BL_TEST()	false
+#endif
+
+#if CONFIG_TETRA
+static bool tetra_open;
+bool ui_tetra_on(void) { return tetra_open; }
 #endif
 
 void ui_push(uint8_t scr, uint16_t arg)
@@ -1735,6 +1744,13 @@ static void quick_activate(int tile)
 			tail;
 		static char msg[12];	// the toast keeps the pointer
 		sbuf_t b;
+#if CONFIG_TETRA
+		if (ui_st.vfo_tetra) {		// the VFO is in FM
+			ui_st.vfo_tetra = false;
+			ui_toast("VFO: FM");
+			break;
+		}
+#endif
 		if (to != RADIO_MODE_FM && (view->am || view->bcast)) {
 			ui_toast(view->am ? TR(QUICK_WHY_AM_ONLY_AIR_BAND, "AM only in the air band") :
 				TR(QUICK_WHY_FM_ONLY_BROADCAST, "FM only in the broadcast band"));
@@ -1744,6 +1760,15 @@ static void quick_activate(int tile)
 			quick_unavailable(kind);
 			break;
 		}
+#if CONFIG_TETRA
+		// After the last mode, before FM: TETRA, over a VFO already in FM. The receiver opens once this menu is left
+		tetra_view_t tv;
+		if (to == RADIO_MODE_FM && ui_svc_tetra_view(&tv)) {
+			ui_st.vfo_tetra = true;
+			ui_toast("VFO: TETRA");
+			break;
+		}
+#endif
 		sb_init(&b, msg, sizeof msg);
 		sb_str(&b, "VFO: ");	// the VFO keeps its mode; a mode's name is never translated
 		sb_str(&b, ui_mode_name(to));
@@ -2439,6 +2464,10 @@ void ui_app_key(const input_event_t *ev)
 		return;
 	if (ev->action == ACT_PTT)
 		ptt_held = ev->gesture == GESTURE_DOWN;	// PTT sends only DOWN and UP (raw edges)
+#if CONFIG_TETRA
+	if (ev->action == ACT_PTT && ev->gesture == GESTURE_DOWN && tetra_open)
+		ui_toast(TR(DENY_WHY_TETRA, "TETRA: receive only"));	// the radio core refuses it
+#endif
 	if (ev->action == ACT_PTT || ev->action == ACT_MONITOR || ev->action == ACT_TONE_BURST)
 		return;		// the input layer already sent these to the radio
 	// While PTT keys the radio the digit keys do nothing: no Find, channel entry or speed dial under the TX screen.
@@ -2934,6 +2963,25 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 			ui_st.gps = gps;
 			dirty = true;
 		}
+	}
+#endif
+#if CONFIG_TETRA
+	// The TETRA screens show a receiver with no radio view of its own: twice a second
+	static uint32_t tetra_drawn;
+	if (ui_st.vfo_tetra && stack[sp].scr != SCR_QUICK) {	// picked as the VFO's mode: Back accepts it, as any other
+		ui_st.vfo_tetra = false;
+		if (sp == 0 && view->vfo)
+			(void)ui_tetra_from_vfo(view->ch.rx_hz);
+	}
+	bool tetra_now = false;
+	for (uint8_t i = 1; i <= sp; i++)
+		tetra_now = tetra_now || stack[i].scr == SCR_TETRA;
+	if (tetra_open && !tetra_now)
+		ui_svc_tetra_run(false);
+	tetra_open = tetra_now;
+	if (stack[sp].scr >= SCR_TETRA && stack[sp].scr <= SCR_TETRA_INFO && now - tetra_drawn >= 500u) {
+		tetra_drawn = now;
+		dirty = true;
 	}
 #endif
 	bool scanning = v->scan != 0 && v->scan != 3;	// 3: dual watch, which Home shows on its own (ui_dual.c)

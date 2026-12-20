@@ -60,6 +60,7 @@ is `tools/bringup.py list --radio <id>`.
 | `ook` | off | not recorded | off | off | off | not recorded | off | off |
 | `dstar` | not recorded | not recorded | off | off | off | not recorded | not recorded | off |
 | `ysf` | not recorded | not recorded | off | off | off | not recorded | not recorded | off |
+| `tetra` | not recorded | off | off | off | off | off | off | off |
 | `pocsag` | off | not recorded | off | off | off | not recorded | not recorded | off |
 | `mbe2400` | not recorded | not recorded | off | off | off | not recorded | not recorded | off |
 | `dmr_voice` | pass (seed) | pass (seed) | pass (seed) | pass (seed) | pass (seed) | not recorded | partial, needs re-run | partial, needs re-run |
@@ -174,6 +175,7 @@ is `tools/bringup.py list --radio <id>`.
 | `nand_storage` | ✕ | ✕ | ✕ | not recorded | ✕ | ✕ | ✕ | ✕ |
 | `codec_check` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run |
 | `air_raw` | off | off | off | off | off | off | off | off |
+| `data9600` | off | off | off | off | off | off | off | off |
 | `debuglink_dmrip` | off | off | off | off | off | off | off | off |
 | `audio_probe` | not written | off | not written | not written | not written | off | off | not written |
 <!-- end generated -->
@@ -320,8 +322,10 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `DSTAR` | ● | ● | ○ | ○ | ○ | ● | ● | ○ |
 | `YSF` | ● | ● | ○ | ○ | ○ | ● | ● | ○ |
 | `OOK` | ○ | ● | ○ | ○ | ○ | ● | ○ | ○ |
+| `TETRA` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `POCSAG` | ○ | ● | ○ | ○ | ○ | ● | ● | ○ |
 | `AIR_RAW` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
+| `DATA9600` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `MBE2400` | ● | ● | ○ | ○ | ○ | ● | ● | ○ |
 | Voltage reading (board, no switch) | Battery | Battery | Battery | None | Battery | Battery | Supply | Battery |
 | Clock kept through power-off (board, no switch) | Yes | ? | Yes | ? | ? | ? | ? | No (only while on) |
@@ -349,6 +353,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | dPMR Mode 1 voice (ETSI TS 102 658) on the NXDN engine: the frames, receive with late entry, the dial-string IDs, the VFO's dPMR mode and the channel editor's rate | `DPMR` | ~4,000 | — | Needs `NXDN`. Checked on air on the MD-UV380: transmit against dsd-fme, receive from an SDR ([dpmr.md](spec/dpmr.md)) |
 | OOK remote controls: fixed-code 433 MHz remotes (EV1527, PT2262, binary) in named memories, sent with PTT (Tools > OOK remote) | `OOK` | ~4,600 | ~700 | Needs a board that keys its carrier fast enough (`hal_radio_t.ook_start`). Checked on the MD-UV380 against a real receiver ([ook.md](spec/ook.md)) |
 | POCSAG paging channels (1200 bit/s, ITU-R M.584): pages for the channel's RIC to the message inbox, messages sent as pages | `POCSAG` | ~3,800 | — | Needs an air-framed mode and DMR SMS; the engine borrows the DMR vocoder's memory while it runs. Host tests only, not yet tried on air ([pocsag.md](spec/pocsag.md)) |
+| TETRA receive, Tools > TETRA: a network (TMO) or direct mode (DMO), the cell, the groups talking, a group filter, roaming, voice with ETSI's tables added by the user | `TETRA` | ~32,600 | ~4,300 | On on the DM-32UV only, the only board with samples for it ([tetra.md](spec/tetra.md)) |
 | D-STAR DV voice: lyra XE1POC's header, frames, slow data and engine (GPL-3.0-or-later) on the air interface, the 2400 bit/s MBE codec for the voice, the VFO's D-STAR mode and D-STAR channels (UR, RPT1, RPT2) | `DSTAR` | 14,100 | 424 | Needs a board with an air interface provider (`board.air`); turns `MBE2400` on. Runs in P25's idle memory, as M17. Host tests only, not yet tried on air ([dstar.md](spec/dstar.md)). Sizes on the MD-UV380, the codec included |
 | The 2400 bit/s MBE voice codec, compatible with D-STAR's voice frames | `MBE2400` | ~0* | ~0* | Used by `DSTAR`, which turns it on; alone the link leaves the codec out. The code is about 6 KB, more without P25 (the MBE core) ([mbe-2400.md](spec/mbe-2400.md)) |
 | YSF conventional voice: lyra XE1POC's frames, FEC and engine (GPL-3.0-or-later) on the air interface, DN and V/D mode 1 voice through the DMR vocoder, the VFO's YSF mode and YSF channels (DG-IDs, destination) | `YSF` | ~11,900 | ~140 | Needs `DMR` and a board with an air interface provider (`board.air`). Runs in P25's idle memory; VW calls are shown, not played. Host tests only, not yet tried on air ([ysf.md](spec/ysf.md)). Sizes on the MD-UV380 |
@@ -478,6 +483,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 |---|---|---:|---:|---|
 | Audio path probe (debug link 0x10) | `AUDIO_PROBE` | 1,176* | — | Bench only, never in a release |
 | Air interface bench: raw symbols and tap samples (debug link 0x24) | `AIR_RAW` | 3,560* | — | Bench only, never in a release ([debuglink.md](spec/debuglink.md) 3.28) |
+| 9600 bit/s data receive on the wide tap: AX.25 packet and AIS | `DATA9600` | — | — | Bench only, never in a release; DM-32UV only, 2,292 bytes there. Host tested, not run on a radio ([data9600.md](spec/data9600.md)) |
 | Debug link over the air (UDP 3335 over DMR IP) and the detour (debug link 0x27, 0x28) | `DEBUGLINK_DMRIP` | 6,836* | 6,524* | Bench only, never in a release. About 0.8 KB RAM ([debuglink.md](spec/debuglink.md) 7) |
 | Voice capture for receive tests: the next 32 voice frames received, read over the debug link | `VOICE_CAPTURE` | 264* | 284* | Bench only, never in a release ([debuglink](spec/debuglink.md)) |
 

@@ -1,6 +1,7 @@
 # M17Forge
 
-**M17, D-STAR, YSF, dPMR, POCSAG and OOK remotes for the TYT MD-UV380 and similar radios.** M17Forge is
+**M17, D-STAR, YSF, dPMR, POCSAG and OOK remotes for the TYT MD-UV380 and similar radios, and TETRA (receive only,
+RX) on the Baofeng DM-32UV.** M17Forge is
 [RadioFoundry](https://github.com/radiofoundry/radiofoundry) (free multi-mode firmware: DMR, FM, P25, NXDN and more)
 with new modes added:
 
@@ -12,10 +13,11 @@ with new modes added:
 | **dPMR** | Mode 1 voice (ETSI TS 102 658) | ✅ | ✅ | — | On the NXDN engine; late entry |
 | **POCSAG** | 1200 bit/s paging | — | ✅ RIC | — | Pages land in Messages; messages go out as pages |
 | **OOK remote** | Fixed-code 433 MHz remotes | — | 16 memories | — | Garage doors, lamps, sockets (EV1527, PT2262, binary) |
+| **TETRA** (DM-32UV, receive only) | Networks (TMO) and direct mode (DMO), unencrypted calls | ✅ | 16 memories | — | Demodulator, protocol and speech decoder in software; the voice needs a free file from ETSI ([below](#using-tetra-dm-32uv)) |
 
 One callsign serves M17, D-STAR and YSF (**Settings > M17 / D-STAR / YSF**). In the VFO, **\*** (quick settings)
-**> Mode** steps FM, DMR, P25, NXDN, dPMR, M17, D-STAR, YSF. Every image carries every mode: nothing to choose when
-installing.
+**> Mode** steps FM, DMR, P25, NXDN, dPMR, M17, D-STAR, YSF, and TETRA on the DM-32UV. Every image carries every mode
+its radio can run: nothing to choose when installing.
 
 It is not an official RadioFoundry release.
 
@@ -31,13 +33,13 @@ Your files never leave your computer: the installer and the tools send nothing t
 
 ## Radios
 
-| Radio | M17 | D-STAR | YSF | dPMR | POCSAG | OOK remote | Tried on air |
-|---|---|---|---|---|---|---|---|
-| TYT MD-UV380 / MD-UV390 / Retevis RT3S (5 W) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ M17 voice through a hotspot to an M17 echo; dPMR TX and RX against an SDR; OOK with a real lamp receiver; D-STAR and YSF voice and WIRES-X through an MMDVM hotspot. ⚠️ POCSAG not yet |
-| TYT MD-UV390 Plus (10 W) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | same firmware as the 5 W radio |
-| Baofeng DM-1701 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️ partly: users report D-STAR and YSF receive; transmit on stored channels fixed in v26.12.9 |
-| TYT MD-9600 | ✅ | ✅ | ✅ | ✅ | ✅ | — | ⚠️ not yet: built and checked only |
-| Baofeng DM-32UV | ✅ | ✅ | ✅ | ✅ | — | — | ✅ DMR, M17 (to an echo and back), YSF and D-STAR through MMDVM hotspots. P25 and NXDN too, once the radio and the hotspot agree on the frequency (below) |
+| Radio | M17 | D-STAR | YSF | dPMR | POCSAG | OOK remote | TETRA RX | Tried on air |
+|---|---|---|---|---|---|---|---|---|
+| TYT MD-UV380 / MD-UV390 / Retevis RT3S (5 W) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ✅ M17 voice through a hotspot to an M17 echo; dPMR TX and RX against an SDR; OOK with a real lamp receiver; D-STAR and YSF voice and WIRES-X through an MMDVM hotspot. ⚠️ POCSAG not yet |
+| TYT MD-UV390 Plus (10 W) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | same firmware as the 5 W radio |
+| Baofeng DM-1701 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | — | ⚠️ partly: users report D-STAR and YSF receive; transmit on stored channels fixed in v26.12.9 |
+| TYT MD-9600 | ✅ | ✅ | ✅ | ✅ | ✅ | — | — | ⚠️ not yet: built and checked only |
+| Baofeng DM-32UV | ✅ | ✅ | ✅ | ✅ | — | — | ✅ | ✅ DMR, M17 (to an echo and back), YSF and D-STAR through MMDVM hotspots. TETRA: a real network with voice, and direct mode against an SDR, on one radio. P25 and NXDN too, once the radio and the hotspot agree on the frequency (below) |
 
 Other RadioFoundry radios get the rest of RadioFoundry, without M17. If you try a DM-1701, an MD-9600 or a DM-32UV,
 please tell us how it went in [Issues](https://github.com/pyopower/M17Forge/issues).
@@ -131,6 +133,39 @@ Received calls show the caller's callsign. Transmit tried on air through an MMDV
 
 DN and V/D-1 calls play; VW (Voice FR) calls are shown but not played.
 Voice transmit and WIRES-X tried on air through an MMDVM hotspot; receive not yet. Details: [docs/spec/ysf.md](docs/spec/ysf.md).
+
+## Using TETRA (DM-32UV)
+
+The radio listens to unencrypted TETRA: networks (TMO) and radios talking directly (DMO). **It only receives**: PTT says
+"TETRA: receive only". The radios with an STM32 (MD-UV380, DM-1701, MD-9600, MD-380) can't do it: their receiver hands
+the processor a band too narrow for TETRA.
+
+<p>
+<img src="docs/ux/screens/240x320i10x5/tetra_call.png" width="180" alt="A group call on a TETRA network">
+<img src="docs/ux/screens/240x320i10x5/tetra_search_menu.png" width="180" alt="The networks found">
+<img src="docs/ux/screens/240x320i10x5/tetra_direct_call.png" width="180" alt="A direct mode call">
+<img src="docs/ux/screens/240x320i10x5/tetra_memories.png" width="180" alt="TETRA memories">
+</p>
+
+<sub>Rendered by the UI simulator, with made-up networks and numbers.</sub>
+
+1. **The voice needs one more file.** The speech tables are ETSI's and can't come with the firmware. At the install step
+   the [web installer](https://pyopower.github.io/M17Forge/flash/) links to ETSI's free archive
+   (`en_30039502v010303p0.zip`) and copies the tables into your image, on your own computer. Without them the radio shows
+   the calls but plays no sound. The filled image is for your own radio: don't pass it on.
+2. **Open it**: **Tools > TETRA**, or in the VFO **\*** (quick settings) **> Mode** to **TETRA** (after the last mode) and
+   **Back**. From the VFO it starts on the VFO's frequency.
+3. **Networks**: it looks for one by itself (the cells used before, then the band) and roams as the cell says.
+   **OK > Search** has the band, the list of networks found and automatic search on or off. Digits go to a frequency.
+4. **Direct mode**: **OK > Mode**, then **Scan** goes round your memories or the band and stops on a call.
+5. **Memories**: 16, with a name: **OK > Memories**, OK saves what is on into an empty one or goes to a stored one, **#**
+   renames or deletes.
+6. **Groups**: every group is heard until you mark some and set **Hear** to **Marked**. The groups heard are remembered.
+
+Encrypted calls are shown, never played: there is no decryption. The volume knob works, but the radio can't read it, so it
+shows no level. Listening to networks that aren't yours may be restricted where you live: check before you do. Details:
+[docs/user/24-tetra.md](docs/user/24-tetra.md), [docs/spec/tetra.md](docs/spec/tetra.md). How to widen this radio's
+receive path was learned from lyra XE1POC's TETRA build.
 
 ## Using POCSAG
 

@@ -23,6 +23,7 @@ import { trimTail } from "./iap.js";
 import { variantCode, verdict, writable, groups } from "./variant.js";
 import * as diag from "../diag.js";
 import { CodecError } from "./c7000.js";
+import { tablesNotice } from "./tetratables.js";
 import { errorNotice, reportLine } from "../report.js";
 import { radioPicture, holdKeys } from "./radiotop.js";
 import { confirmNoCodec } from "./nocodec.js";
@@ -344,7 +345,7 @@ export function makeStockRoutes(host) {
 			return now ? writable(now) : !!S().variant || !S().radio.variants?.length;
 		};
 		return iapPanel({ title: t("flash.c7.write.title"), image, restore: false, gate, allowed,
-			notices: d.mode === "none" ? [noCodecNotice(true)] : [],
+			notices: [d.mode === "none" ? noCodecNotice(true) : null, tablesNotice(fw, (filled) => { S().firmware = filled; ctx.render(); })].filter(Boolean),
 			confirm: d.mode === "none" ? () => confirmNoCodec(() => { S().c7none = false; S().step--; ctx.render(); }) : null,
 			rows: [[t("flash.c7.write.firmware"), `${fw.source} (${Math.round(fw.image.length / 1024)} KB)`], [t("flash.c7.write.codec"), what]],
 			report: { task: "install", source: fw.origin || "", radio: boardId(), firmware: String(fw.manifest.version || ""),

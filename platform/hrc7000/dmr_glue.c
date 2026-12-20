@@ -640,7 +640,7 @@ HRC_FLASHFUNC static bool air_tx_queue(const air_tx_chunk_t *c) { return air_on 
 HRC_FLASHFUNC static uint8_t air_tx_space(void) { return air_on ? hrc7000_air_tx_space(AIR) : 0; }
 HRC_FLASHFUNC static void air_tx_end(void) { if (air_on) hrc7000_air_tx_end(AIR); }
 HRC_FLASHFUNC static void air_tx_abort(void) { if (air_on) hrc7000_air_tx_abort(AIR); }
-static uint32_t air_now_us(void) { return hrc_micros(); }
+uint32_t hrc_air_now_us(void) { return hrc_micros(); }
 
 static bool air_rx_load(uint32_t *work_us, uint32_t *span_us)
 {
@@ -669,12 +669,12 @@ static bool air_rx_counts(air_rx_counts_t *c)
 const hal_air_t hrc_air = {
 	.fit = air_fit, .open = air_open, .close = air_close, .rx_restart = air_rx_restart, .tx_begin = air_tx_begin,
 	.tx_queue = air_tx_queue, .tx_space = air_tx_space, .tx_end = air_tx_end, .tx_abort = air_tx_abort,
-	.now_us = air_now_us, .slot_clock = NULL, .slot_slew = NULL, .rx_load = air_rx_load, .rx_counts = air_rx_counts,
+	.now_us = hrc_air_now_us, .slot_clock = NULL, .slot_slew = NULL, .rx_load = air_rx_load, .rx_counts = air_rx_counts,
 	.tx_chunk_syms = HRC7000_AIR_SYMS,
 	.tx_queue_depth = HRC7000_AIR_TXQ, .tx_lead_ms = HRC7000_AIR_TX_LEAD_MS, .time_accuracy_us = HRC7000_AIR_TIME_US,
 };
 
-HRC_FLASHFUNC static bool tap_start(void)
+HRC_FLASHFUNC bool hrc_tap_start(void)
 {
 	if (!air_take()) {
 		return false;
@@ -689,27 +689,41 @@ HRC_FLASHFUNC static bool tap_start(void)
 	return true;
 }
 
-HRC_FLASHFUNC static uint16_t tap_read(int16_t *buf, uint16_t max) { return air_on ? hrc7000_air_tap_read(AIR, buf, max) : 0; }
+HRC_FLASHFUNC bool hrc_wide_start(hal_baseband_wide_fn_t fn, void *ctx)
+{
+	if (brd == NULL || brd->air_wide == NULL || !air_take()) {
+		return false;
+	}
+	bool ok = hrc7000_air_wide_start(AIR, fn, ctx);
+	if (!ok) {
+		air_give();
+		return false;
+	}
+	air_on = true;
+	unlock(NULL);
+	brd->air_wide(true);
+	return true;
+}
 
-HRC_FLASHFUNC static void tap_stop(void)
+HRC_FLASHFUNC uint16_t hrc_tap_read(int16_t *buf, uint16_t max) { return air_on ? hrc7000_air_tap_read(AIR, buf, max) : 0; }
+
+HRC_FLASHFUNC void hrc_tap_stop(void)
 {
 	if (!air_on || !AIR->tap) {
 		return;
+	}
+	if (AIR->wide) {
+		brd->air_wide(false);
 	}
 	lock(NULL);
 	hrc7000_air_tap_stop(AIR);
 	air_give();
 }
 
-HRC_FLASHFUNC static uint32_t tap_time(void) { return air_on ? hrc7000_air_tap_time(AIR) : hrc_micros(); }
+HRC_FLASHFUNC uint32_t hrc_tap_time(void) { return air_on ? hrc7000_air_tap_time(AIR) : hrc_micros(); }
 
 // The receive copy on the RF chip's DMR output (modem-hrc7000.md 10.1); no transmit path from the MCU
-const hal_baseband_t hrc_baseband = {
-	.rx_rate_hz = HRC7000_AIR_RATE_HZ, .rx_channels = 1, .rx_lo_hz = HRC7000_AIR_RX_LO_HZ,
-	.rx_hi_hz = HRC7000_AIR_RX_HI_HZ, .rx_counts_per_khz = 0, .rx_start = tap_start, .rx_read = tap_read,
-	.rx_stop = tap_stop, .tx_start = NULL, .tx_write = NULL, .tx_stop = NULL, .now_us = air_now_us,
-	.rx_time_us = tap_time,
-};
+const hal_baseband_t hrc_baseband = HRC_BASEBAND(HRC7000_AIR_RX_HI_HZ);
 
 HRC_FLASHFUNC void hrc_air_stats(hrc7000_air_stats_t *st)
 {

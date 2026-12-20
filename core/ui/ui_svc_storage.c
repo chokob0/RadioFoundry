@@ -30,6 +30,7 @@
 #include "radio/radio_keys.h"
 #include "dmr/dmr_emergency.h"	// the emergency tone (Settings > Sound); stubs without CONFIG_DMR_EMERGENCY
 #include "hal_time.h"
+#include "radio/radio_tetra.h"
 #include "config.h"
 #if CONFIG_HOSTLINK
 #include "hostlink/hostlink.h"
@@ -1781,6 +1782,9 @@ static void recent_parse(const uint8_t *payload, uint16_t n, void *ctx)
 void ui_svc_recent_load(void)
 {
 	(void)settings_blob_load(SETTINGS_BLOB_RECENT, recent_parse, NULL);
+#if CONFIG_TETRA
+	radio_tetra_load();
+#endif
 }
 
 static void recent_job(void *ctx)
@@ -1798,6 +1802,9 @@ void ui_svc_recent_flush(void)
 {
 	if (ui_recent_unsaved())
 		recent_job(NULL);
+#if CONFIG_TETRA
+	radio_tetra_save();
+#endif
 }
 
 void ui_svc_recent_lock(void) { storage_quick_lock(); }

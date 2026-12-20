@@ -33,6 +33,7 @@ import { versionText, writable } from "./variant.js";
 import { Usmart, stockVersion, stockName } from "./usmart.js";
 import { Iap, checkInstallImage } from "./iap.js";
 import { BfLoader } from "./bfloader.js";
+import { tablesNotice } from "./tetratables.js";
 import { errorNotice, reportLine, reportButton } from "../report.js";
 import * as diag from "../diag.js";
 import { fromSerialInfo, isCh340 } from "./adapter.js";
@@ -1208,6 +1209,8 @@ export function writeView() {
 		return panel(t("flash.write.title"), errorNotice(ctx.errorText(e)));
 	}
 	const what = d.mode === "keep" ? t("flash.c7.codec.keep") : d.mode === "none" ? t("flash.c7.codec.none") : t(`flash.c7.codec.from_${d.source}`, { name: d.name || "", tag: String(d.tag ?? "").padStart(3, "0") });
+	// the image has room for TETRA voice's tables: filled, or how to (the pick draws this step again with them)
+	const tables = tablesNotice(fw, (filled) => { S().firmware = filled; ctx.render(); });
 	// no codec: asked once more where the click is, with the way back to the check step's file picker (which shows only
 	// while "install without the codec" isn't chosen)
 	const go = button(t("flash.c7.write.go"), async () => {
@@ -1220,13 +1223,14 @@ export function writeView() {
 				h("dt", {}, t("flash.c7.write.firmware")), h("dd", {}, `${fw.source} (${Math.round(fw.image.length / 1024)} KB)`),
 				h("dt", {}, t("flash.c7.write.codec")), h("dd", {}, what)),
 			d.mode === "none" ? noCodecNotice(c.analysis?.notRead) : null,
+			tables,
 			h("div", { class: "notice" }, h("p", {}, h("b", {}, t("flash.c7.write.careful"))), h("p", {}, t("flash.c7.write.careful_text"))),
 			romEntry(C(), boardId()) !== null ? h("p", { class: "small muted" }, t("flash.c7.write.rom_flag")) : null,
 			prog.el, status, map.el),
 		top.el), h("details", { class: "small" }, h("summary", {}, t("flash.c7.log")), c.log.el));
 	S().forward(go);
-	// an update was asked for with its button: it writes at once, once per cable session (a failed write retries by hand)
-	if (S().task === "update" && d.mode === "keep" && !c.autoWrite) {
+	// an update was asked for with its button: it writes at once (unless the tables above are still to pick), once per cable session (a failed write retries by hand)
+	if (S().task === "update" && d.mode === "keep" && !c.autoWrite && fw.tetra !== "empty") {
 		c.autoWrite = true;
 		setTimeout(() => write(), 0);
 	}

@@ -92,7 +92,7 @@ msgctxt "ABOUT_VALUE_HWOPT_UNSET"
 msgid "not set"
 msgstr "non défini"
 
-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
+#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c core/ui/ui_tetra.c
 msgctxt "VALUE_OFF"
 msgid "Off"
 msgstr "Désactivé"
@@ -707,6 +707,11 @@ msgctxt "LOCK_TOAST_PTT_OFF_HOLD_BACK"
 msgid "PTT is off while locked: hold Back to unlock"
 msgstr "Verrou : mtn Retour"
 
+#: core/ui/ui_app.c core/ui/ui_screens.c
+msgctxt "DENY_WHY_TETRA"
+msgid "TETRA: receive only"
+msgstr "TETRA : réception seule"
+
 #: core/ui/ui_app.c
 msgctxt "LOCK_TOAST_UNLOCKED"
 msgid "Keys unlocked"
@@ -917,7 +922,7 @@ msgctxt "APRS_BODY_SENT"
 msgid "  Sent "
 msgstr "  Envoyé "
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_tetra.c
 msgctxt "APRS_HINT_TYPING"
 msgid "0-9 type  OK set  Back"
 msgstr "0-9 saisir  OK val.  Retour"
@@ -987,7 +992,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
 msgid "NMEA on USB"
 msgstr "NMEA sur USB"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c core/ui/ui_tetra.c
 msgctxt "VALUE_ON"
 msgid "On"
 msgstr "Activé"
@@ -1552,7 +1557,7 @@ msgctxt "GPS_FIX_SETTINGS_LOCATION"
 msgid "Settings > Location"
 msgstr "Param. > Position"
 
-#: core/ui/ui_gps.c
+#: core/ui/ui_gps.c core/ui/ui_tetra.c
 msgctxt "GPS_HINT"
 msgid "Up Down page  Back"
 msgstr "Haut/Bas page  Ret."
@@ -2147,7 +2152,7 @@ msgctxt "TEXT_TOAST_FULL"
 msgid "That's the most it can hold"
 msgstr "Capacité maximale"
 
-#: core/ui/ui_menus.c core/ui/ui_ook.c
+#: core/ui/ui_menus.c core/ui/ui_ook.c core/ui/ui_tetra.c
 msgctxt "LABEL_NAME"
 msgid "Name"
 msgstr "Nom"
@@ -2287,7 +2292,7 @@ msgctxt "CHAN_AES_KEY"
 msgid "AES key"
 msgstr "Clé AES"
 
-#: core/ui/ui_menus.c
+#: core/ui/ui_menus.c core/ui/ui_tetra.c
 msgctxt "CHAN_LABEL_COLOR_CODE"
 msgid "Color code"
 msgstr "Code couleur"
@@ -3107,7 +3112,7 @@ msgctxt "BODY_RADIO"
 msgid "Radio: "
 msgstr "Radio : "
 
-#: core/ui/ui_menus.c core/ui/ui_ook.c
+#: core/ui/ui_menus.c core/ui/ui_ook.c core/ui/ui_tetra.c
 msgctxt "TOAST_SAVED"
 msgid "Saved"
 msgstr "Enregistré"
@@ -4817,17 +4822,17 @@ msgctxt "YSF_WX_ROOMS_HINT"
 msgid "OK connect  Back"
 msgstr "OK connecter  Retour"
 
-#: core/ui/ui_ook.c
+#: core/ui/ui_ook.c core/ui/ui_tetra.c
 msgctxt "OOK_WHY_FOREIGN"
 msgid "Another firmware's codeplug: not saved"
 msgstr "Codeplug d'un autre firmware : non enregistré"
 
-#: core/ui/ui_ook.c
+#: core/ui/ui_ook.c core/ui/ui_tetra.c
 msgctxt "OOK_WHY_BUSY"
 msgid "Busy saving: try again"
 msgstr "Enregistrement en cours : réessayez"
 
-#: core/ui/ui_ook.c
+#: core/ui/ui_ook.c core/ui/ui_tetra.c
 msgctxt "OOK_ROW_EMPTY"
 msgid "(empty)"
 msgstr "(vide)"
@@ -4902,7 +4907,7 @@ msgctxt "OOK_ROW_SAVE"
 msgid "Save"
 msgstr "Enregistrer"
 
-#: core/ui/ui_ook.c
+#: core/ui/ui_ook.c core/ui/ui_tetra.c
 msgctxt "OOK_ROW_DELETE"
 msgid "Delete"
 msgstr "Supprimer"
@@ -4917,12 +4922,12 @@ msgctxt "OOK_WHY_NO_FREQ"
 msgid "No frequency"
 msgstr "Pas de fréquence"
 
-#: core/ui/ui_ook.c
+#: core/ui/ui_ook.c core/ui/ui_tetra.c
 msgctxt "OOK_TOAST_DELETED"
 msgid "Deleted"
 msgstr "Supprimée"
 
-#: core/ui/ui_ook.c
+#: core/ui/ui_ook.c core/ui/ui_tetra.c
 msgctxt "OOK_HINT_EDIT"
 msgid "OK change  Back"
 msgstr "OK changer  Retour"
@@ -5421,6 +5426,11 @@ msgstr "Fréq. hors bande"
 msgctxt "DENY_FIX_PICK_USER_CHANNEL"
 msgid "Pick a user channel to talk"
 msgstr "Choisir canal utilis."
+
+#: core/ui/ui_screens.c
+msgctxt "DENY_FIX_TETRA"
+msgid "Back leaves TETRA"
+msgstr "Retour quitte TETRA"
 
 #: core/ui/ui_screens.c
 msgctxt "DENY_FIX_END_BENCH_ON_PC"
@@ -6136,3 +6146,393 @@ msgstr "Zone non lue radio"
 msgctxt "SHARE_ERR_OFFER_GONE"
 msgid "The offer is gone"
 msgstr "L'offre a expiré"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_SCANNING"
+msgid "Scanning"
+msgstr "Balayage"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_SEARCHING"
+msgid "Looking for a network"
+msgstr "Recherche d'un réseau"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_IS_NETWORK"
+msgid "This is a network"
+msgstr "C'est un réseau"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_LISTENING"
+msgid "Listening"
+msgstr "Écoute"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_TRYING"
+msgid "Looking for the cell"
+msgstr "Recherche cellule"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_MEASURING"
+msgid "Measuring neighbors"
+msgstr "Mesure des voisines"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_LOST"
+msgid "No cell found"
+msgstr "Aucune cellule"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_NO_CALL"
+msgid "No call"
+msgstr "Aucun appel"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_BODY_FROM"
+msgid "From "
+msgstr "De "
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_ALL_GROUPS"
+msgid "All groups"
+msgstr "Tous les groupes"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_BODY_ONLY"
+msgid "Only "
+msgstr "Seulement "
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_PART_GROUP"
+msgid " group"
+msgstr " groupe"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_PART_GROUPS"
+msgid " groups"
+msgstr " groupes"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_CHIP_REPEATER"
+msgid "Rep. "
+msgstr "Rép. "
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_CHIP_GATEWAY"
+msgid "Gate. "
+msgstr "Pass. "
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_CHIP_DIRECT"
+msgid "direct"
+msgstr "direct"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_WHY_NO_RECEIVER"
+msgid "Not on this radio"
+msgstr "Pas sur cette radio"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_CHIP_CALL_CARRIER"
+msgid "call"
+msgstr "appel"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_INDIVIDUAL"
+msgid "Private call"
+msgstr "Appel privé"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_HIDDEN"
+msgid "Hidden call"
+msgstr "Appel masqué"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_NO_VOICE"
+msgid "No sound: no tables"
+msgstr "Pas de son : sans tables"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_ENCRYPTED"
+msgid "Encrypted: not played"
+msgstr "Chiffré : non lu"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_HELD"
+msgid "Nobody talks now"
+msgstr "Personne ne parle"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_NOT_PLAYED"
+msgid "Not played"
+msgstr "Non lu"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_DATA"
+msgid "Data: no voice"
+msgstr "Données : sans voix"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_NOT_MARKED"
+msgid "Group not marked"
+msgstr "Groupe non marqué"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_LAST"
+msgid "Last "
+msgstr "Dernier "
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_HINT"
+msgid "OK options  # info  Back"
+msgstr "OK options  # info  Retour"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TITLE_VOICE"
+msgid "TETRA: no sound"
+msgstr "TETRA : pas de son"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_BODY_NO_TABLES"
+msgid "No sound yet: the TETRA speech tables are missing. To add them, install again from the web and choose ETSI's file when it asks. The radio is fine: it still shows the calls. The tables are ETSI's, so the firmware can't bring them."
+msgstr "Pas encore de son : les tables vocales TETRA manquent. Pour les ajouter, réinstallez depuis le site web et choisissez le fichier de l'ETSI quand il est demandé. La radio va bien. Le firmware ne peut pas inclure ces tables."
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_MODE"
+msgid "Mode"
+msgstr "Mode"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_DIRECT"
+msgid "Direct (DMO)"
+msgstr "Direct (DMO)"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_NETWORK"
+msgid "Network (TMO)"
+msgstr "Réseau (TMO)"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_SCAN"
+msgid "Scan"
+msgstr "Balayage"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_SEARCH"
+msgid "Search"
+msgstr "Recherche"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_RUNNING"
+msgid "Running"
+msgstr "En cours"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_AUTO"
+msgid "Automatic"
+msgstr "Automatique"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TITLE_MEMS"
+msgid "Memories"
+msgstr "Mémoires"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_PRIVATE"
+msgid "Private calls"
+msgstr "Appels privés"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_OF_GROUPS"
+msgid "Of my groups"
+msgstr "De mes groupes"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_ALL"
+msgid "All"
+msgstr "Tous"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_HEAR"
+msgid "Hear"
+msgstr "Écouter"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_MARKED"
+msgid "Marked"
+msgstr "Marqués"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_CHIP_ENCRYPTED"
+msgid "Encr."
+msgstr "Chif."
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TOAST_MARK_FIRST"
+msgid "Mark a group first"
+msgstr "Marquez d'abord un groupe"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_GROUP"
+msgid "Group "
+msgstr "Groupe "
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TOAST_RANGE"
+msgid "1 to 16777215"
+msgstr "De 1 à 16777215"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TOAST_FULL"
+msgid "The list is full"
+msgstr "La liste est pleine"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TITLE_GROUPS"
+msgid "TETRA options"
+msgstr "Options TETRA"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_HINT_GROUPS"
+msgid "OK mark  0-9 add  Back"
+msgstr "OK marquer  0-9 ajouter  Retour"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_HINT_MEMS"
+msgid "OK use or save  # edit"
+msgstr "OK utiliser/garder  # modifier"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_ROW_REPLACE"
+msgid "Save what is on now"
+msgstr "Garder l'actuel"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TITLE_MEM"
+msgid "Memory"
+msgstr "Mémoire"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_ROW_SEARCH"
+msgid "Search now"
+msgstr "Chercher"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_ROW_CELLS"
+msgid "List the networks"
+msgstr "Lister les réseaux"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_NONE"
+msgid "None"
+msgstr "Non"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_ROW_SCAN_MEMS"
+msgid "Scan memories"
+msgstr "Balayer les mémoires"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_ROW_SCAN_BAND"
+msgid "Scan the band"
+msgstr "Balayer la bande"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_BAND"
+msgid "Band"
+msgstr "Bande"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TOAST_NO_SEARCH"
+msgid "Nothing to search"
+msgstr "Rien à chercher"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TOAST_NO_MEMS"
+msgid "No direct mode memories"
+msgstr "Aucune mémoire directe"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TITLE"
+msgid "TETRA"
+msgstr "TETRA"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_HINT_SEARCH"
+msgid "OK select  Back"
+msgstr "OK choisir  Retour"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_VOICE"
+msgid "Voice"
+msgstr "Voix"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_NETWORK"
+msgid "Network"
+msgstr "Réseau"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_AREA"
+msgid "Area"
+msgstr "Zone"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_CARRIER"
+msgid "Carrier"
+msgstr "Porteuse"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_MAIN"
+msgid "Main"
+msgstr "Principale"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_LEVEL"
+msgid "Level"
+msgstr "Niveau"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_QUALITY"
+msgid "Quality"
+msgstr "Qualité"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_OFFSET"
+msgid "Offset"
+msgstr "Écart"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_AIR_ENC"
+msgid "Encryption"
+msgstr "Chiffrement"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_RELAY"
+msgid "Through"
+msgstr "Via"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_NEIGHBOR"
+msgid "Neighbor "
+msgstr "Voisine "
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_VOICE_READY"
+msgid "Ready"
+msgstr "Prête"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_NO_TABLES"
+msgid "No tables"
+msgstr "Sans tables"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_OFFERED"
+msgid "Offered"
+msgstr "Disponible"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TITLE_INFO"
+msgid "TETRA info"
+msgstr "Info TETRA"

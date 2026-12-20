@@ -1,0 +1,56 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (c) 2026 M17Forge contributors -->
+
+# TETRA receive
+
+On radios with `CONFIG_TETRA` ([radios](23-radios.md)) the radio listens to unencrypted TETRA calls: networks (TMO) and
+radios that talk without one (direct mode, DMO). It only receives. Encrypted calls are shown and never played.
+
+Listening to networks that aren't yours may be restricted where you live.
+
+## The voice
+
+The speech tables belong to ETSI and no image carries them. At the install step the web installer links to ETSI's free
+archive and puts the tables into your image on your own computer; it remembers them for the next update. Without
+them the calls show but make no sound, and the radio says so. A filled image is for your own radio: don't pass it on.
+
+On the command line: `tools/tetra_tables.py ETSI.zip --image IMAGE.bin -o FILLED.bin`, then install the filled image.
+
+## Open it
+
+- **Tools > TETRA**, or
+- in the VFO, the quick settings' **Mode** after the last mode: it says **TETRA**, and Back accepts it. It starts on the
+  VFO's frequency. Back again is the VFO, in FM.
+
+The screen shows the network (country and network code), the carrier, how well it is received, the group talking and who,
+or why a call isn't heard. Digits type a frequency. The context key shows the cell. PTT does nothing there.
+
+## Networks
+
+The radio looks for a network by itself: the cells it used last, then the whole band (about 25 seconds for 5 MHz). Then
+it moves between cells as the network says. Under **OK > Search**:
+
+| Row | Does |
+|---|---|
+| Search now | Looks again |
+| Automatic | On: searches when TETRA opens and when the network is lost |
+| Band | The band to search |
+| List the networks | Every network in the band with its level; OK on one goes to it |
+
+A frequency you type or recall is kept: it doesn't search by itself until a cell was received there. The search steps
+25 kHz; type a carrier between those.
+
+## Direct mode
+
+**OK > Mode** changes between network and direct. **Scan** goes round the direct mode memories or the band and stays on a
+call until 4 seconds after it. Up or Down goes on.
+
+## Memories
+
+**OK > Memories**: 16, each with a name, the frequency, the mode and the marked groups. OK on an empty one saves what
+is on now; on a stored one, goes to it. **#** renames, replaces or deletes.
+
+## Groups and private calls
+
+The options list the groups heard, also from other days (dim until heard again). OK marks one; digits add one by number.
+**Hear** chooses between all groups and the marked ones. Private calls are off until turned on.

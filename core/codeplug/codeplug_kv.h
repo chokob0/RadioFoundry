@@ -41,6 +41,8 @@
 #define CODEPLUG_KEY_ZONE_TAG	0x1D00u		// reserved: per-zone mode records, 0x1D00 + zone (0x1D00-0x1DFF)
 #define CODEPLUG_KEY_OOK	0x1E00u		// OOK remote memories, 0x1E00 + slot (0x1E00-0x1E0F; core/ook/ook.h)
 
+#define CODEPLUG_KEY_TETRA	0x1E10u		// TETRA memories, 0x1E10 + slot (0x1E10-0x1E1F; core/tetra/tetra_mem.h)
+
 // How a key's value is encoded (docs/spec/codeplug-settings.md 3.1): the encoding, never a width. A type is never
 // redefined, only grown by appending bytes
 enum {

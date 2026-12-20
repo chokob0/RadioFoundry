@@ -65,6 +65,7 @@
 #define C7_RX_INFO		0x394u
 #define C7_SYS_INTERP_LIST	0x398u
 #define C7_SYS_INTERP_MASK	0x39Cu	// 1 = enabled
+#define C7_AUDIO_DIV		0x01Cu	// audio clock: b26:16 the divider the FM copy's sample rate follows (10.5)
 #define C7_SYS_INTERP_CLEAR	0x3A0u
 #define C7_INTERP_CLEAR		0x3B0u
 #define C7_LAYER2_CONTROL	0x400u

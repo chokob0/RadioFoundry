@@ -1177,6 +1177,29 @@ receiving the control channel, so the copy set-up doesn't keep the RF TX interru
 | The copy's calibration | 4FSK at a known deviation through the tap: counts per kHz, the band's edges, clipping at the reset AF gain |
 | Timing | t_us of a received symbol against the bench's |
 | FM and DMR after close | A DMR call and an FM call after a session, without a restart |
+| The wide tap (10.5) | DMR, M17 and beeps after it; units other than the one measured |
+
+### 10.5 The wide tap: the copy at 32 kHz
+
+The copy of 10.1 with the audio clock four times as fast, for data a 3 kHz band can't carry
+([data9600.md](data9600.md)). `hal_baseband_t.rx_wide_start`, on a board that sets `hrc_dmr_board_t.air_wide`.
+
+Runs on one radio ([the matrix](../feature-matrix.md)). The register facts come from reading lyra XE1POC's TETRA receive build for an
+HR_C7000 radio (2c72533a), whose receiver takes its samples this way; no code was taken from it.
+
+| Step | Write |
+|---|---|
+| Check | 0x1C (audio clock) b26:16 reads 0x600, the divider of an 8 kHz copy; else refused, nothing written |
+| Copy set-up | As 10.1, then 0x1C b26:16 = 0x180: a half every 8 ms. Written again at a copy restart and at the next DMR entry |
+| RF chip | FD6818 0x43 with 0x7E20 ORed into the DMR word (its widest receive filters), 0x47 = 0x6140 |
+| Each half | To the caller's function from the modem task, within the 8 ms of the next one; a lost half flags a gap |
+| Undo | 0x1C, 0x43 and 0x47 back, then the undo of 10.1 |
+
+Measured: the speaker stream keeps its 8 kHz (50 blocks of 20 ms a second). The discriminator is upside down, 2900 to
+2960 counts/kHz, with no high-pass seen and 9 dB down at 9 to 10 kHz. FM receives after it.
+
+The divider survives a soft restart: a build that leaves it at 0x180 would make the check refuse for good, so a start
+that finds 0x180 puts 0x600 back first.
 
 ---
 

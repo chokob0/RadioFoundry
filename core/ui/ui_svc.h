@@ -28,6 +28,11 @@
 #if CONFIG_YSF
 #include "ysf/ysf_codeplug.h"
 #endif
+#if CONFIG_TETRA
+#include "tetra/tetra_rx.h"
+#include "tetra/tetra_scan.h"
+#include "tetra/tetra_mem.h"
+#endif
 
 // The UI services' one radio view copy (the UI task's only; too big for its stack). A service fetches it with
 // radio_get_view and reads it before returning: nothing may hold it across a call into another service
@@ -254,6 +259,31 @@ typedef struct {
 	uint32_t utc_hms;	// hhmmss, 0xFFFFFFFF unknown
 } ui_position_t;
 bool ui_svc_position(ui_position_t *out);	// false: no GPS on this radio (or off)
+#if CONFIG_TETRA
+// The TETRA receiver (core/tetra/tetra_rx.h): its view, false without one on this radio; group row i, false past the
+// end; a group's mark, false when it can't be kept; hear only marked groups
+void ui_svc_tetra_run(bool on);		// the receiver on while a TETRA screen is open
+bool ui_svc_tetra_view(tetra_view_t *v);
+bool ui_svc_tetra_group(uint8_t i, tetra_heard_t *g);
+bool ui_svc_tetra_mark(uint32_t ssi, bool on);
+void ui_svc_tetra_filter(bool on);
+void ui_svc_tetra_private(bool on);	// private calls too
+void ui_svc_tetra_direct(bool on);	// direct mode, or the network
+void ui_svc_tetra_tune(uint32_t hz);	// in the mode it is in
+// Searches (tetra_scan.h). Network: until a cell answers. Direct mode: the n channels, or the band with n 0; false when
+// it can't. Stop leaves the receiver where it is
+bool ui_svc_tetra_search(const uint32_t *hz, uint8_t n);
+void ui_svc_tetra_search_stop(void);
+void ui_svc_tetra_search_skip(void);	// direct mode: leave the call it stays on
+void ui_svc_tetra_search_auto(bool on);	// network: by itself, at the start and when the cell is lost
+bool ui_svc_tetra_band(uint8_t i);	// tetra_bands[i]: false where this radio doesn't receive
+void ui_svc_tetra_band_set(uint8_t i);
+void ui_svc_tetra_cells(void);		// network: list the band's cells
+bool ui_svc_tetra_cell(uint8_t i, tetra_scan_cell_t *c);
+// Memories: what it listens to now, without a name; and back to one
+bool ui_svc_tetra_now(tetra_mem_t *m);
+void ui_svc_tetra_recall(const tetra_mem_t *m);
+#endif
 #if CONFIG_GPS && CONFIG_POSITION && CONFIG_SATELLITE_TLE
 bool ui_svc_position_save_gps(void);	// save the current fresh board fix as the fixed-position fallback
 #endif

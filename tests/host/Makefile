@@ -134,8 +134,29 @@ p25EngineTest: p25EngineTest.c $(CORE)/p25/p25_engine.c $(CORE)/p25/p25_engine.h
 
 # NXDN frames, their FEC and calls through the framer (core/nxdn); the engine on two made-up providers
 NXDN    := $(CORE)/nxdn/nxdn_frame.c $(CORE)/nxdn/nxdn_rx.c $(CORE)/nxdn/nxdn_call.c $(CORE)/nxdn/dpmr_frame.c $(CORE)/nxdn/dpmr_rx.c
-TESTS   += nxdnTest nxdnEngineTest m17EngineTest pocsagTest
+TESTS   += nxdnTest nxdnEngineTest m17EngineTest pocsagTest tetraScanTest tetraTest tetraFollowTest tetraRxTest tetraVoiceTest tetraDmoTest
 # POCSAG paging (core/pocsag): the code words, pages both ways through the soft modem on a made-up provider
+TETRA_RX = $(CORE)/tetra/tetra_rx.c $(CORE)/tetra/tetra_scan.c $(CORE)/tetra/tetra_mem.c $(CORE)/tetra/tetra_speech.c $(CORE)/tetra/tetra_acelp.c $(CORE)/tetra/tetra_tables.c
+TETRA = $(CORE)/tetra/tetra_fm.c $(CORE)/tetra/tetra_code.c $(CORE)/tetra/tetra_dl.c \
+	$(CORE)/tetra/tetra_burst.c $(CORE)/tetra/tetra_dmo.c
+tetraTest: tetraTest.c tetraSignal.h $(TETRA) $(CORE)/tetra/tetra_fm.h $(CORE)/tetra/tetra_dl.h
+	$(CC) $(CFLAGS) -Wshadow -o $@ tetraTest.c $(TETRA) -lm
+
+tetraVoiceTest: tetraVoiceTest.c $(TETRA) $(CORE)/tetra/tetra_follow.c $(TETRA_RX) $(wildcard $(CORE)/tetra/*.h)
+	$(CC) $(CFLAGS) -Wshadow -o $@ tetraVoiceTest.c $(TETRA) $(CORE)/tetra/tetra_follow.c $(TETRA_RX) -lm
+
+tetraRxTest: tetraRxTest.c $(TETRA) $(CORE)/tetra/tetra_follow.c $(TETRA_RX) $(wildcard $(CORE)/tetra/*.h)
+	$(CC) $(CFLAGS) -Wshadow -o $@ tetraRxTest.c $(TETRA) $(CORE)/tetra/tetra_follow.c $(TETRA_RX) -lm
+
+tetraScanTest: tetraScanTest.c $(TETRA) $(CORE)/tetra/tetra_follow.c $(TETRA_RX) $(wildcard $(CORE)/tetra/*.h)
+	$(CC) $(CFLAGS) -Wshadow -o $@ tetraScanTest.c $(TETRA) $(CORE)/tetra/tetra_follow.c $(TETRA_RX) -lm
+
+tetraDmoTest: tetraDmoTest.c tetraSignal.h $(TETRA) $(CORE)/tetra/tetra_follow.c $(TETRA_RX) $(wildcard $(CORE)/tetra/*.h)
+	$(CC) $(CFLAGS) -Wshadow -o $@ tetraDmoTest.c $(TETRA) $(CORE)/tetra/tetra_follow.c $(TETRA_RX) -lm
+
+tetraFollowTest: tetraFollowTest.c $(TETRA) $(CORE)/tetra/tetra_follow.c $(wildcard $(CORE)/tetra/*.h)
+	$(CC) $(CFLAGS) -Wshadow -o $@ tetraFollowTest.c $(TETRA) $(CORE)/tetra/tetra_follow.c -lm
+
 pocsagTest: pocsagTest.c $(CORE)/pocsag/pocsag.c $(CORE)/pocsag/pocsag_engine.c $(wildcard $(CORE)/pocsag/*.h) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ pocsagTest.c $(CORE)/pocsag/pocsag.c $(CORE)/pocsag/pocsag_engine.c $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c -lm
 TESTS   += nxdnScrambleTest
@@ -262,6 +283,17 @@ SFRSRC  := sfrTest.c $(CORE)/dmr/sfr.c $(DATA) $(FRAME)
 
 sfrTest: $(SFRSRC) $(CORE)/dmr/sfr.h
 	$(CC) $(CFLAGS) -DHAS_SFR -o $@ $(SFRSRC)
+
+# 9600 bit/s receive (packet, AIS) through a modeled radio, and AIS messages
+TESTS   += data9600Test
+DATA9600SRC := $(CORE)/data9600/fsk9600.c $(CORE)/ais/ais.c $(CORE)/aprs/hdlc.c $(CORE)/aprs/ax25.c
+
+data9600Test: data9600Test.c $(DATA9600SRC) $(CORE)/data9600/fsk9600.h $(CORE)/ais/ais.h $(CORE)/aprs/hdlc.h
+	$(CC) $(CFLAGS) -O2 -U_FORTIFY_SOURCE -Wshadow -o $@ data9600Test.c $(DATA9600SRC) -lm
+
+run: run-data9600
+run-data9600: data9600Test
+	./data9600Test
 
 # APRS protocol layers (AX.25, HDLC, AFSK, KISS, formats, NMEA and its satellites, beacon triggers, iGate rules)
 TESTS   += aprsTest
@@ -616,7 +648,18 @@ run: run-ook
 run-ook: ookTest
 	./ookTest
 .PHONY: run-ook
-run: run-pocsag
+run-tetra: tetraScanTest tetraTest tetraFollowTest tetraRxTest tetraVoiceTest tetraDmoTest
+	./tetraScanTest | tail -1
+	./tetraTest | tail -1
+	./tetraFollowTest | tail -1
+	./tetraRxTest | tail -1
+	./tetraVoiceTest | tail -1
+	./tetraDmoTest | tail -1
+	python3 $(ROOT)/tools/tetra_tables.py --self-test
+
+.PHONY: run-tetra
+run: run-tetra run-pocsag
+
 run-pocsag: pocsagTest
 	./pocsagTest | tail -1
 .PHONY: run-pocsag
@@ -825,14 +868,16 @@ uiFlowTestNoColor: uiFlowTest.c $(UIDEPS)
 		-DCONFIG_AM_RX=0 -o $@ \
 		uiFlowTest.c $(UIAPP) -lz
 
-uiFlowTestSatellite: uiFlowTest.c $(UIDEPS)
-	$(CC) $(UIFLAGS) -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) -lz
+# With the TETRA screens too
+UITETRA := $(CORE)/ui/ui_tetra.c $(TETRA_RX) $(CORE)/tetra/tetra_follow.c $(TETRA)
+uiFlowTestSatellite: uiFlowTest.c $(UIDEPS) $(UITETRA) $(wildcard $(CORE)/tetra/*.h)
+	$(CC) $(UIFLAGS) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_TETRA=1 -o $@ uiFlowTest.c $(UIAPP) $(UITETRA) -lz
 
 # UI_LANG=<code> also builds that language in (CONFIG_LANG_<CODE>=1), so a gallery can render in a language that is
 # off by default: make -B uiSim UI_LANG=fr (docs/dev/translating.md). The CJK face compiles to nothing without Chinese
 UI_LANG_FLAG := $(if $(UI_LANG),-DCONFIG_LANG_$(shell echo '$(UI_LANG)' | tr a-z A-Z)=1)
-uiSim: uiSim.c $(UIDEPS) $(CJK)
-	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz
+uiSim: uiSim.c $(UIDEPS) $(CJK) $(UITETRA) $(wildcard $(CORE)/tetra/*)
+	$(CC) $(UIFLAGS) $(UI_LANG_FLAG) -DCONFIG_SATELLITE_TLE=1 -DCONFIG_TETRA=1 -o $@ uiSim.c $(UIAPP) $(UITETRA) $(CJK) -lz
 
 # The beep reel (tools/beep_reel.py). BEEP_DIR picks the beep.c and beep.h to build with, so CI can build the base
 # commit's beeps for a before and after comparison. We copy that beep.h into out/beep/radio/ and put out/beep first on

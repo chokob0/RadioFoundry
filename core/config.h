@@ -370,6 +370,10 @@
 #ifndef CONFIG_POCSAG
 #define CONFIG_POCSAG			0
 #endif
+// TETRA receive, network and direct mode (core/tetra, docs/spec/tetra.md); no board has its receiver yet
+#ifndef CONFIG_TETRA
+#define CONFIG_TETRA			0
+#endif
 #ifndef CONFIG_OOK
 #define CONFIG_OOK			0
 #endif
@@ -387,6 +391,9 @@
 #endif
 #ifndef CONFIG_AIR_RAW
 #define CONFIG_AIR_RAW			0
+#endif
+#ifndef CONFIG_DATA9600
+#define CONFIG_DATA9600		0
 #endif
 #ifndef CONFIG_IMBE
 #define CONFIG_IMBE			CONFIG_P25

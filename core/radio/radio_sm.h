@@ -26,6 +26,7 @@
 #endif
 
 #define RADIO_SM_CW		(CONFIG_HOTSPOT || CONFIG_SFR_CWID)	// the CW keyer (radio_sm.c)
+#define AIR_HOLD		(CONFIG_AIR_RAW || CONFIG_TETRA)	// something may take the modem and hold the channel
 #define RADIO_POLL_MS		25	// status poll and squelch period
 #define RADIO_RETUNE_SETTLE_MS	400	// RREQ_RETUNE: tune once the reference trim has held this long
 #define RADIO_TICK_MS		10	// DMR call stack poll (radio_sm_tick)
@@ -197,6 +198,8 @@ typedef enum {
 	RREQ_T3_DIAL,		// the digits a call through a gateway sends (CONFIG_DMR_TRUNK_GW): radio_req_t3_dial()
 	RREQ_P25_SET,		// radio_task.c: the pending P25 settings were copied (radio_p25_set_settings); applied here
 	RREQ_AIR_BENCH,		// the air interface bench (CONFIG_AIR_RAW): arg 1 take the modem, 0 give it back
+	RREQ_TETRA,		// TETRA receive (CONFIG_TETRA, radio_tetra.h): arg 1 take the modem and start, 0 stop and give it back,
+				// 2 retune to the receiver's frequency
 	RREQ_AIR_TX,		// ... arg 1 key (arg2: the longest time in ms), 0 unkey
 	RREQ_NXDN_SET,		// radio_task.c: the pending NXDN settings were copied (radio_nxdn_set_settings); applied here
 	RREQ_SPLIT,		// arg: RADIO_SPLIT_*
@@ -384,7 +387,7 @@ typedef struct {
 	bool p25_talk;			// the transmission runs on the voice channel granted to us
 #endif
 #endif
-#if CONFIG_AIR_RAW
+#if AIR_HOLD
 	bool air_bench;			// the debug link's air interface bench has the modem (RREQ_AIR_BENCH)
 	bool bench_keyed;		// ... and the transmitter keyed for it (RREQ_AIR_TX)
 	uint16_t bench_max_ms;		// its cap

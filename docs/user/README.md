@@ -40,6 +40,7 @@ The chapters below name the command line tools as alternatives.
 16. [Battery and power](16-battery-and-power.md)
 18. [Satellite tracking](18-satellite.md): install selected TLE records on a PC, then track from the radio
 18. [OOK remote controls](18-ook-remote.md): send a garage door or lamp remote's code with PTT
+24. [TETRA receive](24-tetra.md): networks and direct mode, where the radio can (receive only)
 
 ### Reference
 

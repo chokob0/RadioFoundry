@@ -606,6 +606,44 @@ static void voice_cap_section(dl_text_t *t)
 
 // Indexed by number (DL_VIEW_TABLE)
 #define DL_VIEW_NAME(id, n, name)	[n] = name,
+#if CONFIG_TETRA
+#include "radio/radio_tetra.h"
+#include "ui/ui_svc.h"
+#endif
+
+static void __attribute__((noinline)) tetra_section(dl_text_t *t)
+{
+#if CONFIG_TETRA
+	radio_tetra_stats_t s;
+	tetra_view_t v;
+
+	radio_tetra_stats(&s);
+	dl_text(t, "tetra.built=1\ntetra.on=%u\ntetra.begins=%u\ntetra.begin_fails=%u\ntetra.blocks=%u\ntetra.gaps=%u\n"
+		"tetra.dropped=%u\ntetra.tunes=%u\n", s.running, (unsigned)s.begins, (unsigned)s.begin_fails,
+		(unsigned)s.blocks, (unsigned)s.gaps, (unsigned)s.dropped, (unsigned)s.tunes);
+	dl_text(t, "tetra.work_us=%u\ntetra.span_us=%u\ntetra.stack_free=%u\ntetra.mem=%u\ntetra.locked=%u\n"
+		"tetra.err_deg=%u\ntetra.crc_good=%u\ntetra.crc_bad=%u\n", (unsigned)s.work_us, (unsigned)s.span_us,
+		(unsigned)s.stack_free, (unsigned)sizeof(tetra_rx_t), s.locked, s.err_deg, (unsigned)s.crc_good,
+		(unsigned)s.crc_bad);
+	dl_text(t, "tetra.turn_us=%u\ntetra.wait_us=%u\ntetra.lock_us=%u\n", (unsigned)s.turn_us, (unsigned)s.wait_us, (unsigned)s.lock_us);
+	dl_text(t, "tetra.voice_frames=%u\ntetra.voice_full=%u\ntetra.voice_dry=%u\ntetra.audio_blocks=%u\n", (unsigned)s.voice_frames,
+		(unsigned)s.voice_full, (unsigned)s.voice_dry, (unsigned)s.audio_blocks);
+	if (!ui_svc_tetra_view(&v)) {
+		return;
+	}
+	dl_text(t, "tetra.state=%u\ntetra.direct=%u\ntetra.hz=%u\ntetra.cell=%u\ntetra.mcc=%u\ntetra.mnc=%u\ntetra.cc=%u\n"
+		"tetra.la=%u\ntetra.quality=%u\ntetra.off_hz=%d\ntetra.rssi_dbm=%d\ntetra.voice=%u\n", v.state, v.direct,
+		(unsigned)v.hz, v.cell, v.mcc, v.mnc, v.cc, v.la, v.quality, v.off_hz, v.rssi_dbm, v.voice);
+	dl_text(t, "tetra.calls=%u\ntetra.playing=%u\ntetra.enc=%u\ntetra.neighbors=%u\n", v.calls, v.playing, v.enc, v.nb_n);
+	dl_text(t, "tetra.scan=%u\ntetra.scan_percent=%u\ntetra.band=%u\ntetra.search=%u\n", v.scan, v.scan_percent, v.band, v.search);
+	tetra_scan_cell_t c;
+	for (uint8_t i = 0; ui_svc_tetra_cell(i, &c); i++)
+		dl_text(t, "tetra.cell%u=%u,%u/%u,%d\n", i, (unsigned)c.hz, c.mcc, c.mnc, c.dbm);
+#else
+	dl_text(t, "tetra.built=0\n");
+#endif
+}
+
 static const char *const section_names[DL_VIEW_COUNT] = { DL_VIEW_TABLE(DL_VIEW_NAME) };
 #undef DL_VIEW_NAME
 
@@ -754,6 +792,9 @@ void debuglink_view_section(uint8_t section, const radio_view_t *v, dl_text_t *t
 		break;
 	case DL_VIEW_DSTAR:
 		debuglink_view_dstar(t);
+		break;
+	case DL_VIEW_TETRA:
+		tetra_section(t);
 		break;
 	case DL_VIEW_DMRIP:
 #if CONFIG_DEBUGLINK_DMRIP

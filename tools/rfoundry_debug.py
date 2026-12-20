@@ -47,6 +47,7 @@
                                                 mod MS HZ STEPS [PAGE REG] |
                                                 music MS HZ AMP [le]
     rfoundry_debug.py air status|close|restart|abort  the air interface on the bench (CONFIG_AIR_RAW; debuglink.md 3.28)
+    rfoundry_debug.py air packet|ais --seconds S     9600 bit/s receive on the wide tap (CONFIG_DATA9600)
     rfoundry_debug.py air tap --seconds S --out F.raw [--bits 8|16]   the receive tap's samples
     rfoundry_debug.py air open --profile p25 [--dev HZ] [--hard-only]  a session on the board's provider
     rfoundry_debug.py air rx --seconds S --out F.jsonl                 its receive chunks
@@ -106,7 +107,8 @@ HWOPT = 0x21                        # the board's hardware options (docs/spec/de
 HWOPT_OP_LIST, HWOPT_OP_SET = range(2)
 AIR = 0x24                          # the air interface on the bench (CONFIG_AIR_RAW; docs/spec/debuglink.md 3.28)
 AIR_OP_STATUS, AIR_OP_TAP_START, AIR_OP_TAP_READ, AIR_OP_TAP_STOP, AIR_OP_OPEN, AIR_OP_CLOSE, AIR_OP_RX_READ, \
-    AIR_OP_RX_RESTART, AIR_OP_TX_DATA, AIR_OP_TX_KEY, AIR_OP_TX_END, AIR_OP_TX_ABORT = range(12)
+    AIR_OP_RX_RESTART, AIR_OP_TX_DATA, AIR_OP_TX_KEY, AIR_OP_TX_END, AIR_OP_TX_ABORT, AIR_OP_DATA_START, \
+    AIR_OP_DATA_READ, AIR_OP_DATA_STOP, AIR_OP_DATA_SNAP = range(16)
 SUPPORT = 0x25                      # the support info (CONFIG_SUPPORT_INFO; docs/spec/debuglink.md 3.29)
 SUPPORT_OP_INFO, SUPPORT_OP_HASH = range(2)
 AIR_OPEN_SOFT = 0x01
@@ -222,7 +224,7 @@ VIEW_SECTIONS = ["core", "channel", "dmr", "dmr_call", "dmr_stats", "hotspot", "
                  "storage", "dmr_ext", "dmr_data_stats", "roam", "aprs", "aprs_set", "dmr_ip", "net", "snmp", "usrp",
                  "sfr", "tasks", "crash", "watchdog", "reset", "air", "net_svc", "net_link", "cps", "board", "audio", "t3",
                  "t3_svc", "t3_roam", "voice_cap", "t3_msg", "t3_ra", "p25", "p25_trunk", "nxdn", "power",
-                 "dmrip", "m17", "dstar"]
+                 "dmrip", "m17", "dstar", "tetra"]
 
 OP_CHANNEL_STEP, OP_ZONE_POS, OP_ZONE, OP_VFO, OP_VFO_SET, OP_VFO_STEP, OP_POWER, OP_SQUELCH, OP_BANDWIDTH, \
     OP_TONE, OP_MONITOR, OP_CLEAR_TEMP, OP_REPLY_CANCEL, OP_HOTSPOT_EXIT, OP_DMR_TARGET, OP_DMR_CONTACT, \
@@ -803,6 +805,36 @@ class DebugLink:
 
     def air_tap_stop(self):
         self.request(AIR, bytes([AIR_OP_TAP_STOP]))
+
+    def data_start(self, ais=False):
+        """The 9600 bit/s receiver on the wide tap (CONFIG_DATA9600, docs/spec/data9600.md): its sample rate"""
+        return struct.unpack_from("<I", self.request(AIR, bytes([AIR_OP_DATA_START, int(ais)]))[1])[0]
+
+    def data_stop(self):
+        self.request(AIR, bytes([AIR_OP_DATA_STOP]))
+
+    def data_read(self):
+        """(frames dropped so far, [(radio ms, frame without its FCS)])"""
+        r = self.request(AIR, bytes([AIR_OP_DATA_READ]))[1]
+        dropped, count = struct.unpack_from("<IB", r)
+        at, out = 5, []
+        for _ in range(count):
+            t, n = struct.unpack_from("<IH", r, at)
+            out.append((t, bytes(r[at + 6:at + 6 + n])))
+            at += 6 + n
+        return dropped, out
+
+    def data_snap(self):
+        """One run of the wide tap's samples, int16 LE"""
+        self.request(AIR, struct.pack("<BH", AIR_OP_DATA_SNAP, 0xFFFF))
+        time.sleep(0.1)
+        data = b""
+        while True:
+            r = self.request(AIR, struct.pack("<BH", AIR_OP_DATA_SNAP, len(data) // 2))[1]
+            total, n = struct.unpack_from("<HH", r)
+            data += bytes(r[4:4 + 2 * n])
+            if n == 0 or len(data) >= 2 * total:
+                return data
 
     def air_open(self, prof, soft=True):
         """A session on the board's provider: {fit (names), tx_chunk_syms, tx_queue_depth}"""
@@ -2911,6 +2943,37 @@ def cmd_support(link, a):
     return 0
 
 
+def ax25_text(f):
+    """A UI frame as SRC>DST,PATH:text"""
+    calls, at = [], 0
+    while at + 7 <= len(f):
+        ssid = f[at + 6] >> 1 & 15
+        calls.append("".join(chr(c >> 1) for c in f[at:at + 6]).strip() + (f"-{ssid}" if ssid else ""))
+        at += 7
+        if f[at - 1] & 1:
+            break
+    if len(calls) < 2:
+        return f.hex()
+    return f"{calls[1]}>{','.join([calls[0]] + calls[2:])}:" + f[at + 2:].decode("latin-1").encode("unicode_escape").decode()
+
+
+def ais_text(f, channel="A"):
+    """The message as AIVDM sentences (core/ais/ais.c ais_sentence)"""
+    bits = "".join(f"{b:08b}" for b in f)
+    fill = -len(bits) % 6
+    bits += "0" * fill
+    chars = "".join(chr(v + 48 if v < 40 else v + 56) for v in (int(bits[i:i + 6], 2) for i in range(0, len(bits), 6)))
+    parts = [chars[i:i + 60] for i in range(0, len(chars), 60)]
+    out = []
+    for i, p in enumerate(parts):
+        s = f"AIVDM,{len(parts)},{i + 1},{'0' if len(parts) > 1 else ''},{channel},{p},{fill if i + 1 == len(parts) else 0}"
+        ck = 0
+        for c in s:
+            ck ^= ord(c)
+        out.append(f"!{s}*{ck:02X}")
+    return " ".join(out)
+
+
 def cmd_air(link, a):
     if a.op == "status":
         st = link.air_status()
@@ -2940,6 +3003,32 @@ def cmd_air(link, a):
         print(f"{n} samples, {fmt}, {info['rate_hz']} Hz, band {info['lo_hz']}-{info['hi_hz']} Hz, "
               f"counts/kHz {info['counts_per_khz'] or 'unknown'}, {info['channels']} channel(s), {gaps} gap(s) -> {a.out}")
         return 1 if gaps else 0
+    elif a.op in ("packet", "ais", "snap"):
+        # The channel's receive frequency (radio vfo first); snap: the tap's samples, --out, one 32 ms run a time
+        rate = link.data_start(a.op == "ais")
+        try:
+            end = time.monotonic() + a.seconds
+            if a.op == "snap":
+                if not a.out:
+                    print("air snap: --out FILE.raw", file=sys.stderr)
+                    return 2
+                n = 0
+                with open(a.out, "wb") as f:
+                    while time.monotonic() < end:
+                        s = link.data_snap()
+                        f.write(s)
+                        n += 1
+                print(f"{n} runs of 1024 samples, int16 LE, {rate} Hz -> {a.out}")
+            while a.op != "snap" and time.monotonic() < end:
+                for t, f in link.data_read()[1]:
+                    print(f"{t / 1000:.1f} " + (ais_text(f) if a.op == "ais" else ax25_text(f)), flush=True)
+                time.sleep(0.2)
+            st = link.air_status()
+            print(" ".join(f"{k}={v}" for k, v in st.items() if k.startswith("data.")))
+            if int(st.get("air.rx_span_us", "0")):
+                print(f"load {100 * int(st['air.rx_work_us']) / int(st['air.rx_span_us']):.1f} %")
+        finally:
+            link.data_stop()
     elif a.op == "open":
         prof = dict(AIR_PROFILES[a.profile])
         if a.dev:
@@ -3291,7 +3380,7 @@ def main(argv=None):
     p.add_argument("choice", nargs="?", help="one of the option's choices, e.g. V4A/V5")
     sub.add_parser("support", help="the support info: build source, hardware, image hash (docs/spec/debuglink.md 3.29)")
     p = sub.add_parser("air", help="the air interface on the bench (CONFIG_AIR_RAW builds; docs/spec/debuglink.md 3.28)")
-    p.add_argument("op", choices=["status", "tap", "open", "rx", "tx", "restart", "abort", "close"])
+    p.add_argument("op", choices=["status", "tap", "open", "rx", "tx", "restart", "abort", "close", "packet", "ais", "snap"])
     p.add_argument("--seconds", type=float, default=5.0, help="tap, rx: how long")
     p.add_argument("--out", help="tap: raw samples; rx: one JSON chunk per line")
     p.add_argument("--bits", type=int, choices=[8, 16], default=16, help="tap: sample width (8 halves the link load)")

@@ -932,6 +932,198 @@
    "needs": [
     "UI_SETTINGS"
    ]
+  },
+  "tetra_call": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_direct": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_direct_call": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_direct_held": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_direct_hidden": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_direct_info": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_direct_network": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_direct_options": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_encrypted": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_frequency": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_groups": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_groups_add": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_groups_all": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_idle": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_info": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_info_end": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_lost": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_memories": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_memory": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_no_voice": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_no_voice_call": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_no_voice_info": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_no_voice_why": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_none": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_private": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_private_heard": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_scan": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_scan_menu": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_search": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_search_menu": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_trying": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
+  },
+  "tetra_unmarked": {
+   "group": "tools",
+   "needs": [
+    "TETRA"
+   ]
   }
  }
 }

@@ -1727,6 +1727,14 @@ static void ptt(bool down)
 {
 	if (down) {
 		to_selected();	// the radio core transmits on the selected channel
+#if CONFIG_TETRA
+		if (ui_tetra_on()) {
+			view.state = RS_TX_DENIED;
+			view.tx_deny = TXDENY_BENCH;
+			changed();
+			return;
+		}
+#endif
 		if (view.ch.rx_only) {
 			view.state = RS_TX_DENIED;
 			view.tx_deny = TXDENY_RX_ONLY;
@@ -2368,6 +2376,203 @@ bool ui_svc_position(ui_position_t *out)
 	return true;
 }
 
+#if CONFIG_TETRA
+// "tetra:direct", "directcall", "directheld", "directhidden", "directnet", "idle", "call", "enc", "private", "privateplay", "novoice", "unmarked", "trying", "lost", "none": a made-up TETRA system, the groups
+// real core/tetra code; "tetra:mark" marks two groups and hears only those
+static tetra_rx_t sim_tetra;
+static tetra_view_t sim_tetra_view;
+static bool sim_tetra_none;
+
+// The codeplug's keys for the memories, saved at once
+#include "codeplug/codeplug_kv.h"
+#include "storage/storage.h"
+static struct { uint16_t key; int len; uint8_t rec[TETRA_MEM_REC]; } sim_kv[TETRA_MEMS];
+
+int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
+{
+	for (unsigned i = 0; i < TETRA_MEMS; i++)
+		if (sim_kv[i].key == key) {
+			memcpy(buf, sim_kv[i].rec, (size_t)sim_kv[i].len < max ? (size_t)sim_kv[i].len : max);
+			return sim_kv[i].len;
+		}
+	return -1;
+}
+
+bool codeplug_kv_set(uint16_t key, const void *value, uint16_t len)
+{
+	unsigned i = key % TETRA_MEMS;
+
+	sim_kv[i].key = key;
+	sim_kv[i].len = len;
+	memcpy(sim_kv[i].rec, value, len);
+	return true;
+}
+
+bool codeplug_kv_remove(uint16_t key)
+{
+	sim_kv[key % TETRA_MEMS].key = 0;
+	return true;
+}
+
+bool storage_job_busy(void) { return false; }
+bool storage_job_post(storage_job_fn fn, void *ctx)
+{
+	fn(ctx);
+	return true;
+}
+
+static void sim_tetra_set(const char *what)
+{
+	static const struct { uint32_t ssi, party, ago_s; bool enc; } heard[] = {
+		{ 10201, 1002003, 4, false }, { 10305, 1002117, 48, false }, { 10202, 1002044, 130, false },
+		{ 10410, 0, 260, true }, { 12001, 1003001, 700, false }, { 10307, 1002120, 1500, false },
+	};
+	tetra_view_t *v = &sim_tetra_view;
+
+	sim_tetra_none = strcmp(what, "none") == 0;
+	if (!sim_tetra.heard[0].ssi) {
+		for (unsigned i = 0; i < sizeof heard / sizeof heard[0]; i++)
+			sim_tetra.heard[i] = (tetra_heard_t){ .ssi = heard[i].ssi, .party = heard[i].party, .heard = true,
+				.enc = heard[i].enc, .ms = now_ms - heard[i].ago_s * 1000u };
+	}
+	if (strcmp(what, "mark") == 0) {
+		tetra_rx_mark(&sim_tetra, 10201, true);
+		tetra_rx_mark(&sim_tetra, 10305, true);
+		tetra_rx_mark(&sim_tetra, 20001, true);		// never heard
+		tetra_rx_filter(&sim_tetra, true);
+		return;
+	}
+	*v = (tetra_view_t){ .state = TETRA_CAMPED, .voice = true, .cell = true, .sysinfo = true, .air_enc = true, .quality = 99, .cc = 5,
+		.mcc = 999, .mnc = 12, .la = 1021, .hz = 391012500, .main_hz = 391012500, .rssi_dbm = -78, .off_hz = -140,
+		.last_ssi = 10305, .last_party = 1002117, .last_ms = now_ms - 48000u, .nb_n = 4,
+		.nb_hz = { 390512500, 391262500, 392037500, 393487500 }, .nb_la = { 1022, 1023, 1024, 1025 } };
+	if (strcmp(what, "call") == 0) {
+		v->state = TETRA_FOLLOWING;
+		v->follow = v->playing = true;
+		v->hz = 391737500;
+		v->quality = 93;
+		v->ssi = 10201;
+		v->party = 1002003;
+	} else if (strcmp(what, "enc") == 0) {
+		v->ssi = 10410;
+		v->enc = true;
+	} else if (strcmp(what, "private") == 0) {
+		v->individual = true;
+	} else if (strcmp(what, "privateplay") == 0) {
+		tetra_rx_private(&sim_tetra, true);
+		v->individual = v->playing = true;
+		v->ssi = 1002117;
+		v->party = 1002003;
+	} else if (strncmp(what, "novoice", 7) == 0) {	// "novoicecall": with a call that would be heard
+		v->voice = false;
+		if (what[7]) {
+			v->playing = true;
+			v->ssi = 10201;
+			v->party = 1002003;
+		}
+	} else if (strncmp(what, "direct", 6) == 0) {
+		*v = (tetra_view_t){ .state = TETRA_CAMPED, .voice = true, .direct = true, .quality = 100, .hz = 433500000,
+			.rssi_dbm = -84, .off_hz = 310, .last_ssi = 10305, .last_party = 1002117, .last_ms = now_ms - 48000u };
+		if (strcmp(what, "directcall") == 0 || strcmp(what, "directheld") == 0) {
+			v->cell = true;
+			v->mcc = 999;
+			v->mnc = 12;
+			v->calls = 1;
+			v->comm = 1;
+			v->relay = 677;
+			v->ssi = 10201;
+			v->held = what[6] == 'h';
+			v->playing = !v->held;
+			v->party = v->held ? 0 : 1002003;
+		} else if (strcmp(what, "directhidden") == 0) {
+			v->enc = true;
+		} else if (strcmp(what, "directnet") == 0) {
+			v->network = true;
+		}
+	} else if (strcmp(what, "search") == 0) {
+		v->state = TETRA_LOST;
+		v->cell = v->sysinfo = false;
+		v->quality = 0xFF;
+		v->nb_n = 0;
+		v->scan = TETRA_SCAN_LEVELS;
+		v->scan_percent = 37;
+		v->hz = 391850000;
+	} else if (strcmp(what, "unmarked") == 0) {
+		v->ssi = 12001;
+	} else if (strcmp(what, "trying") == 0 || strcmp(what, "lost") == 0) {
+		v->state = what[0] == 't' ? TETRA_TRYING : TETRA_LOST;
+		v->cell = v->sysinfo = false;
+		v->quality = 0xFF;
+		v->nb_n = 0;
+	}
+}
+
+bool ui_svc_tetra_view(tetra_view_t *v)
+{
+	if (sim_tetra_none)
+		return false;
+	if (!sim_tetra.heard[0].ssi)
+		sim_tetra_set("idle");
+	*v = sim_tetra_view;
+	v->filter = sim_tetra.filter;
+	v->private_calls = sim_tetra.follow.private_calls;
+	for (unsigned i = 0; i < TETRA_HEARD_MAX; i++)
+		v->marks = (uint8_t)(v->marks + sim_tetra.heard[i].mark);
+	return true;
+}
+
+bool ui_svc_tetra_group(uint8_t i, tetra_heard_t *g) { return tetra_rx_group(&sim_tetra, i, g); }
+bool ui_svc_tetra_mark(uint32_t ssi, bool on) { return tetra_rx_mark(&sim_tetra, ssi, on); }
+void ui_svc_tetra_filter(bool on) { tetra_rx_filter(&sim_tetra, on); }
+void ui_svc_tetra_private(bool on) { tetra_rx_private(&sim_tetra, on); }
+void ui_svc_tetra_direct(bool on) { sim_tetra_set(on ? "direct" : "idle"); }
+void ui_svc_tetra_tune(uint32_t hz)
+{
+	sim_tetra_view.hz = hz;
+	sim_tetra_view.scan = TETRA_SCAN_OFF;
+}
+bool ui_svc_tetra_search(const uint32_t *hz, uint8_t n)
+{
+	if (sim_tetra_view.direct) {
+		sim_tetra_view.scan = TETRA_SCAN_ROUND;
+		sim_tetra_view.hz = n ? hz[0] : tetra_bands[sim_tetra_view.band].lo_hz;
+	} else {
+		bool by_itself = sim_tetra_view.search;
+		sim_tetra_set("search");
+		sim_tetra_view.search = by_itself;
+	}
+	return true;
+}
+void ui_svc_tetra_search_stop(void) { sim_tetra_view.scan = TETRA_SCAN_OFF; }
+void ui_svc_tetra_search_skip(void) { sim_tetra_view.scan = TETRA_SCAN_ROUND; }
+void ui_svc_tetra_search_auto(bool on) { sim_tetra_view.search = on; }
+bool ui_svc_tetra_band(uint8_t i) { return i < TETRA_BANDS; }
+void ui_svc_tetra_band_set(uint8_t i) { sim_tetra_view.band = i; }
+void ui_svc_tetra_cells(void) { sim_tetra_view.scan = TETRA_SCAN_DONE; }
+bool ui_svc_tetra_cell(uint8_t i, tetra_scan_cell_t *c)
+{
+	static const tetra_scan_cell_t found[] = { { .hz = 391012500, .mcc = 999, .mnc = 12, .la = 1021, .dbm = -78, .cc = 5 },
+						   { .hz = 393487500, .mcc = 999, .mnc = 40, .la = 7, .dbm = -97, .cc = 1 } };
+
+	if (sim_tetra_view.scan != TETRA_SCAN_DONE || i >= sizeof found / sizeof *found)
+		return false;
+	*c = found[i];
+	return true;
+}
+bool ui_svc_tetra_now(tetra_mem_t *m)
+{
+	memset(m, 0, sizeof *m);
+	m->hz = sim_tetra_view.hz;
+	m->direct = sim_tetra_view.direct;
+	return true;
+}
+void ui_svc_tetra_recall(const tetra_mem_t *m)
+{
+	sim_tetra_set(m->direct ? "direct" : "idle");
+	sim_tetra_view.hz = m->hz;
+}
+#endif
+
 #if CONFIG_SATELLITE_TLE
 static uint8_t sim_satellite_selected;
 static bool sim_satellite_predicting;
@@ -2742,6 +2947,11 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	board.caps = maps[map].caps;
 	board.gps = NULL;
 	sim_gps = SIM_GPS_NONE;
+#if CONFIG_TETRA
+	memset(&sim_tetra, 0, sizeof sim_tetra);
+	memset(sim_kv, 0, sizeof sim_kv);
+	sim_tetra_none = false;
+#endif
 	board.bands = bands;
 	board.band_count = sizeof bands / sizeof bands[0];
 	board.power_count = sizeof power_names / sizeof power_names[0];
@@ -3905,6 +4115,14 @@ static bool run_token(char *t, char *err, size_t len)
 		}
 		return true;
 	}
+#if CONFIG_TETRA
+	if (strcmp(t, "tetra") == 0 && arg != NULL) {	// above sim_tetra_set
+		sim_tetra_set(arg);
+		for (int i = 0; i <= 1000 / TICK_MS; i++)
+			step();
+		return true;
+	}
+#endif
 	if (strcmp(t, "gps") == 0 && arg != NULL) {	// gps:none, gps:off, gps:search, gps:fix (above ui_svc_position)
 		// Settings > Location > GPS: flows share the store
 		ui_svc_setting_set(UI_SET_GPS, strcmp(arg, "off") != 0);

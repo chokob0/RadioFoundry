@@ -47,6 +47,9 @@ typedef enum {
 	SCR_SATELLITE_TEXT,		// one 69-character TLE line
 	SCR_SIG_CHAIN,			// Settings > Signaling tones: one event's five steps (arg = sig_event_t)
 	SCR_OOK, SCR_OOK_EDIT, SCR_OOK_CODE,	// Tools > OOK remote: memories, one memory, its code (CONFIG_OOK)
+	SCR_TETRA, SCR_TETRA_GROUPS, SCR_TETRA_VOICE, SCR_TETRA_SEARCH, SCR_TETRA_MEMS, SCR_TETRA_MEM,
+	SCR_TETRA_INFO,			// Tools > TETRA: the system, its options and groups, why no call is heard, searches,
+					// memories, one memory, the network (CONFIG_TETRA)
 	SCR_YSF_WX,			// WIRES-X: the node's rooms (Quick tile 3 in YSF, CONFIG_YSF)
 	SCR_YSF_WX_ROOMS,		// WIRES-X > Rooms: a page of the node's rooms, OK links one (CONFIG_YSF)
 #if CONFIG_BACKLIGHT_TEST
@@ -79,9 +82,15 @@ typedef struct {
 	char name[CODEPLUG_NAME_LEN + 1];
 } ui_target_t;
 
-#if CONFIG_OOK
+#if CONFIG_TETRA
+void ui_tetra_open(void);
+bool ui_tetra_from_vfo(uint32_t hz);
+bool ui_tetra_on(void);		// a TETRA screen is open: the receiver has the radio
+#endif
+
+#if CONFIG_OOK || CONFIG_TETRA
 // The text editor on an OOK memory's name; done once it is kept
-void ui_menus_ook_text(char *target, uint8_t max, void (*done)(void));
+void ui_menus_name_text(char *target, uint8_t max, void (*done)(void));
 #endif
 #if CONFIG_SATELLITE_TLE
 void ui_menus_satellite_text(char *target, uint8_t line, void (*done)(void));
@@ -145,6 +154,8 @@ void ui_backlight_hold(int16_t percent);
 #endif
 void ui_go_home(void);
 void ui_toast(const char *text);
+// A page of text's keys: Up / Down and the knob scroll *first up to max (ui_draw_text_page's answer)
+bool ui_text_page_key(const input_event_t *ev, uint16_t *first, uint16_t max);
 // Save temporary channel changes and tell the user why a save cannot start
 bool ui_try_save_channel(void);
 void ui_dirty(void);

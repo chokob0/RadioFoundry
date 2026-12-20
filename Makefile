@@ -121,6 +121,12 @@ endif
 ifeq ($(CONFIG_STUB_ENTRY),y)
 CORE_DIRS += core/stubentry
 endif
+ifeq ($(CONFIG_DATA9600),y)
+CORE_DIRS += core/data9600 core/ais
+ifneq ($(CONFIG_APRS),y)
+CORE_DIRS += core/aprs
+endif
+endif
 ifeq ($(CONFIG_APRS),y)
 CORE_DIRS += core/aprs
 endif
@@ -144,6 +150,9 @@ CORE_DIRS += core/ysf
 endif
 ifeq ($(CONFIG_OOK),y)
 CORE_DIRS += core/ook
+endif
+ifeq ($(CONFIG_TETRA),y)
+CORE_DIRS += core/tetra
 endif
 # M17: its frames and engine, and Codec2 3200 (third_party/codec2/README.RadioFoundry)
 ifeq ($(CONFIG_M17),y)
@@ -446,6 +455,9 @@ endif
 ifeq ($(CONFIG_M17),y)
 ABOUT_MORE += core/m17/THIRD_PARTY
 endif
+ifeq ($(CONFIG_TETRA),y)
+ABOUT_MORE += core/tetra/THIRD_PARTY
+endif
 $(shell python3 tools/gen_about.py MAINTAINERS platform/$(PLATFORM)/THIRD_PARTY $(BUILD)/gen/rfoundry_about.h $(ABOUT_MORE) | grep -q changed \
 	&& rm -f $(ABOUT_OBJ))
 # The text keys every file that includes i18n.h needs (tools/i18n.py, tr_keys.h, rewritten only when a key changed:
@@ -498,6 +510,8 @@ OPT_HOT ?= -O2
 HOT_SRC := core/dmr/fec/dmrFec.c core/dmr/fec/dmrSoftBptc.c
 # M17's softmodem shares the CPU with Codec2: there it is worth the flash -O2 costs (about 1.3 KB)
 HOT_SRC += $(if $(filter y,$(CONFIG_M17) $(CONFIG_DSTAR)),core/air/air_softmodem.c)
+# TETRA's run on every sample, bit or speech frame beside the rest of the radio
+HOT_SRC += $(if $(filter y,$(CONFIG_TETRA)),$(addprefix core/tetra/tetra_,fm.c burst.c code.c dl.c speech.c acelp.c))
 $(filter $(HOT_SRC:%.c=$(BUILD)/%.o),$(APP_OBJ)): CFLAGS_APP += $(OPT_HOT)
 
 $(filter %.o,$(APP_SRC:%.c=$(BUILD)/%.o)): $(BUILD)/%.o: %.c

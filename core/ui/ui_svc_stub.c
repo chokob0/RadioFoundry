@@ -32,6 +32,27 @@ WEAK uint32_t ui_svc_features(void)
 		ui_svc_feat_ext();
 }
 
+#if CONFIG_TETRA
+WEAK void ui_svc_tetra_run(bool on) { (void)on; }
+WEAK bool ui_svc_tetra_view(tetra_view_t *v) { (void)v; return false; }
+WEAK bool ui_svc_tetra_group(uint8_t i, tetra_heard_t *g) { (void)i; (void)g; return false; }
+WEAK bool ui_svc_tetra_mark(uint32_t ssi, bool on) { (void)ssi; (void)on; return false; }
+WEAK void ui_svc_tetra_filter(bool on) { (void)on; }
+WEAK void ui_svc_tetra_private(bool on) { (void)on; }
+WEAK void ui_svc_tetra_direct(bool on) { (void)on; }
+WEAK void ui_svc_tetra_tune(uint32_t hz) { (void)hz; }
+WEAK bool ui_svc_tetra_search(const uint32_t *hz, uint8_t n) { (void)hz; (void)n; return false; }
+WEAK void ui_svc_tetra_search_stop(void) {}
+WEAK void ui_svc_tetra_search_skip(void) {}
+WEAK void ui_svc_tetra_search_auto(bool on) { (void)on; }
+WEAK bool ui_svc_tetra_band(uint8_t i) { (void)i; return false; }
+WEAK void ui_svc_tetra_band_set(uint8_t i) { (void)i; }
+WEAK void ui_svc_tetra_cells(void) {}
+WEAK bool ui_svc_tetra_cell(uint8_t i, tetra_scan_cell_t *c) { (void)i; (void)c; return false; }
+WEAK bool ui_svc_tetra_now(tetra_mem_t *m) { (void)m; return false; }
+WEAK void ui_svc_tetra_recall(const tetra_mem_t *m) { (void)m; }
+#endif
+
 WEAK bool ui_svc_talk_to(uint32_t id, bool private_call, uint8_t life) { (void)id; (void)private_call; (void)life; return false; }
 WEAK void ui_svc_focus_target(uint32_t id, bool private_call) { (void)id; (void)private_call; }
 

@@ -1,0 +1,175 @@
+<!-- SPDX-License-Identifier: MIT -->
+
+# TETRA receive
+
+Status: runs on the boards with the HR_C7000 wide tap ([the matrix](../feature-matrix.md); [On the wide tap](#on-the-wide-tap)), behind `CONFIG_TETRA`, on by default there only. No other board
+feeds it samples (the screens say "Not on this radio"). Receive only. Voice needs ETSI's tables, which are not in this repository nor in any image it publishes ([Voice](#voice)).
+
+Nothing is decrypted: encrypted calls are shown, never followed or played. Private (individual) calls are off until
+turned on. Message contents and positions are not read.
+
+| File | Does | State (Arm) |
+|---|---|---|
+| `core/tetra/tetra_fm.c` | Symbols from an FM discriminator | 212 B |
+| `core/tetra/tetra_dl.c` | Trunked downlink: bursts, cell, time, clear signaling | 1104 B |
+| `core/tetra/tetra_burst.c` | Direct mode: single bursts from the discriminator | 1144 B |
+| `core/tetra/tetra_dmo.c` | Direct mode: channel, calls, clear signaling | 776 B |
+| `core/tetra/tetra_code.c` | Channel decoding both modes use | |
+| `core/tetra/tetra_follow.c` | Group filter, private calls, call following, roaming | 632 B |
+| `core/tetra/tetra_speech.c` | Speech channel: a traffic timeslot to two speech frames | (the parser's 368 B of survivors) |
+| `core/tetra/tetra_acelp.c` | Speech decoder, 137 bits to 240 samples | 528 B |
+| `core/tetra/tetra_tables.c` | The image's room for ETSI's codebooks | 8976 B of flash |
+| `core/tetra/tetra_rx.c` | All of these as one receiver, what the screens show, the groups heard | 4.2 KB with them, one mode at a time |
+| `core/radio/radio_tetra.c` | On the radio: the session, its task, the speaker, what is kept across power off | In M17's, D-STAR's and YSF's shared block |
+| `core/ui/ui_tetra.c` | Tools > TETRA (`CONFIG_TETRA`) | |
+
+Together about 20 KB of flash, 9 KB for the codebooks and 4 KB for the screens (C-SKY).
+
+## What a radio has to give
+
+| | Needed |
+|---|---|
+| IF filter | 25 kHz. 12.5 kHz doesn't work |
+| Samples | The discriminator at 24 to 48 kHz, 32 kHz tested. 8 kHz can't carry 18000 symbols/s |
+| Band | Flat to about 9 kHz, or to about 6 kHz with the board's inverse as `eq` (16 taps, noise 45 dB down) |
+| Low end | A high-pass at 20 Hz costs little, 50 Hz some blocks, 100 Hz most |
+| Scale | Counts per kHz known to within 10 % |
+| Carrier offset | Up to 2 kHz |
+
+Direct mode takes 24 to 36 kHz (its ring of samples holds no more).
+
+Measured on a recorded cell turned into discriminator samples on a computer. The scale has to be known because the
+phase is kept modulo one turn: where the envelope passes next to zero, a discriminator counts a whole turn too many
+(7 % of the symbols in the recording), and only a known scale makes that vanish.
+
+## On the wide tap
+
+The samples are the HR_C7000's wide tap ([modem-hrc7000.md](modem-hrc7000.md) 10.5). Its path turns the discriminator
+upside down and loses 9 dB at 9 to 10 kHz; the board's `wide_eq` (16 taps, fitted on recordings of two
+carriers of a real network) undoes both and leaves 1200 counts/kHz.
+
+| Choice | Why |
+|---|---|
+| `radio_tetra` borrows the memory block of M17, D-STAR and YSF, its task's working stack included (`on_stack.h`) | The RTOS heap has about 13 KB left. None of those modes runs meanwhile |
+| The radio core holds the channel and refuses PTT | Receive only, and the modem's clocks are changed |
+| Task priority 4, above the input task | The keypad shares the display's bus: a key scan waiting for it lends the UI its priority for a whole redraw. Below it, the receiver stopped for 80 ms, longer than its queue of 64 |
+| No 64-bit products in `tetra_fm.c`'s filter and interpolator | The demodulator took 41 % of the processor with them, 17 % without |
+
+| Measured on one radio | Result |
+|---|---|
+| A real network at about -60 dBm, 90 s | 3069 blocks with a right CRC, 1 wrong; no samples lost; moves to the main carrier by itself |
+| Direct mode at 433.5 MHz from a signal generator (an SDR), one call with two overs | 404 speech frames, as many as on a computer. Through a repeater, a gateway and both: 400, 404, 400 |
+| Processor | A third with no call, about half with one |
+| After leaving | FM receives, and the audio clock divider is back |
+
+Not checked: how the voice sounds, the carrier offset it takes, other units, DMR, M17 and beeps after a session.
+
+## Direct mode (DMO)
+
+Radios that talk to each other without a network, on one channel (EN 300 396-2 and -3). Tools > TETRA has the choice,
+`tetra_rx_start_direct` starts it. The group filter, the private calls and the voice are the network's.
+
+| | |
+|---|---|
+| Finding it | Each transmitter keys up for a timeslot at a time with its own offset, so there is no loop to keep locked. A synchronization burst has 32 symbols at one steady frequency: that gives the timeslots and the offset. Then every timeslot is tried until 4 s of nothing |
+| Late entry | From the synchronization bursts in frames 6, 12 and 18: up to 0.4 s late |
+| Repeater, gateway | Shown with its address. The call is read on its master link only, so the speech isn't heard twice |
+| Encrypted | Shown, not played. With the signaling encrypted whole there is no group: "Hidden call" |
+| A network's channel | Said on the screen: nothing to hear there in this mode |
+| Not read | Messages, fragments |
+
+Against an independent generator (libtetra), five set-ups (direct, repeater types 1A and 1B, gateway, gateway and
+repeater), about 200 traffic timeslots each, on a computer:
+
+| Signal to noise in 25 kHz | Result |
+|---|---|
+| 25 and 15 dB | As portapack-tetra, which works on I/Q |
+| 10 dB | Direct: 63 % of the timeslots (I/Q 98 %). The others 89 % or more |
+| 8 dB | Much worse than I/Q: a discriminator costs 2 to 3 dB |
+| Noise alone for 2 minutes, a network's recordings | No call |
+
+## Following
+
+- **Groups**: up to 32, none means all. A call being heard isn't cut by another one.
+- **Private calls**: off at first. On, with no groups set, every clear one. With groups, only when one of its two radios
+  has talked in one of them since they were set: the call itself names no group. The last 32 such radios are kept, in
+  memory only. One announced before it has a channel (it rings first) is known as private from the announcement.
+- **Calls on another carrier**: the receiver goes to the carrier of a wanted call and comes back 3 s after its usage
+  marker last shows. A call just left isn't followed again for 8 s.
+- **Main carrier**: started on another carrier of the cell, it moves to the main one, where calls are announced.
+- **Roaming**: it measures the neighbors the network lists when many blocks fail (at most every 20 s, 10 s when a
+  third fail), and every 3 minutes otherwise. During a call only when a third fail. It moves if the best one beats this
+  cell by the network's own hysteresis, or 6 dB when the network sends none.
+- **Cell lost** for 6 s: the neighbors in turn, then the last cell, then `TETRA_LOST`: the owner searches the band.
+
+## Searching
+
+`core/tetra/tetra_scan.c` runs over the receiver: its owner calls `tetra_scan_tick` in place of `tetra_rx_tick`.
+
+| Search | Does |
+|---|---|
+| A network | The six cells used last, then the band: every channel's level, then the ones 8 dB over the floor, the strongest first. It stays on the first that says who it is; from there the follower roams as the cell says (above). Automatic (the default): when TETRA opens, and again when the cell is lost |
+| The list | The same, the whole band, keeping each cell found: network, carrier, level |
+| Direct mode | Memories or the band, round and round. It holds on a direct mode burst until 4 s after the last; networks' carriers are left out. Up and Down go on |
+
+The bands are 390-395, 395-400, 390-400, 410-420, 420-430 and 460-470 MHz, where the radio tunes them, every 25 kHz: a
+carrier off that grid is tuned by hand. A frequency typed, recalled or taken from the VFO stops the search, and there is none by itself until a cell was kept there.
+
+## Memories
+
+16, in the codeplug's keys 0x1E10-0x1E1F ([codeplug-settings.md](codeplug-settings.md)), so they go with its backups.
+`tetra_mem_encode`, little endian: version 1, flags (bit 0 direct mode, 1 marked groups only, 2 private calls), the
+frequency (32 bits), the name (12 bytes), the count, then up to 32 marked groups of 24 bits.
+
+## Voice
+
+The decoder is mbelib-neo's (GPL-2.0-or-later), made smaller. It needs two codebooks (8960 bytes: line spectral pairs
+and gains) that exist only as data in the archive ETSI attaches to EN 300 395-2. They are ETSI's and nobody has given
+leave to pass them on, so:
+
+- The repository and the published images have an empty room for them (`tetra_tables_room`). Without them calls are
+  shown, not heard, and the radio says why: a page each time Tools > TETRA is opened (what is missing, how to add it),
+  "No sound: no tables" under a call that would be heard, and the Voice row of the network page, which opens the page.
+- You download the archive from ETSI, under ETSI's terms, and `tools/tetra_tables.py` copies the numbers into your image:
+
+```sh
+tools/tetra_tables.py en_30039502v010303p0.zip --image rfoundry.bin -o rfoundry_tetra.bin
+```
+
+The web flasher does the same in the browser (`site/static/js/flasher/tetratables.js`): when the image has the room, the
+install step asks for ETSI's .zip. Nothing is uploaded, and the browser keeps the tables, so an update fills its image
+without asking. While no board plays the
+voice the linker drops the room, so no image has it and nothing is asked. Tested with an image linked with the room
+kept (the same output as the Python tool), not in a browser with a radio.
+
+A filled image is for your own radio. Its hash on the About page is not the release's.
+
+| Checked against | Result |
+|---|---|
+| mbelib-neo, which decodes ETSI's conformance stream bit for bit | 200,000 made-up frames, with and without losses: the same samples |
+| portapack-tetra's speech channel decoder | 200,000 made-up timeslots and a recorded cell's: the same |
+
+Frames with a wrong CRC carry the last good one on and fade. Work is a guess from a faster processor: a fifth of an
+84 MHz one at worst. On the HR_C7000's CK803S a frame takes about 3.3 ms, a tenth.
+
+## Screens
+
+| Screen | Shows |
+|---|---|
+| Tools > TETRA | Network, carrier, share of blocks received right in the last second, the group talking and who, else why a call isn't heard (encrypted, private, not marked), the last group heard, the filter |
+| Digits | A frequency to go to, in either mode |
+| VFO, quick menu, Mode | After the last mode: TETRA, opened by Back (as any mode is accepted) on the VFO's frequency. Back is the VFO, in FM |
+| OK: options | Network or direct mode, the search or scan, the memories, hear all or only the marked ones, private calls, then up to 32 groups: marked ones by number, the rest latest first. OK marks one, digits add one not heard yet. The groups heard are remembered, dim until heard again |
+| PTT | "TETRA: receive only" |
+| Context key: info | Color code, area, carriers, level, offset, air interface encryption, neighbors. Direct mode: the repeater or gateway, the caller's network, carrier, level, offset |
+
+The mode, a frequency for each, the filter, the private calls choice and the marked groups are kept across power off
+([settings-store.md](settings-store.md) 2.2). With no mark left, the filter goes off. `tetra_rx_view` fills everything from the receiver's task; a board's part is
+`rx_wide_start` (`hal/hal_baseband.h`) with its scale and inverse; without `CONFIG_TETRA` the screens' calls are stubs.
+
+## Tests
+
+`make -C tests/host run-tetra`: `tetraTest` codes, modulates and receives a made-up cell and feeds the parser blocks of
+noise with a right CRC. `tetraFollowTest` drives the follower over made-up cells, `tetraScanTest` the searches and the memories' stored form, `tetraRxTest`
+the view and the list of groups, `tetraDmoTest` made-up direct mode calls on the air and through the receiver,
+`tetraVoiceTest` the speech channel and the decoder with made-up codebooks. The screens are in the simulator's gallery (`tetra_*`).

@@ -67,7 +67,8 @@ void debuglink_start(void);
 	X(POWER, 39, "power")		/* the power levels' drives and the DMR PA key-up (were in DL_VIEW_CORE until view version 6) */ \
 	X(DMRIP, 40, "dmrip")		/* the debug link over the air: its counters and the detour (debuglink_dmrip.c) */ \
 	X(M17, 41, "m17")		/* M17 on the channel: the call, settings, engine and voice counters (debuglink_view_m17.c) */ \
-	X(DSTAR, 42, "dstar")		/* D-STAR's voice path: the mic reaching the encoder, frames sent and heard (debuglink_view_m17.c) */
+	X(DSTAR, 42, "dstar")		/* D-STAR's voice path: the mic reaching the encoder, frames sent and heard (debuglink_view_m17.c) */ \
+	X(TETRA, 43, "tetra")		/* the TETRA receiver (radio_tetra.h): the cell, the call, the tap's and the task's counters */
 
 typedef enum {
 #define DL_VIEW_ID(id, n, name)	DL_VIEW_##id = (n),

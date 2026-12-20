@@ -94,7 +94,7 @@ msgctxt "ABOUT_VALUE_HWOPT_UNSET"
 msgid "not set"
 msgstr "未设置"
 
-#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c
+#: core/ui/fmt.c core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_satellite.c core/ui/ui_screens.c core/ui/ui_tetra.c
 msgctxt "VALUE_OFF"
 msgid "Off"
 msgstr "关"
@@ -709,6 +709,11 @@ msgctxt "LOCK_TOAST_PTT_OFF_HOLD_BACK"
 msgid "PTT is off while locked: hold Back to unlock"
 msgstr "锁定时 PTT 关：长按返回解锁"
 
+#: core/ui/ui_app.c core/ui/ui_screens.c
+msgctxt "DENY_WHY_TETRA"
+msgid "TETRA: receive only"
+msgstr "TETRA: 仅接收"
+
 #: core/ui/ui_app.c
 msgctxt "LOCK_TOAST_UNLOCKED"
 msgid "Keys unlocked"
@@ -919,7 +924,7 @@ msgctxt "APRS_BODY_SENT"
 msgid "  Sent "
 msgstr "  已发 "
 
-#: core/ui/ui_aprs.c
+#: core/ui/ui_aprs.c core/ui/ui_tetra.c
 msgctxt "APRS_HINT_TYPING"
 msgid "0-9 type  OK set  Back"
 msgstr "0-9 输入  OK 设定  返回"
@@ -989,7 +994,7 @@ msgctxt "APRS_LABEL_NMEA_ON_USB"
 msgid "NMEA on USB"
 msgstr "USB NMEA"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c core/ui/ui_tetra.c
 msgctxt "VALUE_ON"
 msgid "On"
 msgstr "开"
@@ -1554,7 +1559,7 @@ msgctxt "GPS_FIX_SETTINGS_LOCATION"
 msgid "Settings > Location"
 msgstr "设置 > 位置"
 
-#: core/ui/ui_gps.c
+#: core/ui/ui_gps.c core/ui/ui_tetra.c
 msgctxt "GPS_HINT"
 msgid "Up Down page  Back"
 msgstr "上下翻页  返回"
@@ -2149,7 +2154,7 @@ msgctxt "TEXT_TOAST_FULL"
 msgid "That's the most it can hold"
 msgstr "已达上限"
 
-#: core/ui/ui_menus.c core/ui/ui_ook.c
+#: core/ui/ui_menus.c core/ui/ui_ook.c core/ui/ui_tetra.c
 msgctxt "LABEL_NAME"
 msgid "Name"
 msgstr "名称"
@@ -2289,7 +2294,7 @@ msgctxt "CHAN_AES_KEY"
 msgid "AES key"
 msgstr "AES 密钥"
 
-#: core/ui/ui_menus.c
+#: core/ui/ui_menus.c core/ui/ui_tetra.c
 msgctxt "CHAN_LABEL_COLOR_CODE"
 msgid "Color code"
 msgstr "色码"
@@ -3109,7 +3114,7 @@ msgctxt "BODY_RADIO"
 msgid "Radio: "
 msgstr "电台： "
 
-#: core/ui/ui_menus.c core/ui/ui_ook.c
+#: core/ui/ui_menus.c core/ui/ui_ook.c core/ui/ui_tetra.c
 msgctxt "TOAST_SAVED"
 msgid "Saved"
 msgstr "已保存"
@@ -4819,17 +4824,17 @@ msgctxt "YSF_WX_ROOMS_HINT"
 msgid "OK connect  Back"
 msgstr "OK 连接  返回"
 
-#: core/ui/ui_ook.c
+#: core/ui/ui_ook.c core/ui/ui_tetra.c
 msgctxt "OOK_WHY_FOREIGN"
 msgid "Another firmware's codeplug: not saved"
 msgstr "其他固件的码表：未保存"
 
-#: core/ui/ui_ook.c
+#: core/ui/ui_ook.c core/ui/ui_tetra.c
 msgctxt "OOK_WHY_BUSY"
 msgid "Busy saving: try again"
 msgstr "正在保存：请重试"
 
-#: core/ui/ui_ook.c
+#: core/ui/ui_ook.c core/ui/ui_tetra.c
 msgctxt "OOK_ROW_EMPTY"
 msgid "(empty)"
 msgstr "（空）"
@@ -4904,7 +4909,7 @@ msgctxt "OOK_ROW_SAVE"
 msgid "Save"
 msgstr "保存"
 
-#: core/ui/ui_ook.c
+#: core/ui/ui_ook.c core/ui/ui_tetra.c
 msgctxt "OOK_ROW_DELETE"
 msgid "Delete"
 msgstr "删除"
@@ -4919,12 +4924,12 @@ msgctxt "OOK_WHY_NO_FREQ"
 msgid "No frequency"
 msgstr "无频率"
 
-#: core/ui/ui_ook.c
+#: core/ui/ui_ook.c core/ui/ui_tetra.c
 msgctxt "OOK_TOAST_DELETED"
 msgid "Deleted"
 msgstr "已删除"
 
-#: core/ui/ui_ook.c
+#: core/ui/ui_ook.c core/ui/ui_tetra.c
 msgctxt "OOK_HINT_EDIT"
 msgid "OK change  Back"
 msgstr "OK修改  返回"
@@ -5423,6 +5428,11 @@ msgstr "请调离该频段"
 msgctxt "DENY_FIX_PICK_USER_CHANNEL"
 msgid "Pick a user channel to talk"
 msgstr "请选用户信道通话"
+
+#: core/ui/ui_screens.c
+msgctxt "DENY_FIX_TETRA"
+msgid "Back leaves TETRA"
+msgstr "返回键退出 TETRA"
 
 #: core/ui/ui_screens.c
 msgctxt "DENY_FIX_END_BENCH_ON_PC"
@@ -6138,3 +6148,393 @@ msgstr "本机无法识别该区域"
 msgctxt "SHARE_ERR_OFFER_GONE"
 msgid "The offer is gone"
 msgstr "该邀请已失效"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_SCANNING"
+msgid "Scanning"
+msgstr "扫描中"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_SEARCHING"
+msgid "Looking for a network"
+msgstr "正在搜索网络"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_IS_NETWORK"
+msgid "This is a network"
+msgstr "这是网络"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_LISTENING"
+msgid "Listening"
+msgstr "监听中"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_TRYING"
+msgid "Looking for the cell"
+msgstr "正在搜索小区"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_MEASURING"
+msgid "Measuring neighbors"
+msgstr "正在测量小区"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_LOST"
+msgid "No cell found"
+msgstr "未找到小区"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_NO_CALL"
+msgid "No call"
+msgstr "无呼叫"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_BODY_FROM"
+msgid "From "
+msgstr "来自 "
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_ALL_GROUPS"
+msgid "All groups"
+msgstr "全部群组"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_BODY_ONLY"
+msgid "Only "
+msgstr "仅 "
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_PART_GROUP"
+msgid " group"
+msgstr " 个群组"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_PART_GROUPS"
+msgid " groups"
+msgstr " 个群组"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_CHIP_REPEATER"
+msgid "Rep. "
+msgstr "中继 "
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_CHIP_GATEWAY"
+msgid "Gate. "
+msgstr "网关 "
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_CHIP_DIRECT"
+msgid "direct"
+msgstr "直接"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_WHY_NO_RECEIVER"
+msgid "Not on this radio"
+msgstr "本机不支持"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_CHIP_CALL_CARRIER"
+msgid "call"
+msgstr "呼叫"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_INDIVIDUAL"
+msgid "Private call"
+msgstr "单呼"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_HIDDEN"
+msgid "Hidden call"
+msgstr "隐藏呼叫"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_NO_VOICE"
+msgid "No sound: no tables"
+msgstr "无声音：未加载数据"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_ENCRYPTED"
+msgid "Encrypted: not played"
+msgstr "已加密：不播放"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_HELD"
+msgid "Nobody talks now"
+msgstr "无人通话"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_NOT_PLAYED"
+msgid "Not played"
+msgstr "不播放"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_DATA"
+msgid "Data: no voice"
+msgstr "数据: 无语音"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_STATE_NOT_MARKED"
+msgid "Group not marked"
+msgstr "群组未标记"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_LAST"
+msgid "Last "
+msgstr "最近 "
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_HINT"
+msgid "OK options  # info  Back"
+msgstr "OK 选项  # 信息  返回"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TITLE_VOICE"
+msgid "TETRA: no sound"
+msgstr "TETRA 无声音"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_BODY_NO_TABLES"
+msgid "No sound yet: the TETRA speech tables are missing. To add them, install again from the web and choose ETSI's file when it asks. The radio is fine: it still shows the calls. The tables are ETSI's, so the firmware can't bring them."
+msgstr "无声音：未加载 TETRA 语音数据。请从网页重新写入固件，选择 ETSI 文件。电台正常，可显示呼叫。"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_MODE"
+msgid "Mode"
+msgstr "模式"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_DIRECT"
+msgid "Direct (DMO)"
+msgstr "直接 (DMO)"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_NETWORK"
+msgid "Network (TMO)"
+msgstr "网络 (TMO)"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_SCAN"
+msgid "Scan"
+msgstr "扫描"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_SEARCH"
+msgid "Search"
+msgstr "搜索"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_RUNNING"
+msgid "Running"
+msgstr "运行中"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_AUTO"
+msgid "Automatic"
+msgstr "自动"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TITLE_MEMS"
+msgid "Memories"
+msgstr "存储"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_PRIVATE"
+msgid "Private calls"
+msgstr "单呼"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_OF_GROUPS"
+msgid "Of my groups"
+msgstr "所选群组"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_ALL"
+msgid "All"
+msgstr "全部"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_HEAR"
+msgid "Hear"
+msgstr "收听"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_MARKED"
+msgid "Marked"
+msgstr "已标记"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_CHIP_ENCRYPTED"
+msgid "Encr."
+msgstr "加密"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TOAST_MARK_FIRST"
+msgid "Mark a group first"
+msgstr "请先标记群组"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_GROUP"
+msgid "Group "
+msgstr "群组 "
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TOAST_RANGE"
+msgid "1 to 16777215"
+msgstr "1 至 16777215"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TOAST_FULL"
+msgid "The list is full"
+msgstr "列表已满"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TITLE_GROUPS"
+msgid "TETRA options"
+msgstr "TETRA 选项"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_HINT_GROUPS"
+msgid "OK mark  0-9 add  Back"
+msgstr "OK 标记  0-9 添加  返回"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_HINT_MEMS"
+msgid "OK use or save  # edit"
+msgstr "OK 使用/保存  # 编辑"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_ROW_REPLACE"
+msgid "Save what is on now"
+msgstr "保存当前"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TITLE_MEM"
+msgid "Memory"
+msgstr "存储"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_ROW_SEARCH"
+msgid "Search now"
+msgstr "立即搜索"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_ROW_CELLS"
+msgid "List the networks"
+msgstr "列出网络"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_NONE"
+msgid "None"
+msgstr "无"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_ROW_SCAN_MEMS"
+msgid "Scan memories"
+msgstr "扫描存储"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_ROW_SCAN_BAND"
+msgid "Scan the band"
+msgstr "扫描频段"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_BAND"
+msgid "Band"
+msgstr "频段"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TOAST_NO_SEARCH"
+msgid "Nothing to search"
+msgstr "无可搜索"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TOAST_NO_MEMS"
+msgid "No direct mode memories"
+msgstr "无直通存储"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TITLE"
+msgid "TETRA"
+msgstr "TETRA"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_HINT_SEARCH"
+msgid "OK select  Back"
+msgstr "OK 选择  返回"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_VOICE"
+msgid "Voice"
+msgstr "语音"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_NETWORK"
+msgid "Network"
+msgstr "网络"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_AREA"
+msgid "Area"
+msgstr "区域"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_CARRIER"
+msgid "Carrier"
+msgstr "载波"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_MAIN"
+msgid "Main"
+msgstr "主载波"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_LEVEL"
+msgid "Level"
+msgstr "电平"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_QUALITY"
+msgid "Quality"
+msgstr "接收率"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_OFFSET"
+msgid "Offset"
+msgstr "频偏"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_AIR_ENC"
+msgid "Encryption"
+msgstr "加密"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_RELAY"
+msgid "Through"
+msgstr "经由"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_LABEL_NEIGHBOR"
+msgid "Neighbor "
+msgstr "小区 "
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_VOICE_READY"
+msgid "Ready"
+msgstr "就绪"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_NO_TABLES"
+msgid "No tables"
+msgstr "未加载"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_OFFERED"
+msgid "Offered"
+msgstr "支持"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TITLE_INFO"
+msgid "TETRA info"
+msgstr "TETRA 信息"

@@ -355,9 +355,45 @@ static const hrc_rfburst_board_t rf_board = { .on = burst_on, .off = burst_off, 
 static void dmr_tx_end(void);
 
 // burst_off() puts the FD6818 back on the RX frequency: the slots between our bursts hear a repeater's outbound
+#if CONFIG_AIR
+#if CONFIG_TETRA
+// The wide copy (modem-hrc7000.md 10.5): its inverse to 9 kHz, fitted on two TETRA carriers' own symbols. Upside down
+static const int16_t wide_eq[16] = {
+	691, -2510, 4512, -4832, 2921, 3821, -13069, 17,
+	3362, -3634, 3119, -1440, 297, 285, -305, 128 };
+#define WIDE	.rx_wide_counts_per_khz = 1200, .rx_wide_eq = wide_eq, .rx_wide_eq_n = 16,
+#else
+#define WIDE
+#endif
+// The receive copy, with the wide one
+const hal_baseband_t dm32_copy = HRC_BASEBAND(HRC7000_AIR_RX_HI_HZ, WIDE);
+#endif
+
 // air_verified: P25 (conventional and trunked) and NXDN at both rates checked both ways (hardware-dm32.md 17.3)
+#if CONFIG_AIR
+static volatile bool wide_rx;	// the wide tap holds the receiver: its filter at every tune
+
+static uint16_t dmr_bw(void)
+{
+	return wide_rx ? (uint16_t)(fd.variant->bw_dmr | FD6818_BW_WIDEST) : fd.variant->bw_dmr;
+}
+
+static void air_wide(bool on)
+{
+	wide_rx = on;
+	fd6818_set_bandwidth(&fd, dmr_bw());
+	fd6818_write(&fd, FD6818_REG_AF, on ? FD6818_AF_WIDE : FD6818_AF_FM);
+}
+#else
+static uint16_t dmr_bw(void) { return fd.variant->bw_dmr; }
+#endif
+
 static const hrc_dmr_board_t dmr_board = { .burst = &rf_board, .tx_end = dmr_tx_end, .listen_split = true,
-	.air_verified = true };
+	.air_verified = true,
+#if CONFIG_AIR
+	.air_wide = air_wide,
+#endif
+};
 
 // Per-burst keying off (task level): waits for the RF task to finish the burst it is in and leave the RF receiving
 static void dmr_disarm(void)
@@ -491,7 +527,7 @@ static bool rx_tune(uint32_t hz, radio_bw_t bw, const subtone_t *tone, bool am, 
 		// receiving already
 	} else if (mode == RADIO_MODE_DMR) {
 		fd6818_set_freq(&fd, synth_hz(hz));
-		fd6818_set_bandwidth(&fd, fd.variant->bw_dmr);
+		fd6818_set_bandwidth(&fd, dmr_bw());
 		fd6818_set_state(&fd, FD6818_STATE_RX);
 	} else {
 		fd6818_set_freq(&fd, synth_hz(hz));

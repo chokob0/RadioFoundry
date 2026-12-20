@@ -96,6 +96,11 @@ enum {
 	DL_AIR_OP_TX_KEY	= 9,	// max_ms u16 -> none
 	DL_AIR_OP_TX_END	= 10,	// none -> none
 	DL_AIR_OP_TX_ABORT	= 11,	// none -> none
+	// CONFIG_DATA9600: the wide tap with the 9600 bit/s receiver, run in the radio (the link can't carry its samples)
+	DL_AIR_OP_DATA_START	= 12,	// kind u8 (0 packet, 1 AIS) -> rate u32
+	DL_AIR_OP_DATA_READ	= 13,	// none -> dropped u32, count u8, records: t_ms u32, len u16, the frame without its FCS
+	DL_AIR_OP_DATA_STOP	= 14,	// none -> none
+	DL_AIR_OP_DATA_SNAP	= 15,	// at u16 (0xFFFF: take a new one) -> total u16, n u16, samples i16: DATA_SNAP in a row
 };
 
 // DL_CMD_SATELLITE operations (first payload byte; docs/spec/satellite.md 6)

@@ -134,13 +134,16 @@ p25EngineTest: p25EngineTest.c $(CORE)/p25/p25_engine.c $(CORE)/p25/p25_engine.h
 
 # NXDN frames, their FEC and calls through the framer (core/nxdn); the engine on two made-up providers
 NXDN    := $(CORE)/nxdn/nxdn_frame.c $(CORE)/nxdn/nxdn_rx.c $(CORE)/nxdn/nxdn_call.c $(CORE)/nxdn/dpmr_frame.c $(CORE)/nxdn/dpmr_rx.c
-TESTS   += nxdnTest nxdnEngineTest m17EngineTest pocsagTest tetraScanTest tetraTest tetraFollowTest tetraRxTest tetraVoiceTest tetraDmoTest
+TESTS   += nxdnTest nxdnEngineTest m17EngineTest pocsagTest tetraScanTest tetraTest tetraFollowTest tetraRxTest tetraVoiceTest tetraDmoTest tetraTeaTest
 # POCSAG paging (core/pocsag): the code words, pages both ways through the soft modem on a made-up provider
 TETRA_RX = $(CORE)/tetra/tetra_rx.c $(CORE)/tetra/tetra_scan.c $(CORE)/tetra/tetra_mem.c $(CORE)/tetra/tetra_speech.c $(CORE)/tetra/tetra_acelp.c $(CORE)/tetra/tetra_tables.c
 TETRA = $(CORE)/tetra/tetra_fm.c $(CORE)/tetra/tetra_code.c $(CORE)/tetra/tetra_dl.c \
 	$(CORE)/tetra/tetra_burst.c $(CORE)/tetra/tetra_dmo.c
 tetraTest: tetraTest.c tetraSignal.h $(TETRA) $(CORE)/tetra/tetra_fm.h $(CORE)/tetra/tetra_dl.h
 	$(CC) $(CFLAGS) -Wshadow -o $@ tetraTest.c $(TETRA) -lm
+
+tetraTeaTest: tetraTeaTest.c $(CORE)/tetra/tetra_tea.c $(CORE)/tetra/tetra_tea.h
+	$(CC) $(CFLAGS) -Wshadow -o $@ tetraTeaTest.c $(CORE)/tetra/tetra_tea.c
 
 tetraVoiceTest: tetraVoiceTest.c $(TETRA) $(CORE)/tetra/tetra_follow.c $(TETRA_RX) $(wildcard $(CORE)/tetra/*.h)
 	$(CC) $(CFLAGS) -Wshadow -o $@ tetraVoiceTest.c $(TETRA) $(CORE)/tetra/tetra_follow.c $(TETRA_RX) -lm
@@ -659,13 +662,14 @@ run: run-ook
 run-ook: ookTest
 	./ookTest
 .PHONY: run-ook
-run-tetra: tetraScanTest tetraTest tetraFollowTest tetraRxTest tetraVoiceTest tetraDmoTest
+run-tetra: tetraScanTest tetraTest tetraFollowTest tetraRxTest tetraVoiceTest tetraDmoTest tetraTeaTest
 	./tetraScanTest | tail -1
 	./tetraTest | tail -1
 	./tetraFollowTest | tail -1
 	./tetraRxTest | tail -1
 	./tetraVoiceTest | tail -1
 	./tetraDmoTest | tail -1
+	./tetraTeaTest | tail -1
 	python3 $(ROOT)/tools/tetra_tables.py --self-test
 
 .PHONY: run-tetra

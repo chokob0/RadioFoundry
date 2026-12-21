@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// TETRA air interface encryption, with a key the user has: the key streams of TEA1, TEA2 and TEA3 (ETSI TS 104 053-1)
+// and what a static cipher key (SCK) is mixed with before (EN 300 392-7 TB5 in a network, EN 300 396-6 TB6 in direct
+// mode). Nothing here finds a key.
+#ifndef TETRA_TEA_H
+#define TETRA_TEA_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#define TETRA_KEY_BYTES	10u
+#define TETRA_KS_BYTES	54u		// a timeslot's most: 432 bits
+
+typedef enum {
+	TETRA_TEA_NONE,
+	TETRA_TEA1,
+	TETRA_TEA2,
+	TETRA_TEA3,
+} tetra_tea_t;
+
+// n bytes of key stream, its first bit the most significant. False: not one of the three
+bool tetra_tea(tetra_tea_t alg, const uint8_t eck[TETRA_KEY_BYTES], uint32_t iv, uint8_t *ks, unsigned n);
+// The initial value of a network's downlink timeslot: timeslot 1 to 4, frame 1 to 18, multiframe 1 to 60, hyperframe
+uint32_t tetra_tea_iv(unsigned tn, unsigned fn, unsigned mn, uint32_t hn);
+// The key for a cell: its main carrier's number or the assigned one's (12 bits), location area (14), color code (6)
+void tetra_tb5(const uint8_t ck[TETRA_KEY_BYTES], unsigned carrier, unsigned la, unsigned cc, uint8_t eck[TETRA_KEY_BYTES]);
+// The key for a direct mode call: the channel's carrier number, the address in its synchronization
+void tetra_tb6(const uint8_t sck[TETRA_KEY_BYTES], unsigned carrier, uint32_t ssi, uint8_t eck[TETRA_KEY_BYTES]);
+
+#endif

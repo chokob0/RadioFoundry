@@ -15,6 +15,7 @@ turned on. Message contents and positions are not read.
 | `core/tetra/tetra_burst.c` | Direct mode: single bursts from the discriminator | 1148 B |
 | `core/tetra/tetra_dmo.c` | Direct mode: channel, calls, clear signaling | 1208 B |
 | `core/tetra/tetra_code.c` | Channel decoding both modes use | |
+| `core/tetra/tetra_tea.c` | TEA1, TEA2, TEA3 key streams and the mixing of a key the user has (TB5, TB6). Not used by the receiver yet | |
 | `core/tetra/tetra_follow.c` | Group filter, private calls, call following, roaming | 632 B |
 | `core/tetra/tetra_speech.c` | Speech channel: a traffic timeslot to two speech frames | (the parser's 368 B of survivors) |
 | `core/tetra/tetra_acelp.c` | Speech decoder, 137 bits to 240 samples | 528 B |

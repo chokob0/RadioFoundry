@@ -6420,6 +6420,21 @@ msgid "Search now"
 msgstr "立即搜索"
 
 #: core/ui/ui_tetra.c
+msgctxt "TETRA_ROW_FROM_VFO"
+msgid "From the VFO"
+msgstr "从 VFO 进入"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_LAST_CELL"
+msgid "Last cell"
+msgstr "上次小区"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_VFO_FREQ"
+msgid "VFO freq."
+msgstr "VFO 频率"
+
+#: core/ui/ui_tetra.c
 msgctxt "TETRA_ROW_CELLS"
 msgid "List the networks"
 msgstr "列出网络"
@@ -6538,18 +6553,3 @@ msgstr "支持"
 msgctxt "TETRA_TITLE_INFO"
 msgid "TETRA info"
 msgstr "TETRA 信息"
-
-#: core/ui/ui_tetra.c
-msgctxt "TETRA_ROW_FROM_VFO"
-msgid "From the VFO"
-msgstr "从 VFO 进入"
-
-#: core/ui/ui_tetra.c
-msgctxt "TETRA_VALUE_LAST_CELL"
-msgid "Last cell"
-msgstr "上次小区"
-
-#: core/ui/ui_tetra.c
-msgctxt "TETRA_VALUE_VFO_FREQ"
-msgid "VFO freq."
-msgstr "VFO 频率"

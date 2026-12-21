@@ -2488,5 +2488,19 @@
  "screen.tetra_no_voice": "TETRA without the voice tables",
  "screen.tetra_no_voice_call": "A TETRA call without the voice tables",
  "screen.tetra_no_voice_info": "TETRA: the cell, no voice tables",
- "screen.tetra_no_voice_why": "TETRA: why there is no voice"
+ "screen.tetra_no_voice_why": "TETRA: why there is no voice",
+ "editor.tab.tetra": "TETRA",
+ "editor.empty.tetra": "No TETRA memories.",
+ "editor.tetra.network": "Network",
+ "editor.tetra.direct": "Direct mode",
+ "editor.tetra.hear": "Hear",
+ "editor.tetra.all_groups": "All groups",
+ "editor.tetra.marked": "Its groups only",
+ "editor.tetra.private": "Private calls",
+ "editor.tetra.groups": "Groups",
+ "editor.tetra.title": "Groups of {name}",
+ "editor.tetra.groups_help": "One group number per line.",
+ "editor.err.too_many_groups": "At most {max} groups.",
+ "editor.field.groups": "groups",
+ "editor.problem.tetra_no_groups": "It hears its groups only and has none: the radio hears every group."
 }

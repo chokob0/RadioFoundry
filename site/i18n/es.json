@@ -2488,5 +2488,19 @@
  "screen.tetra_no_voice": "TETRA sin las tablas de voz",
  "screen.tetra_no_voice_call": "Llamada TETRA sin las tablas de voz",
  "screen.tetra_no_voice_info": "TETRA: la célula, sin tablas de voz",
- "screen.tetra_no_voice_why": "TETRA: por qué no hay voz"
+ "screen.tetra_no_voice_why": "TETRA: por qué no hay voz",
+ "editor.tab.tetra": "TETRA",
+ "editor.empty.tetra": "No hay memorias TETRA.",
+ "editor.tetra.network": "Red",
+ "editor.tetra.direct": "Modo directo",
+ "editor.tetra.hear": "Escuchar",
+ "editor.tetra.all_groups": "Todos los grupos",
+ "editor.tetra.marked": "Solo sus grupos",
+ "editor.tetra.private": "Llamadas privadas",
+ "editor.tetra.groups": "Grupos",
+ "editor.tetra.title": "Grupos de {name}",
+ "editor.tetra.groups_help": "Un número de grupo por línea.",
+ "editor.err.too_many_groups": "Como máximo {max} grupos.",
+ "editor.field.groups": "grupos",
+ "editor.problem.tetra_no_groups": "Escucha solo sus grupos y no tiene ninguno: la radio los escuchará todos."
 }

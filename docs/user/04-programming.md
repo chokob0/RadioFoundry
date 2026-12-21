@@ -86,6 +86,7 @@ TFTP ([USB network](15-usb-network.md#programming-over-the-network)).
 | Contacts | Talkgroups and private-call contacts |
 | RX Group Lists | The talkgroups each channel listens to |
 | DTMF Contacts, APRS | DTMF contacts and APRS configurations |
+| TETRA | The 16 TETRA memories, with each one's groups ([TETRA receive](24-tetra.md)). Shown for a radio with TETRA, or with no radio connected |
 | Systems | Trunked systems and the identity of other digital modes: sites, control channels, channel plans and keys. Shown when the radio reports such a mode, or the codeplug has one ([below](#digital-modes-and-systems)) |
 | DMR ID Database | Names for DMR IDs that aren't contacts, built from RadioID.net ([below](#dmr-id-database-and-contacts-from-radioidnet)) |
 | Problems | Errors and warnings, each with a link to the record |

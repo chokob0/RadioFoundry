@@ -6418,6 +6418,21 @@ msgid "Search now"
 msgstr "Cerca ora"
 
 #: core/ui/ui_tetra.c
+msgctxt "TETRA_ROW_FROM_VFO"
+msgid "From the VFO"
+msgstr "Dal VFO"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_LAST_CELL"
+msgid "Last cell"
+msgstr "Ultima cella"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_VFO_FREQ"
+msgid "VFO freq."
+msgstr "Freq. VFO"
+
+#: core/ui/ui_tetra.c
 msgctxt "TETRA_ROW_CELLS"
 msgid "List the networks"
 msgstr "Elenca le reti"
@@ -6536,18 +6551,3 @@ msgstr "Disponibile"
 msgctxt "TETRA_TITLE_INFO"
 msgid "TETRA info"
 msgstr "Info TETRA"
-
-#: core/ui/ui_tetra.c
-msgctxt "TETRA_ROW_FROM_VFO"
-msgid "From the VFO"
-msgstr "Dal VFO"
-
-#: core/ui/ui_tetra.c
-msgctxt "TETRA_VALUE_LAST_CELL"
-msgid "Last cell"
-msgstr "Ultima cella"
-
-#: core/ui/ui_tetra.c
-msgctxt "TETRA_VALUE_VFO_FREQ"
-msgid "VFO freq."
-msgstr "Freq. VFO"

@@ -2488,5 +2488,19 @@
  "screen.tetra_no_voice": "TETRA 缺少语音表",
  "screen.tetra_no_voice_call": "缺少语音表时的 TETRA 呼叫",
  "screen.tetra_no_voice_info": "TETRA：小区，无语音表",
- "screen.tetra_no_voice_why": "TETRA：为什么没有声音"
+ "screen.tetra_no_voice_why": "TETRA：为什么没有声音",
+ "editor.tab.tetra": "TETRA",
+ "editor.empty.tetra": "没有 TETRA 存储。",
+ "editor.tetra.network": "网络",
+ "editor.tetra.direct": "直通模式",
+ "editor.tetra.hear": "收听",
+ "editor.tetra.all_groups": "所有组",
+ "editor.tetra.marked": "仅其组",
+ "editor.tetra.private": "个呼",
+ "editor.tetra.groups": "组",
+ "editor.tetra.title": "{name} 的组",
+ "editor.tetra.groups_help": "每行一个组号。",
+ "editor.err.too_many_groups": "最多 {max} 个组。",
+ "editor.field.groups": "组",
+ "editor.problem.tetra_no_groups": "仅收听其组但没有组：电台会收听所有组。"
 }

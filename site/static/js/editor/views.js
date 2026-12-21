@@ -9,6 +9,7 @@ import { parseFreq, parseTone, mhz, TONES } from "../codeplug/fields.js";
 import { LIMITS, POWER_NAMES } from "../codeplug/records.js";
 import { refNumber, listenBand, followListen } from "../codeplug/model.js";
 import { keyValid } from "../codeplug/kv.js";
+import { parseGroups, TETRA_LIMITS } from "../codeplug/tetra.js";
 import { kindRow, kindName, offeredKinds } from "../codeplug/modes.js";
 import { setKind } from "../codeplug/channelmodes.js";
 import { specField } from "./modefields.js";
@@ -262,6 +263,17 @@ export function columns(table, m, t, { features = null } = {}) {
 				}
 				return freq(t)(r, k, v);
 			}, { format: (v) => (v ? mhz(v) : t("editor.aprs.radio_freq")), numeric: true }),
+		];
+	case "tetra":
+		return [
+			num,
+			col("name", "editor.col.name", "text", name(TETRA_LIMITS.name)(t)),
+			col("hz", "editor.col.rx", "text", freq(t), { format: mhz, numeric: true }),
+			{ ...col("direct", "editor.col.mode", "select", pick), options: () => [[false, t("editor.tetra.network")], [true, t("editor.tetra.direct")]] },
+			{ ...col("filter", "editor.tetra.hear", "select", pick), options: () => [[false, t("editor.tetra.all_groups")], [true, t("editor.tetra.marked")]] },
+			col("privateCalls", "editor.tetra.private", "bool", bool),
+			{ key: "count", label: t("editor.tetra.groups"), type: "number", readOnly: true, get: (r) => r.groups.length, width: "7rem" },
+			{ key: "list", label: t("editor.col.members"), type: "text", readOnly: true, get: (r) => r.groups.join(", ") },
 		];
 	}
 	return [];
@@ -634,6 +646,36 @@ export function membersDialog(title, members, pool, max, t, label, onSave) {
 			button(t("editor.save_record"), () => {
 				onSave(list);
 				dlg.close();
+			}, { primary: true })));
+	dlg.addEventListener("close", () => dlg.remove());
+	document.body.append(dlg);
+	dlg.showModal();
+}
+
+// --- A TETRA memory's groups: numbers, one a line (the box scrolls) ---
+
+export function groupsDialog(title, groups, t, onSave) {
+	const box = h("textarea", { rows: 14, class: "members-list", inputmode: "numeric", spellcheck: "false", "aria-label": t("editor.tetra.groups") });
+	box.value = groups.join("\n");
+	const count = h("p", { class: "small muted" });
+	const error = h("p", { class: "field-error", role: "alert" });
+	const update = () => {
+		const list = parseGroups(box.value);
+		count.textContent = list ? t("editor.members.count", { n: list.length, max: TETRA_LIMITS.groups }) : "";
+	};
+	box.addEventListener("input", update);
+	update();
+	const dlg = h("dialog", { class: "confirm editor-dialog" });
+	dlg.append(h("h2", {}, title), h("p", { class: "small" }, t("editor.tetra.groups_help")), box, count, error,
+		h("div", { class: "confirm-actions" }, button(t("editor.cancel"), () => dlg.close()),
+			button(t("editor.save_record"), () => {
+				const list = parseGroups(box.value);
+				if (!list) error.textContent = t("editor.err.id_range");
+				else if (list.length > TETRA_LIMITS.groups) error.textContent = t("editor.err.too_many_groups", { max: TETRA_LIMITS.groups });
+				else {
+					onSave(list);
+					dlg.close();
+				}
 			}, { primary: true })));
 	dlg.addEventListener("close", () => dlg.remove());
 	document.body.append(dlg);

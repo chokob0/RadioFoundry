@@ -154,7 +154,8 @@ the processor a band too narrow for TETRA.
    (`en_30039502v010303p0.zip`) and copies the tables into your image, on your own computer. Without them the radio shows
    the calls but plays no sound. The filled image is for your own radio: don't pass it on.
 2. **Open it**: **Tools > TETRA**, or in the VFO **\*** (quick settings) **> Mode** to **TETRA** (after the last mode) and
-   **Back**. From the VFO it starts on the VFO's frequency.
+   **Back**. From the VFO it goes to the last cell heard;
+   **OK > Search > From the VFO** changes that to the VFO's frequency.
 3. **Networks**: it looks for one by itself (the cells used before, then the band) and roams as the cell says.
    **OK > Search** has the band, the list of networks found and automatic search on or off. Digits go to a frequency.
 4. **Direct mode**: **OK > Mode**, then **Scan** goes round your memories or the band and stops on a call.

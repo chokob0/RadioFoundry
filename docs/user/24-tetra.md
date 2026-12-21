@@ -20,7 +20,7 @@ On the command line: `tools/tetra_tables.py ETSI.zip --image IMAGE.bin -o FILLED
 
 - **Tools > TETRA**, or
 - in the VFO, the quick settings' **Mode** after the last mode: it says **TETRA**, and Back accepts it. It starts on the
-  VFO's frequency. Back again is the VFO, in FM.
+  last cell heard, or on the VFO's frequency where **Search > From the VFO** says so. Back again is the VFO, in FM.
 
 The screen shows the network (country and network code), the carrier, how well it is received, the group talking and who,
 or why a call isn't heard. Digits type a frequency. The context key shows the cell. PTT does nothing there.
@@ -50,6 +50,8 @@ call until 4 seconds after it. Up or Down goes on.
 
 **OK > Memories**: 16, each with a name, the frequency, the mode and the marked groups. OK on an empty one saves what
 is on now; on a stored one, goes to it. **#** renames, replaces or deletes.
+
+The web Codeplug Editor has them too, on its **TETRA** tab: name, frequency, mode, and the groups (the pencil of a row).
 
 ## Groups and private calls
 

@@ -15,6 +15,7 @@
 // fields, raw}], secret (the module's fields, {raw} for a type without, null for none), flagsRaw, raw}.
 // m.modeSettings: {kind id: the module's fields}.
 
+import { tetraEntries } from "./tetra.js";
 import { decodeArea, getValue, setValue, deleteValue, dedupe, putArea, KV_ADDR, KV_SIZE, KV_HDR, KEYS } from "./kv.js";
 import { getName, putName } from "./fields.js";
 import { KINDS, kindRow, typeRow, radioRuns } from "./modes.js";
@@ -413,7 +414,7 @@ export function encodeModes(m, b, baseNames) {
 export function modeAreaUse(m, b, baseNames) {
 	const area = decodeArea(b);
 	const entries = area.state === "valid" ? dedupe(area.entries) : [];
-	let out = modeEntries(m, entries, baseNames, true);
+	let out = tetraEntries(m.tetra, modeEntries(m, entries, baseNames, true));
 	for (const row of KEYS) if (m.general?.[row.name] != null && !getValue(out, row.key)) out = [...out, { key: row.key, value: new Uint8Array(row.size) }];
 	const hdr = area.state === "valid" ? b[KV_ADDR + 5] : KV_HDR;
 	return { used: out.reduce((n, e) => n + 4 + e.value.length, 0), max: KV_SIZE - hdr };
@@ -507,7 +508,7 @@ export function validateModes(m, err, warn, { features = null, baseNames } = {})
 	}
 	if (!m.base) return;
 	const state = decodeArea(m.base.bytes).state;
-	const any = systems.length || m.channels.some((c) => c.kind);
+	const any = systems.length || m.channels.some((c) => c.kind) || m.tetra?.length;
 	if (state === "newer") {
 		if (any) warn(S, null, null, "mode_area_newer");
 		return;

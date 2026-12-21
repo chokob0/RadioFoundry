@@ -19,7 +19,8 @@ import { convertIddb, fitIddb, eraseIddb, iddbEnd } from "../codeplug/sources/ou
 import { FakeCpsRadio } from "../codeplug/fakecps.js";
 import { Grid } from "./grid.js";
 import { History } from "./undo.js";
-import { bulkColumns, columns, channelForm, formDialog, membersDialog, refLabel, parseAreaKey } from "./views.js";
+import { bulkColumns, columns, channelForm, formDialog, membersDialog, groupsDialog, refLabel, parseAreaKey } from "./views.js";
+import { tetraShown, TETRA_LIMITS } from "../codeplug/tetra.js";
 import { systemsTab, systemsShown, modeSettingsPart } from "./modesview.js";
 import { syncModes, countSecrets, withoutSecrets } from "../codeplug/channelmodes.js";
 import { openFile, saveBytes, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js";
@@ -30,8 +31,8 @@ import * as diag from "../diag.js";
 import { initReporting, reportedLine } from "../report.js";
 import { updateFor } from "../flasher/version.js";
 
-const TABS = ["radio", "channels", "zones", "contacts", "rxLists", "dtmfContacts", "aprs", "systems", "iddb", "problems"];
-const TABLE_MAX = { channels: LIMITS.channels, zones: LIMITS.zones, contacts: LIMITS.contacts, rxLists: LIMITS.rxLists, dtmfContacts: LIMITS.dtmfContacts, aprs: LIMITS.aprs };
+const TABS = ["radio", "channels", "zones", "contacts", "rxLists", "dtmfContacts", "aprs", "systems", "tetra", "iddb", "problems"];
+const TABLE_MAX = { channels: LIMITS.channels, zones: LIMITS.zones, contacts: LIMITS.contacts, rxLists: LIMITS.rxLists, dtmfContacts: LIMITS.dtmfContacts, aprs: LIMITS.aprs, tetra: TETRA_LIMITS.memories };
 
 const S = {
 	model: null,
@@ -146,10 +147,10 @@ function refresh() {
 	const counts = {
 		channels: S.model.channels.length, zones: S.model.zones.length, contacts: S.model.contacts.length,
 		rxLists: S.model.rxLists.length, dtmfContacts: S.model.dtmfContacts.length, aprs: S.model.aprs.length,
-		systems: S.model.systems?.length || 0, iddb: S.model.iddb?.count || 0, problems: p.length,
+		systems: S.model.systems?.length || 0, tetra: S.model.tetra.length, iddb: S.model.iddb?.count || 0, problems: p.length,
 	};
 	// the Systems tab only where a mode that has systems is offered, or the codeplug has systems
-	tabs.replaceChildren(...TABS.filter((k) => k !== "systems" || systemsShown(S.model, features())).map((k) => {
+	tabs.replaceChildren(...TABS.filter((k) => (k !== "systems" || systemsShown(S.model, features())) && (k !== "tetra" || tetraShown(S.model, features()))).map((k) => {
 		const b = h("button", { type: "button", role: "tab", "aria-selected": String(S.tab === k), class: k === "problems" && errors ? "has-errors" : "",
 			onclick: () => show(k) }, t(`editor.tab.${k}`), k in counts && k !== "radio" ? h("span", { class: "ed-count" }, String(counts[k])) : null);
 		return b;
@@ -216,7 +217,7 @@ function renderView(p) {
 			return err;
 		},
 		onSelect: () => S.grid?.update(),
-		onOpen: tab === "channels" || tab === "zones" || tab === "rxLists" ? (r) => openRecord(tab, r) : null,
+		onOpen: tab === "channels" || tab === "zones" || tab === "rxLists" || tab === "tetra" ? (r) => openRecord(tab, r) : null,
 	});
 	g.filter = S.filter[tab] || "";
 	g.render();
@@ -266,6 +267,7 @@ function blank(tab) {
 	case "rxLists": return { number: null, name: n(t("editor.new.rx_list")), contacts: [] };
 	case "dtmfContacts": return { number: null, name: n(t("editor.new.dtmf")), code: "0" };
 	case "aprs": return { number: null, name: "APRS", ssid: 7, lat: 0, lon: 0, path1: "WIDE1-1", path2: "", symTable: "/", symCode: ">", comment: "", txHz: 0, baud300: false, useFixed: false, qsy: false, silent: false, ambiguity: 0 };
+	case "tetra": return { number: null, name: n("TETRA").slice(0, TETRA_LIMITS.name), hz: 390000000, direct: false, filter: false, privateCalls: false, groups: [] };
 	}
 }
 
@@ -284,7 +286,7 @@ function duplicate(tab, g) {
 	const room = TABLE_MAX[tab] - S.model[tab].length;
 	change(t("editor.undo.duplicate"), () => {
 		for (const r of src.slice(0, room)) {
-			const c = { ...r, number: null, name: (r.name + " +").slice(0, tab === "aprs" ? LIMITS.aprsName : LIMITS.name) };
+			const c = { ...r, number: null, name: (r.name + " +").slice(0, tab === "aprs" ? LIMITS.aprsName : tab === "tetra" ? TETRA_LIMITS.name : LIMITS.name) };
 			for (const k of Object.keys(c)) if (Array.isArray(c[k])) c[k] = c[k].slice();
 			S.model[tab].push(c);
 		}
@@ -389,6 +391,8 @@ function openRecord(tab, r) {
 	} else if (tab === "rxLists") {
 		membersDialog(t("editor.rx_list_title", { name: r.name }), r.contacts, S.model.contacts.filter((c) => c.type === "group"), LIMITS.rxListContacts, t,
 			(c) => `${c.name} (${c.id})`, (list) => change(t("editor.undo.edit"), () => (r.contacts = list)));
+	} else if (tab === "tetra") {
+		groupsDialog(t("editor.tetra.title", { name: r.name }), r.groups, t, (list) => change(t("editor.undo.edit"), () => (r.groups = list)));
 	}
 }
 

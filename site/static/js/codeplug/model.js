@@ -19,13 +19,15 @@ import { readHeader } from "./iddb.js";
 import { decodeArea, keyValid, recordValid, KEYS, RECORD_KEYS } from "./kv.js";
 import { decodeModes, encodeModes, syncModes, removeModes, validateModes, MODE_LIMITS } from "./channelmodes.js";
 
+import { decodeTetra, encodeTetra, validateTetra, TETRA_LIMITS } from "./tetra.js";
+
 const REFS = ["contact", "rxList", "aprs"];
 
 export function decode(image) {
 	const b = image.bytes;
 	const m = {
 		general: decodeGeneral(b),
-		channels: [], vfo: [], zones: [], contacts: [], rxLists: [], dtmfContacts: [], aprs: [], systems: [],
+		channels: [], vfo: [], zones: [], contacts: [], rxLists: [], dtmfContacts: [], aprs: [], systems: [], tetra: decodeTetra(b),
 		iddb: readHeader(b),
 		base: image,
 	};
@@ -128,6 +130,7 @@ export function numberAll(m) {
 	assignNumbers(m.dtmfContacts, LIMITS.dtmfContacts);
 	assignNumbers(m.aprs, LIMITS.aprs);
 	assignNumbers(m.systems ??= [], MODE_LIMITS.systems);
+	assignNumbers(m.tetra ??= [], TETRA_LIMITS.memories);
 }
 
 function same(a, b, keys) {
@@ -233,6 +236,7 @@ export function encode(m) {
 	encodeGeneral(m.general, b);
 	// the modes' records after the records they name (channel-modes.md 2.4: the record first, then its tag)
 	encodeModes(m, b, () => channelNames(m.base.bytes));
+	encodeTetra(m.tetra, b);
 	fixLucz(b, m);
 	return img;
 }
@@ -376,6 +380,7 @@ export function validate(m, { bands = null, features = null } = {}) {
 		if (nameBytes(a.name) > LIMITS.aprsName) err("aprs", a, "name", "too_long", { max: LIMITS.aprsName });
 		if (nameBytes(a.comment) > LIMITS.aprsComment) err("aprs", a, "comment", "too_long", { max: LIMITS.aprsComment });
 	}
+	validateTetra(m, err, warn);
 	validateModes(m, err, warn, { features, baseNames: () => (m.base ? channelNames(m.base.bytes) : new Map()) });
 	return out;
 }

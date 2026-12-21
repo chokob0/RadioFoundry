@@ -60,10 +60,36 @@ static void testKeys(void)
 	CHECK(tetra_tea_iv(1, 1, 1, 0) == 0x84 && tetra_tea_iv(4, 18, 60, 0xFFFF) == 0x0FFFFE4B, "%08X", tetra_tea_iv(4, 18, 60, 0xFFFF));
 }
 
+// TA61: TETRA_crypto's vectors, and back
+static void testIdentities(void)
+{
+	static const struct {
+		uint8_t key[10];
+		uint32_t ssi, esi;
+	} v[] = {
+		{ { 0xC6, 0x2E, 0x22, 0x85, 0x03, 0x40, 0xBC, 0xEB, 0x55, 0x52 }, 0x565A72, 0xC44853 },
+		{ { 0x77, 0xE7, 0x9F, 0xEE, 0x7F, 0xC6, 0x54, 0xDC, 0x65, 0x44 }, 0x000000, 0x019887 },
+		{ { 0x4E, 0xBB, 0x68, 0x9D, 0x87, 0x4A, 0xD6, 0x41, 0x79, 0x05 }, 0x935E49, 0xEF70E4 },
+		{ { 0x67, 0xFB, 0x13, 0x4D, 0xD7, 0x9C, 0x7D, 0x77, 0xF5, 0x2A }, 0xB824FF, 0xE69AD6 },
+	};
+	uint8_t c[TETRA_ESI_BYTES];
+	unsigned back = 0;
+
+	for (unsigned i = 0; i < sizeof v / sizeof *v; i++) {
+		tetra_esi_key(v[i].key, c);
+		CHECK(tetra_esi(c, v[i].ssi) == v[i].esi, "ESI %u: %06X", i, tetra_esi(c, v[i].ssi));
+		CHECK(tetra_ssi(c, v[i].esi) == v[i].ssi, "SSI %u: %06X", i, tetra_ssi(c, v[i].esi));
+	}
+	for (uint32_t ssi = 0; ssi < 0x1000000u; ssi += 0x1235u)
+		back += tetra_ssi(c, tetra_esi(c, ssi)) == ssi;
+	CHECK(back == 0x1000000u / 0x1235u + 1u, "%u back", back);
+}
+
 int main(void)
 {
 	testStreams();
 	testKeys();
+	testIdentities();
 	printf("tetraTeaTest: %d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

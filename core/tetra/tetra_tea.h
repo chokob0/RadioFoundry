@@ -10,6 +10,7 @@
 
 #define TETRA_KEY_BYTES	10u
 #define TETRA_KS_BYTES	54u		// a timeslot's most: 432 bits
+#define TETRA_ESI_BYTES	8u
 
 typedef enum {
 	TETRA_TEA_NONE,
@@ -26,5 +27,10 @@ uint32_t tetra_tea_iv(unsigned tn, unsigned fn, unsigned mn, uint32_t hn);
 void tetra_tb5(const uint8_t ck[TETRA_KEY_BYTES], unsigned carrier, unsigned la, unsigned cc, uint8_t eck[TETRA_KEY_BYTES]);
 // The key for a direct mode call: the channel's carrier number, the address in its synchronization
 void tetra_tb6(const uint8_t sck[TETRA_KEY_BYTES], unsigned carrier, uint32_t ssi, uint8_t eck[TETRA_KEY_BYTES]);
+// TA61 (EN 300 392-7 4.2.6): an encrypted PDU carries its short identity encrypted, with the SCK or CCK. The key for it,
+// once for a cipher key; then one way and back
+void tetra_esi_key(const uint8_t ck[TETRA_KEY_BYTES], uint8_t c[TETRA_ESI_BYTES]);
+uint32_t tetra_esi(const uint8_t c[TETRA_ESI_BYTES], uint32_t ssi);
+uint32_t tetra_ssi(const uint8_t c[TETRA_ESI_BYTES], uint32_t esi);
 
 #endif

@@ -10,7 +10,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { concat, filled, le32 } from "../static/js/flasher/bytes.js";
-import { BODY, blockFrom, fromArchive, merge, pack, parse, room, withTables } from "../static/js/flasher/tetratables.js";
+import { BODY, blockFrom, fromArchive, merge, pack, parse, room, tablesNotice, tablesStep, withTables } from "../static/js/flasher/tetratables.js";
 
 const TOOL = new URL("../../tools/tetra_tables.py", import.meta.url).pathname;
 const empty = concat(le32(0x54545443), le32(1), le32(BODY), le32(0xFFFFFFFF), filled(BODY));
@@ -78,3 +78,33 @@ test("a firmware record: with the browser's tables, without, and a build without
 });
 
 test("another file is refused", () => assert.rejects(fromArchive(filled(100))));
+
+test("the step before the install one: the voice's file, or on without it", async () => {
+	class El {
+		constructor(tag) { this.tagName = tag.toUpperCase(); this.children = []; this.on = {}; this.attrs = {}; this.isConnected = true; }
+		append(...c) { this.children.push(...c); }
+		replaceChildren(...c) { this.children = c; }
+		setAttribute(k, v) { this.attrs[k] = v; }
+		addEventListener(k, f) { this.on[k] = f; }
+		all() { return [this, ...this.children.flatMap((c) => (c instanceof El ? c.all() : []))]; }
+	}
+	globalThis.Node = El;
+	globalThis.document = { createElement: (x) => new El(x), createTextNode: (x) => x, getElementById: () => null };
+	const fw = { image, source: "x", tetra: "empty" };
+	assert.equal(tablesStep({ image }, () => {}), null);		// no room for them
+	assert.equal(tablesStep({ ...fw, tetra: "filled" }, () => {}), null);
+	const got = [];
+	const step = tablesStep(fw, (x) => got.push(x));
+	assert.ok(step.view.all().some((e) => e.tagName === "INPUT"));
+	assert.ok(step.view.all().some((e) => e.attrs.href?.startsWith("https://www.etsi.org/")));
+	step.skip.on.click();
+	step.skip.on.click();
+	assert.equal(got.length, 1);
+	assert.equal(got[0].tetra, "skipped");
+	assert.equal(got[0].image, image);
+	assert.equal(tablesStep(got[0], () => {}), null);		// asked once
+	const back = [];
+	tablesNotice(got[0], (x) => back.push(x)).all().find((e) => e.tagName === "BUTTON").on.click();
+	assert.equal(back[0].tetra, "empty");				// and still possible from the install step
+	assert.equal(tablesNotice(fw, () => {}), null);
+});

@@ -8,7 +8,7 @@
 import { concat, crc32, le32, sha256, u32le } from "./bytes.js";
 import { unzip } from "./zip.js";
 import { getBlob, putBlob } from "./codecsave.js";
-import { h, t, notice, filePicker } from "./dom.js";
+import { h, t, notice, filePicker, button, panel } from "./dom.js";
 
 export const URL_ETSI = "https://www.etsi.org/deliver/etsi_en/300300_300399/30039502/01.03.03_60/en_30039502v010303p0.zip";
 // The archives whose tables are known to be the right ones, V1.3.1 and V1.3.3 (both hold the same)
@@ -79,8 +79,8 @@ export function merge(image, block) {
 	return out;
 }
 
-// A firmware record (app.js S.firmware) with the tables this browser keeps. fw.tetra: "filled", "empty" or absent (no
-// room). fw.plain: the image as downloaded, which its manifest describes
+// A firmware record (app.js S.firmware) with the tables this browser keeps. fw.tetra: "filled", "empty", "skipped" (the
+// user goes on without them) or absent (no room). fw.plain: the image as downloaded, which its manifest describes
 export async function withTables(fw, saved = () => getBlob(STORE)) {
 	const r = room(fw.image);
 	if (!r) return fw;
@@ -89,21 +89,37 @@ export async function withTables(fw, saved = () => getBlob(STORE)) {
 	return block && whole(block) ? { ...fw, image: merge(fw.image, block), plain: fw.image, tetra: "filled" } : { ...fw, tetra: "empty" };
 }
 
-// What the install step shows: nothing without room, a line when filled, else how to add them. onFilled(fw): the
-// record to go on with
-export function tablesNotice(fw, onFilled) {
+// What the install step shows of them: nothing without room, a line when filled, and without them how to go back and add
+// them. use(fw): the record to go on with
+export function tablesNotice(fw, use) {
 	if (fw.tetra === "filled") return h("p", { class: "small muted" }, t("flash.tetra.filled"));
+	if (fw.tetra !== "skipped") return null;
+	return h("div", { class: "notice info" }, h("p", {}, t("flash.tetra.skipped")),
+		button(t("flash.tetra.add"), () => use({ ...fw, tetra: "empty" }), { quiet: true }));
+}
+
+// Before the install step, for an image with room and no tables: their file, or on without the voice. As a notice beside
+// the install button it was missed. {view, skip: the step's button}; null when there is nothing to ask
+export function tablesStep(fw, use) {
 	if (fw.tetra !== "empty") return null;
 	const status = h("div");
-	return h("div", { class: "notice info" }, h("p", {}, h("b", {}, t("flash.tetra.title"))),
-		h("p", {}, t("flash.tetra.text"), " ", h("a", { href: URL_ETSI, rel: "noopener" }, t("flash.tetra.get"))),
+	let left = false;		// a file still being read when the step was left changes nothing
+	const go = (next) => {
+		if (left) return;
+		left = true;
+		use(next);
+	};
+	const view = panel(t("flash.tetra.title"), h("p", {}, t("flash.tetra.text")),
+		h("p", {}, h("a", { href: URL_ETSI, target: "_blank", rel: "noopener" }, t("flash.tetra.get"))),
 		filePicker(t("flash.tetra.pick"), ".zip", async (f) => {
 			try {
 				const block = await fromArchive(f.data);
+				if (left) return;
 				await putBlob(STORE, block);
-				onFilled({ ...fw, image: merge(fw.image, block), plain: fw.image, tetra: "filled" });
+				go({ ...fw, image: merge(fw.image, block), plain: fw.image, tetra: "filled" });
 			} catch (e) {
 				status.replaceChildren(notice(e.message || String(e), "bad"));
 			}
 		}), status);
+	return { view, skip: button(t("flash.tetra.skip"), () => go({ ...fw, tetra: "skipped" })) };
 }

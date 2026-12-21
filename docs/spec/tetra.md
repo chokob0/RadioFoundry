@@ -136,8 +136,8 @@ leave to pass them on, so:
 tools/tetra_tables.py en_30039502v010303p0.zip --image rfoundry.bin -o rfoundry_tetra.bin
 ```
 
-The web flasher does the same in the browser (`site/static/js/flasher/tetratables.js`): when the image has the room, the
-install step asks for ETSI's .zip. Nothing is uploaded, and the browser keeps the tables, so an update fills its image
+The web flasher does the same in the browser (`site/static/js/flasher/tetratables.js`): when the image has the room, a
+step before the install one asks for ETSI's .zip, or to go on without the voice. Nothing is uploaded, and the browser keeps the tables, so an update fills its image
 without asking. While no board plays the
 voice the linker drops the room, so no image has it and nothing is asked. Tested with an image linked with the room
 kept (the same output as the Python tool), not in a browser with a radio.

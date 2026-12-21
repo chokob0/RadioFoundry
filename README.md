@@ -149,8 +149,8 @@ the processor a band too narrow for TETRA.
 
 <sub>Rendered by the UI simulator, with made-up networks and numbers.</sub>
 
-1. **The voice needs one more file.** The speech tables are ETSI's and can't come with the firmware. At the install step
-   the [web installer](https://pyopower.github.io/M17Forge/flash/) links to ETSI's free archive
+1. **The voice needs one more file.** The speech tables are ETSI's and can't come with the firmware. Before it
+   installs, the [web installer](https://pyopower.github.io/M17Forge/flash/) links to ETSI's free archive
    (`en_30039502v010303p0.zip`) and copies the tables into your image, on your own computer. Without them the radio shows
    the calls but plays no sound. The filled image is for your own radio: don't pass it on.
 2. **Open it**: **Tools > TETRA**, or in the VFO **\*** (quick settings) **> Mode** to **TETRA** (after the last mode) and
@@ -202,7 +202,8 @@ can rebuild and relink the firmware with your own copy. RadioFoundry's clean-roo
 does not bind M17Forge: GPL code may come in with every notice and its authors' credit kept. Images never contain the AMBE codec: the installer keeps the
 one already in your radio.
 
-Report M17Forge problems [here](https://github.com/pyopower/M17Forge/issues), not to RadioFoundry. The text below is
+Questions, help and news: M17Forge's [Telegram group](https://t.me/+LKcCbWGRnoU4ODg0). Report M17Forge problems
+[here](https://github.com/pyopower/M17Forge/issues), not to RadioFoundry. The text below is
 RadioFoundry's own README: its links to radiofoundry.org install RadioFoundry, without M17.
 
 ---

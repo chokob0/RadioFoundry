@@ -154,7 +154,7 @@ export function reportButton({ quiet = true } = {}) {
 export function helpLinks() {
 	const link = (href, icon, text) => h("a", { href, target: "_blank", rel: "noopener", class: "help-link" },
 		h("span", { class: `icon icon-${icon}`, "aria-hidden": "true" }), text);
-	const links = [site.community && link(site.community, "facebook", t("report.community")),
+	const links = [site.community && link(site.community, "telegram", t("report.community")),
 		site.repo && link(`${site.repo}/issues/new/choose`, "github", t("report.issue"))].filter(Boolean);
 	return links.length ? h("span", { class: "help-links" }, t("report.help_lead"), " ", ...links) : null;
 }

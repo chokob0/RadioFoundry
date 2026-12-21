@@ -51,7 +51,7 @@ BENCH_ONLY = {"Bench"}
 # the production address: link previews need absolute URLs (og:url, og:image)
 SITE_URL = "https://pyopower.github.io/M17Forge/"	# M17Forge: GitHub Pages
 # where users help each other: the footer and every failure message link it, next to the GitHub issues
-COMMUNITY_URL = "https://github.com/pyopower/M17Forge/discussions"	# M17Forge: its own; RadioFoundry's group is for RadioFoundry
+COMMUNITY_URL = "https://t.me/+LKcCbWGRnoU4ODg0"	# M17Forge's Telegram group; RadioFoundry's group is for RadioFoundry
 BOARD_ORDER = {"supported": 0, "testing": 1, "in_progress": 2, "planned": 3}
 # a radio page's documentation links (board.toml [docs]), in this order
 DOC_ORDER = ("hardware", "install", "codec", "bringup")

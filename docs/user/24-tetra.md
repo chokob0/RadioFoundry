@@ -10,9 +10,9 @@ Listening to networks that aren't yours may be restricted where you live.
 
 ## The voice
 
-The speech tables belong to ETSI and no image carries them. At the install step the web installer links to ETSI's free
-archive and puts the tables into your image on your own computer; it remembers them for the next update. Without
-them the calls show but make no sound, and the radio says so. A filled image is for your own radio: don't pass it on.
+The speech tables belong to ETSI and no image carries them. Before it installs, the web installer has a
+step for them: it links to ETSI's free archive and puts the tables into your image on your own computer (choose the .zip
+as it is, without unpacking it); it remembers them for the next update. You can go on without the voice. Without them the calls show but make no sound, and the radio says so. A filled image is for your own radio: don't pass it on.
 
 On the command line: `tools/tetra_tables.py ETSI.zip --image IMAGE.bin -o FILLED.bin`, then install the filled image.
 

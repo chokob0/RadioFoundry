@@ -27,6 +27,20 @@ or why a call isn't heard. Digits type a frequency. The context key shows the ce
 
 Switched off with TETRA open, the radio starts in TETRA again, on the last cell. Back leads to the channel or VFO.
 
+## Channels
+
+A channel can be a TETRA one, in any zone beside FM and DMR: in the channel editor press **OK** on **Mode** until it
+says **TETRA TMO** (a network's carrier) or **TETRA DMO** (direct mode) and set the RX frequency, or pick the mode in
+the web Codeplug Editor. The channel's screen shows the carrier, the group talking and who. It hears the groups marked
+in **Tools > TETRA**; opened on such a channel, the tool works on what the channel receives, and on closing it the
+channel is as stored.
+
+A network channel doesn't search for another network, but follows calls and cells as below. TETRA channels only receive;
+scan and dual watch leave them out. Not tried on the air yet.
+
+A codeplug from lyra XE1POC's firmware: its direct mode channels work here, its network channels don't (the number it
+uses for them is POCSAG here).
+
 ## Networks
 
 The radio looks for a network by itself: the cells it used last, then the whole band (about 25 seconds for 5 MHz). Then

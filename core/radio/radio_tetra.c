@@ -12,6 +12,8 @@
 #include "board.h"
 #include "hal_time.h"
 #include "radio/radio_tetra.h"
+#include "codeplug/codeplug_modes.h"
+#include "radio/radio_bands.h"
 #include "radio/radio_p25.h"
 #include "radio/beep.h"
 #include "radio/on_stack.h"
@@ -31,6 +33,7 @@
 // for it lends the UI the input task's priority for a whole redraw, 80 ms
 #define TASK_PRIORITY	4
 #define HZ_START	390000000u
+#define HEARD_MS	400u		// a call is being heard until this long after its last frame
 
 typedef struct {
 	tetra_rx_t rx;
@@ -65,6 +68,11 @@ static struct {
 	bool resume;			// it was at the last power off: opened again at start-up (ui_svc_tetra_resume)
 } keep;
 static volatile bool unsaved;
+// On a TETRA channel keep's mode and frequencies are the channel's, and the tool's own wait here
+static struct {
+	bool on, direct;
+	uint32_t hz[2];
+} own;
 static bool at_off;			// saving at power off: only then does the blob say that it was open
 
 // The blob: version, flags, the count, the band; the two frequencies, the marked groups and the cells used, 32 bits
@@ -95,17 +103,18 @@ static uint32_t get32(const uint8_t *p)
 static void blob_fill(uint8_t *p, uint16_t len, void *ctx)
 {
 	(void)ctx;
+	const uint32_t *hz = own.on ? own.hz : keep.hz;
 	uint8_t n = keep.n, h = keep.heard_n;	// the UI may change it meanwhile: unsaved is then set again
 
 	memset(p, 0, len);
 	p[0] = BLOB_VERSION;
-	p[1] = (uint8_t)(keep.direct | keep.filter << 1 | keep.individual << 2 | keep.by_hand << 3 | keep.vfo_freq << 4 |
+	p[1] = (uint8_t)((own.on ? own.direct : keep.direct) | keep.filter << 1 | keep.individual << 2 | keep.by_hand << 3 | keep.vfo_freq << 4 |
 			 (at_off && keep.open) << 5);
 	h = h < TETRA_HEARD_MAX - n ? h : (uint8_t)(TETRA_HEARD_MAX - n);
 	p[2] = (uint8_t)(n + h);
 	p[3] = keep.band;
-	put32(p + 4, keep.hz[0]);
-	put32(p + 8, keep.hz[1]);
+	put32(p + 4, hz[0]);
+	put32(p + 8, hz[1]);
 	for (unsigned i = 0; i < n; i++)
 		put32(p + BLOB_HEAD + 4u * i, keep.mark[i]);
 	for (unsigned i = 0; i < h; i++)
@@ -221,6 +230,7 @@ static void on_samples(const int16_t *s, uint16_t n, bool gap, void *ctx)
 
 static volatile uint32_t pcm_head, pcm_tail;
 static volatile bool streaming, stream_want;
+static volatile uint32_t voice_ms;	// the last frame decoded
 static bool primed, routed;
 static uint8_t quiet;			// blocks without sound
 #define ROUTE_BLOCKS	(500u * 8u / AUDIO_BLOCK_SAMPLES)	// the amplifier stays on over a hole this long
@@ -232,6 +242,7 @@ static void on_pcm(void *ctx, const int16_t pcm[TETRA_PCM_SAMPLES])
 	uint32_t h = pcm_head;
 
 	st.voice_frames++;
+	voice_ms = hal_millis();
 	stream_want = true;
 	if (PCM_RING - (h - pcm_tail) < TETRA_PCM_SAMPLES) {
 		st.voice_full++;
@@ -311,7 +322,7 @@ static void note_cells(const tetra_scan_t *s)
 {
 	if (memcmp(keep.known, s->known, sizeof keep.known) != 0) {
 		memcpy(keep.known, s->known, sizeof keep.known);
-		keep.hz[0] = keep.known[0];
+		*(own.on ? own.hz : keep.hz) = keep.known[0];
 		unsaved = true;
 	}
 }
@@ -407,6 +418,15 @@ static void defaults(void)
 			keep.hz[i] = start;
 }
 
+static void own_back(void)
+{
+	if (!own.on)
+		return;
+	keep.direct = own.direct;
+	memcpy(keep.hz, own.hz, sizeof keep.hz);
+	own.on = false;
+}
+
 bool radio_tetra_begin(void)
 {
 	const hal_baseband_t *bb = board.baseband;
@@ -444,7 +464,7 @@ bool radio_tetra_begin(void)
 	st.turn_us = st.wait_us = st.lock_us = 0;
 	st.blocks = st.gaps = st.dropped = st.tunes = 0;
 	set_band(&m->scan);
-	m->scan.again = !keep.by_hand;
+	m->scan.again = !keep.by_hand && !own.on;	// a channel stays on its frequency
 	memcpy(m->scan.known, keep.known, sizeof keep.known);
 	start_mode(&m->rx);			// the first on_tune
 	if (!keep.direct && m->scan.again && !fixed)
@@ -482,10 +502,69 @@ void radio_tetra_end(void)
 	while (!stopped)			// its stack and state are in the borrowed memory: never given back under it
 		vTaskDelay(1);
 	xSemaphoreTake(lock, portMAX_DELAY);
+	if (own.on)
+		note_heard(&mem->rx);	// the tool saves its own on closing
 	mem = NULL;
 	task = NULL;
+	own_back();
 	xSemaphoreGive(lock);
 }
+
+// --- A TETRA channel ---
+
+bool radio_tetra_fits(void)
+{
+	const hal_baseband_t *bb = board.baseband;
+
+	return bb != NULL && bb->rx_wide_start != NULL && bb->rx_wide_counts_per_khz != 0;
+}
+
+bool radio_tetra_take(channel_t *ch)
+{
+	if (!codeplug_kind_tetra(ch->kind) || !radio_tetra_fits() || radio_listen_band(ch->rx_hz))
+		return false;
+	ch->mode = RADIO_MODE_TETRA;
+	ch->bw = RADIO_BW_25K;
+	ch->tx_hz = ch->rx_hz;
+	ch->rx_only = true;
+	return true;
+}
+
+// It stays on the channel's frequency: no search at the start or when a cell is lost
+bool radio_tetra_channel(const channel_t *ch)
+{
+	if (mem != NULL)
+		return false;
+	if (!own.on) {
+		own.direct = keep.direct;
+		memcpy(own.hz, keep.hz, sizeof own.hz);
+		own.on = true;
+	}
+	keep.direct = ch->kind == CODEPLUG_KIND_TETRA_DMO;
+	keep.hz[keep.direct] = ch->rx_hz;
+	fixed = true;
+	if (radio_tetra_begin())
+		return true;
+	fixed = false;
+	own_back();
+	return false;
+}
+
+bool radio_tetra_on_channel(void) { return own.on; }
+
+bool radio_tetra_heard(void)
+{
+	return mem != NULL && stream_want && hal_millis() - voice_ms < HEARD_MS;
+}
+
+static bool no_tx(void) { return true; }
+static bool tx_never(void) { return false; }
+static void tx_nothing(void) { }
+static uint8_t tx_idle(void) { return AIR_TX_IDLE; }
+
+const radio_air_ops_t radio_tetra_air = {
+	radio_tetra_on_channel, no_tx, tx_never, tx_never, tx_nothing, tx_nothing, tx_idle, tx_nothing,
+};
 
 void radio_tetra_stats(radio_tetra_stats_t *out)
 {

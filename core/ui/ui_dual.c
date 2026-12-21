@@ -194,6 +194,10 @@ static uint8_t shown_mode(const channel_t *c)
 #if CONFIG_POCSAG
 	case CODEPLUG_KIND_POCSAG: return RADIO_MODE_POCSAG;
 #endif
+#if CONFIG_TETRA
+	case CODEPLUG_KIND_TETRA_DMO:
+	case CODEPLUG_KIND_TETRA_TMO: return RADIO_MODE_TETRA;
+#endif
 	default: return c->mode;	// Tier III and AES run on the record's DMR
 	}
 }

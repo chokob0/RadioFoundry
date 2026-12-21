@@ -407,6 +407,17 @@ radioCoreDvTest: $(RCORE) sim/dv_stub.c $(wildcard $(CORE)/radio/*.h) $(CORE)/ui
 		-DCONFIG_SATELLITE_TLE=1 -DCONFIG_DSTAR=1 -DCONFIG_YSF=1 -DRCORE_DV_ONLY=1 -Wno-unused-function -Wno-unused-const-variable \
 		-o $@ $(RCORE) sim/dv_stub.c $(CORE)/radio/radio_callsign.c -lm
 
+# TETRA channels (the receiver stubbed, sim/tetra_stub.c)
+TESTS   += radioCoreTetraTest
+radioCoreTetraTest: $(RCORE) sim/tetra_stub.c $(wildcard $(CORE)/radio/*.h) $(CORE)/ui/ui_svc.h
+	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
+		-DCONFIG_P25=1 -DCONFIG_TETRA=1 -DRCORE_TETRA_ONLY=1 -Wno-unused-function -Wno-unused-const-variable \
+		-DHAL_VOCODER_LEND_BYTES=0x4000 -o $@ $(RCP25) sim/tetra_stub.c -lm
+run: run-tetrach
+run-tetrach: radioCoreTetraTest
+	./radioCoreTetraTest
+.PHONY: run-tetrach
+
 # The same with the DMR VFO off (CONFIG_VFO_DMR=0): the VFO stays analog and nothing about it changes
 TESTS   += radioCoreTestNoVfoDmr
 radioCoreTestNoVfoDmr: $(RCORE) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(CORE)/dmr/dmrDataService.h \

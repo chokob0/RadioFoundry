@@ -63,7 +63,7 @@ static const char *state_key(uint8_t s)
 // The channel's mode (radio_mode_t) as the view names it
 static const char *mode_key(uint8_t m)
 {
-	static const char *const names[] = { "fm", "dmr", "p25", "nxdn", "m17", "pocsag", "dstar", "ysf" };
+	static const char *const names[] = { "fm", "dmr", "p25", "nxdn", "m17", "pocsag", "dstar", "ysf", "tetra" };
 	return m < sizeof(names) / sizeof(names[0]) ? names[m] : "?";
 }
 

@@ -123,6 +123,16 @@ carrier off that grid is tuned by hand. A frequency typed, recalled or taken fro
 `tetra_mem_encode`, little endian: version 1, flags (bit 0 direct mode, 1 marked groups only, 2 private calls), the
 frequency (32 bits), the name (12 bytes), the count, then up to 32 marked groups of 24 bits.
 
+## Channels
+
+Kinds 13 (direct mode) and 14 (a network's carrier) of [channel-modes.md](channel-modes.md) 4 are the radio core's mode
+`RADIO_MODE_TETRA`, run as the other modes on the air interface: tuning the channel opens the receiver on its frequency
+and leaving it closes it (`radio_tetra_channel`, `radio_tetra_end`). The record's RX frequency is all it holds. It is
+receive only, never a scan stop nor a dual watch channel. A network channel doesn't search; it follows a call to its
+carrier and moves to a neighbor cell as the tool does. The filter, the marked groups and private calls are the tool's.
+Tools > TETRA on such a channel shows the channel's receiver; when it closes the channel is tuned again as stored. The
+tool's own mode and frequencies are kept apart meanwhile and are what is saved.
+
 ## Voice
 
 The decoder is mbelib-neo's (GPL-2.0-or-later), made smaller. It needs two codebooks (8960 bytes: line spectral pairs
@@ -176,3 +186,4 @@ itself caused ends on the channel. The mode, a frequency for each, the filter, t
 noise with a right CRC. `tetraFollowTest` drives the follower over made-up cells, `tetraScanTest` the searches and the memories' stored form, `tetraRxTest`
 the view and the list of groups, `tetraDmoTest` made-up direct mode calls on the air and through the receiver,
 `tetraVoiceTest` the speech channel and the decoder with made-up codebooks. The screens are in the simulator's gallery (`tetra_*`).
+`make -C tests/host run-tetrach` (`radioCoreTetraTest`): the radio core on TETRA channels, over a stub of the receiver.

@@ -84,6 +84,7 @@ typedef struct {
 
 #if CONFIG_TETRA
 void ui_tetra_open(void);
+void ui_tetra_home(int y);	// Home on a TETRA channel: the receiver, from y down to the hint row
 void ui_tetra_resume(void);		// at start-up, where it was at power off
 bool ui_tetra_from_vfo(uint32_t hz);
 bool ui_tetra_on(void);		// a TETRA screen is open: the receiver has the radio

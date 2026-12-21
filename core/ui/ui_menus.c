@@ -2761,7 +2761,7 @@ static const struct { uint8_t off, len, bit; } ced_fields[CE_ZONES] = {
 // The Mode row's steps, in the order OK goes through them (channel-modes.md 2.4): the plain modes, the air modes, then
 // a kind of its own (a trunked channel). Each is offered where it can run; the step back to the one the channel was
 // opened with restores it as stored (its system, its NAC or RAN), so a slip never costs a channel its mode
-enum { CED_FM, CED_DMR, CED_P25, CED_NXDN, CED_YSF, CED_POCSAG, CED_KIND, CED_STEPS };
+enum { CED_FM, CED_DMR, CED_P25, CED_NXDN, CED_YSF, CED_POCSAG, CED_TETRA_TMO, CED_TETRA_DMO, CED_KIND, CED_STEPS };
 
 static uint8_t ced_step_of(const channel_t *ch)
 {
@@ -2773,6 +2773,8 @@ static uint8_t ced_step_of(const channel_t *ch)
 		return CED_YSF;
 	if (CONFIG_POCSAG && ch->kind == CODEPLUG_KIND_POCSAG)
 		return CED_POCSAG;
+	if (CONFIG_TETRA && codeplug_kind_tetra(ch->kind))
+		return ch->kind == CODEPLUG_KIND_TETRA_DMO ? CED_TETRA_DMO : CED_TETRA_TMO;
 	if (ch->kind != CODEPLUG_KIND_NONE)
 		return CED_KIND;
 	return CONFIG_DMR && ch->mode == RADIO_MODE_DMR ? CED_DMR : CED_FM;
@@ -2801,6 +2803,11 @@ static bool ced_step_ok(uint8_t s, bool listen)
 #if CONFIG_POCSAG
 	case CED_POCSAG:
 		return !listen && (orig || (!into && radio_pocsag_fits()));
+#endif
+#if CONFIG_TETRA
+	case CED_TETRA_TMO:
+	case CED_TETRA_DMO:
+		return !listen && (orig || (!into && codeplug_kind_built(CODEPLUG_KIND_TETRA_TMO)));
 #endif
 	default:
 		return !listen && orig;
@@ -2852,6 +2859,12 @@ static void ced_step_set(channel_t *c, uint8_t s)
 		c->rx_only = true;
 		c->tx_hz = c->rx_hz;
 		c->dmr_id = 0;
+	}
+#endif
+#if CONFIG_TETRA
+	if (s == CED_TETRA_TMO || s == CED_TETRA_DMO) {	// Save makes it simplex and receive only
+		c->kind = s == CED_TETRA_DMO ? CODEPLUG_KIND_TETRA_DMO : CODEPLUG_KIND_TETRA_TMO;
+		c->mode = RADIO_MODE_TETRA;
 	}
 #endif
 }
@@ -3054,6 +3067,12 @@ static void ced_build(void)
 				       (r == CE_CODE && !into) || (r == CE_RATE && (nxdn || ysf) && !into));
 		if (r == CE_CODE || r == CE_RATE ? !air_row : air && (fm_only || (dmr_only && !air_row)))
 			continue;
+		// TETRA: a frequency to listen on, and nothing else
+		if (CONFIG_TETRA && codeplug_kind_tetra(ced_ch.kind) && r < CE_ZONES) {
+			if (r == CE_NAME || r == CE_NUMBER || r == CE_MODE || r == CE_RX)
+				ced_rows[ced_n++] = r;
+			continue;
+		}
 		// POCSAG: simplex on its RX frequency, the RIC in the ID row; no tones, width or DMR rows
 		if (CONFIG_POCSAG && ced_ch.kind == CODEPLUG_KIND_POCSAG && r < CE_ZONES &&
 		    !(r == CE_NAME || r == CE_NUMBER || r == CE_MODE || r == CE_RX || r == CE_RX_ONLY || r == CE_ID ||

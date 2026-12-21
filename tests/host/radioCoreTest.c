@@ -1306,6 +1306,81 @@ static void test_stored_dv_not_parked(void)
 #endif
 }
 
+#if CONFIG_TETRA
+extern bool tet_on, tet_channel, tet_direct, tet_heard;	// sim/tetra_stub.c
+extern uint32_t tet_hz;
+extern int16_t tet_level;
+
+// TETRA channels (docs/spec/tetra.md, Channels): stepping onto one opens the receiver there and off it closes it, PTT is
+// refused, a call shows as a reception, the tool works over the channel, scan and dual watch leave it out, and the
+// channel editor's Save writes its tag
+static void reload_channel(void);
+static void tet_run(uint32_t ms)
+{
+	for (uint32_t t = 0; t < ms; t += RADIO_POLL_MS) {
+		poll_for(RADIO_POLL_MS);
+		radio_sm_tick(&sm, now);
+	}
+}
+
+static void test_tetra_channels(void)
+{
+	setup_codeplug();
+	chans[6].kind = CODEPLUG_KIND_TETRA_TMO;
+	chans[6].mode = RADIO_MODE_DMR;
+	chans[6].rx_only = false;			// receive only whatever the record says
+	start();
+	CHECK(!tet_on);
+	req(RREQ_ZONE, 1);
+	CHECK(sm.view.channel_number == 6 && sm.view.ch.mode == RADIO_MODE_TETRA && sm.view.ch.rx_only);
+	CHECK(tet_channel && !tet_direct && tet_hz == sm.view.ch.rx_hz && hw.rx_hz == tet_hz);
+	CHECK(hw_mode == RADIO_MODE_DMR && !sim.started && !sm.air_bench);
+	hw.st.rssi_dbm = -77;
+	tet_run(100);
+	CHECK(tet_level == -77 && sm.view.state == RS_IDLE);
+	tet_heard = true;
+	tet_run(100);
+	CHECK(sm.view.state == RS_RX && hw.led[LED_GREEN] && !hw.audio);
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_RX_ONLY && hw.tx_calls == 0);
+	req(RREQ_PTT, 0);
+	tet_heard = false;
+	tet_run(200);
+	CHECK(sm.view.state == RS_IDLE && !hw.led[LED_GREEN] && tet_channel);
+	CHECK(radio_vfo_copy_check(&sm.view.ch, false) != VFO_COPY_OK);
+
+	uint32_t home = tet_hz;
+	tet_hz = home + 1000000u;			// the receiver follows a call to another carrier
+	req(RREQ_TETRA, 2);
+	CHECK(hw.rx_hz == home + 1000000u && tet_channel);
+	req(RREQ_TETRA, 1);				// Tools > TETRA: the channel's receiver goes on
+	CHECK(tet_channel && !sm.air_bench && hw.rx_hz == home + 1000000u);
+	req(RREQ_TETRA, 0);				// closed: the channel again
+	CHECK(tet_channel && tet_hz == home && hw.rx_hz == home);
+
+	chans[6].kind = CODEPLUG_KIND_TETRA_DMO;	// read again at the next visit
+	req(RREQ_ZONE, 0);
+	CHECK(!tet_on && sm.view.ch.mode != RADIO_MODE_TETRA);
+	req(RREQ_TETRA, 1);				// the tool from another channel, as before
+	CHECK(tet_on && !tet_channel && sm.air_bench);
+	req(RREQ_TETRA, 0);
+	CHECK(!tet_on && !sm.air_bench);
+	req(RREQ_ZONE, 1);
+	CHECK(tet_channel && tet_direct);
+	zones[1].count = 2;				// a zone of a TETRA channel and an FM one: nothing to scan between
+	zones[1].channels[1] = 7;
+	reload_channel();
+	req(RREQ_SCAN, RSCAN_ZONE);
+	tet_run(3000);
+	CHECK(sm.view.channel_number != 7 && tet_channel);
+	const ui_dual_ref_t two[2] = { { .zone = 1, .pos = 0 }, { .zone = 1, .pos = 1 } };
+	CHECK(!ui_svc_dual(two, 0) && tet_channel);
+	req(RREQ_ZONE, 0);
+	CHECK(!tet_on);
+	setup_codeplug();
+}
+#endif
+
 static void test_squelch(void)
 {
 	setup_codeplug();
@@ -12274,6 +12349,11 @@ static void test_ysf_wx_dual(void)
 
 int main(void)
 {
+#if RCORE_TETRA_ONLY
+	test_tetra_channels();
+	printf("# radioCoreTetraTest: %d checks, %s\n", checks, failures ? "FAILED" : "PASSED");
+	return failures != 0;
+#endif
 #if RCORE_DV_ONLY
 	test_stored_dv_not_parked();
 #if CONFIG_YSF && CONFIG_SCAN && CONFIG_DUAL_WATCH

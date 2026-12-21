@@ -6223,16 +6223,6 @@ msgid "Gate. "
 msgstr "Gate. "
 
 #: core/ui/ui_tetra.c
-msgctxt "TETRA_CHIP_DIRECT"
-msgid "direct"
-msgstr "diretto"
-
-#: core/ui/ui_tetra.c
-msgctxt "TETRA_WHY_NO_RECEIVER"
-msgid "Not on this radio"
-msgstr "Non su questa radio"
-
-#: core/ui/ui_tetra.c
 msgctxt "TETRA_CHIP_CALL_CARRIER"
 msgid "call"
 msgstr "chiamata"
@@ -6281,6 +6271,16 @@ msgstr "Gruppo non segnato"
 msgctxt "TETRA_LABEL_LAST"
 msgid "Last "
 msgstr "Ultimo "
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_CHIP_DIRECT"
+msgid "direct"
+msgstr "diretto"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_WHY_NO_RECEIVER"
+msgid "Not on this radio"
+msgstr "Non su questa radio"
 
 #: core/ui/ui_tetra.c
 msgctxt "TETRA_HINT"

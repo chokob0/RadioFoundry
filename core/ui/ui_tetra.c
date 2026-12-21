@@ -118,58 +118,48 @@ static void sb_relay(sbuf_t *b, const tetra_view_t *v)
 	sb_u32(b, v->relay, 1);
 }
 
-static void tetra_draw(void)
+// The receiver from y down: the carrier, the call, the last one
+static void draw_receiver(const tetra_view_t *v, int y)
 {
 	const font_t *sm = ui_layout.small;
-	tetra_view_t v;
-	char net[24], buf[48];
+	char buf[48];
 	sbuf_t b;
-	int w = gfx_width(), y, gap = sm->h + (gfx_height() > 64 ? 2 : 0), end = ui_layout.hint_y;
-	bool ok = ui_svc_tetra_view(&v), small = gfx_height() <= 64, tall = gfx_height() >= UI_TALL_PX;
+	int w = gfx_width(), gap = sm->h + (gfx_height() > 64 ? 2 : 0), end = ui_layout.hint_y;
+	bool small = gfx_height() <= 64, tall = gfx_height() >= UI_TALL_PX;
 
-	gfx_clear(ui_col.bg);
-	sb_init(&b, net, sizeof net);
-	if (ok && v.direct)
-		sb_str(&b, TR(TETRA_CHIP_DIRECT, "direct"));
-	else if (ok && v.cell)
-		sb_net(&b, &v);
-	y = ui_draw_top(ui_view(), &ui_st, "TETRA", net) + 2;
-	if (!ok) {
-		gfx_text(sm, 0, y, TR(TETRA_WHY_NO_RECEIVER, "Not on this radio"), ui_col.warn);
-		goto bottom;
-	}
 	// The carrier, and how well it is received
 	if (!small) {
 		int bw = 4 * 4 + 3, x;
 
 		sb_init(&b, buf, sizeof buf);
-		sb_freq(&b, v.hz);
+		sb_freq(&b, v->hz);
 		x = gfx_text(sm, 0, y, buf, ui_col.fg);
 		sb_init(&b, buf, sizeof buf);
-		if (v.follow)
+		if (v->follow)
 			sb_str(&b, TR(TETRA_CHIP_CALL_CARRIER, "call"));
-		else if (v.direct && v.comm && v.calls)
-			sb_relay(&b, &v);
+		else if (v->direct && v->comm && v->calls)
+			sb_relay(&b, v);
 		gfx_text(sm, x + sm->w, y, buf, ui_col.dim);
-		gfx_icon_bars(w - bw, y, bw, sm->h - 1, 4, quality_bars(v.quality), ui_col.rx, ui_col.line);
-		if (searching(&v)) {
+		gfx_icon_bars(w - bw, y, bw, sm->h - 1, 4, quality_bars(v->quality), ui_col.rx, ui_col.line);
+		if (searching(v)) {
 			sb_init(&b, buf, sizeof buf);
-			sb_u32(&b, v.scan_percent, 1);
+			sb_u32(&b, v->scan_percent, 1);
 			sb_chr(&b, '%');
-			if (v.scan_percent)
+			if (v->scan_percent)
 				gfx_text(sm, w - bw - sm->w / 2 - gfx_text_width(sm, buf), y, buf, ui_col.dim);
-		} else if (v.quality != 0xFF) {
+		} else if (v->quality != 0xFF) {
 			sb_init(&b, buf, sizeof buf);
-			sb_u32(&b, v.quality, 1);
+			sb_u32(&b, v->quality, 1);
 			sb_chr(&b, '%');
 			gfx_text(sm, w - bw - sm->w / 2 - gfx_text_width(sm, buf), y, buf,
-				 v.quality >= 90 ? ui_col.fg : ui_col.warn);
+				 v->quality >= 90 ? ui_col.fg : ui_col.warn);
 		}
 		y += gap + (tall ? sm->h : 1);
 	}
-	// Two lines at the bottom: the last call, the filter. What is between is the call's
+	// Two lines at the bottom where there is room: the last call, the filter. What is between is the call's
 	{
-		int foot = end - (small ? 0 : 2 * gap), mid;
+		bool lines = !small && end - y - 2 * gap >= ui_layout.medium->h + gap;
+		int foot = end - (lines ? 2 * gap : 0), mid;
 		const font_t *f;
 
 		if (entry_n) {
@@ -178,76 +168,105 @@ static void tetra_draw(void)
 			f = gfx_text_width(ui_layout.medium, buf) <= w ? ui_layout.medium : sm;
 			mid = y + (foot - y - f->h) / 2;
 			center(f, mid < y ? y : mid, buf, ui_col.fg);
-		} else if (v.ssi || v.enc || v.individual) {
-			color_t c = v.playing ? ui_col.rx : v.enc ? ui_col.priv : ui_col.dim;
+		} else if (v->ssi || v->enc || v->individual) {
+			color_t c = v->playing ? ui_col.rx : v->enc ? ui_col.priv : ui_col.dim;
 
 			sb_init(&b, buf, sizeof buf);
-			if (v.ssi && !v.individual)
-				sb_u32(&b, v.ssi, 1);
+			if (v->ssi && !v->individual)
+				sb_u32(&b, v->ssi, 1);
 			else
-				sb_str(&b, v.individual ? TR(TETRA_STATE_INDIVIDUAL, "Private call") :
+				sb_str(&b, v->individual ? TR(TETRA_STATE_INDIVIDUAL, "Private call") :
 					   TR(TETRA_STATE_HIDDEN, "Hidden call"));
-			f = v.ssi && !v.individual ? big_font(buf) : ui_layout.medium;
+			f = v->ssi && !v->individual ? big_font(buf) : ui_layout.medium;
 			mid = y + (foot - y - f->h - gap) / 2;
 			mid = mid < y ? y : mid;
 			center(f, mid, buf, c);
 			mid += f->h + 1;
 			sb_init(&b, buf, sizeof buf);
-			if (v.playing && !v.voice)	// the call would be heard: say here why it isn't
+			if (v->playing && !v->voice)	// the call would be heard: say here why it isn't
 				sb_str(&b, TR(TETRA_STATE_NO_VOICE, "No sound: no tables"));
-			else if (v.playing && v.individual)
-				sb_pair(&b, v.party, v.ssi);
-			else if (v.playing)
-				sb_talker(&b, v.party);
-			else if (v.enc)
+			else if (v->playing && v->individual)
+				sb_pair(&b, v->party, v->ssi);
+			else if (v->playing)
+				sb_talker(&b, v->party);
+			else if (v->enc)
 				sb_str(&b, TR(TETRA_STATE_ENCRYPTED, "Encrypted: not played"));
-			else if (v.held)
+			else if (v->held)
 				sb_str(&b, TR(TETRA_STATE_HELD, "Nobody talks now"));
-			else if (v.individual)
+			else if (v->individual)
 				sb_str(&b, TR(TETRA_STATE_NOT_PLAYED, "Not played"));
-			else if (v.data)
+			else if (v->data)
 				sb_str(&b, TR(TETRA_STATE_DATA, "Data: no voice"));
 			else
 				sb_str(&b, TR(TETRA_STATE_NOT_MARKED, "Group not marked"));
 			if (mid + sm->h <= foot)
-				center(sm, mid, buf, !v.playing ? ui_col.dim : v.voice ? ui_col.fg : ui_col.warn);
+				center(sm, mid, buf, !v->playing ? ui_col.dim : v->voice ? ui_col.fg : ui_col.warn);
 		} else {
-			f = gfx_text_width(ui_layout.medium, state_word(&v)) <= w ? ui_layout.medium : sm;
+			f = gfx_text_width(ui_layout.medium, state_word(v)) <= w ? ui_layout.medium : sm;
 			mid = y + (foot - y - f->h) / 2;
 			mid = mid < y ? y : mid;
-			center(f, mid, state_word(&v), v.state == TETRA_LOST || v.network ? ui_col.warn : ui_col.dim);
+			center(f, mid, state_word(v), v->state == TETRA_LOST || v->network ? ui_col.warn : ui_col.dim);
 			// A small display has no lines of their own for these
 			sb_init(&b, buf, sizeof buf);
-			if (!v.voice)
+			if (!v->voice)
 				sb_str(&b, TR(TETRA_STATE_NO_VOICE, "No sound: no tables"));
-			else if (v.direct)
-				sb_freq(&b, v.hz);
+			else if (v->direct)
+				sb_freq(&b, v->hz);
 			if (small && mid + f->h + 1 + sm->h <= foot)
-				center(sm, mid + f->h + 1, buf, v.voice ? ui_col.dim : ui_col.warn);
+				center(sm, mid + f->h + 1, buf, v->voice ? ui_col.dim : ui_col.warn);
 		}
-		if (!small) {
+		if (lines) {
 			gfx_hline(0, foot - 1, w, ui_col.line);
-			if (v.last_ssi) {
+			if (v->last_ssi) {
 				sb_init(&b, buf, sizeof buf);
 				sb_str(&b, TR(TETRA_LABEL_LAST, "Last "));
-				sb_u32(&b, v.last_ssi, 1);
+				sb_u32(&b, v->last_ssi, 1);
 				gfx_text(sm, 0, foot + 1, buf, ui_col.fg);
 				sb_init(&b, buf, sizeof buf);
-				sb_age_long(&b, hal_millis() - v.last_ms);
+				sb_age_long(&b, hal_millis() - v->last_ms);
 				gfx_text(sm, w - gfx_text_width(sm, buf), foot + 1, buf, ui_col.dim);
 			}
 			sb_init(&b, buf, sizeof buf);
-			if (v.voice)
-				sb_filter(&b, &v);
+			if (v->voice)
+				sb_filter(&b, v);
 			else
 				sb_str(&b, TR(TETRA_STATE_NO_VOICE, "No sound: no tables"));
-			gfx_text(sm, 0, foot + 1 + sm->h, buf, v.filter || !v.voice ? ui_col.warn : ui_col.dim);
+			gfx_text(sm, 0, foot + 1 + sm->h, buf, v->filter || !v->voice ? ui_col.warn : ui_col.dim);
 		}
 	}
-bottom:
+}
+
+static void tetra_draw(void)
+{
+	tetra_view_t v;
+	char net[24];
+	sbuf_t b;
+	int y;
+	bool ok = ui_svc_tetra_view(&v);
+
+	gfx_clear(ui_col.bg);
+	sb_init(&b, net, sizeof net);
+	if (ok && v.direct)
+		sb_str(&b, TR(TETRA_CHIP_DIRECT, "direct"));
+	else if (ok && v.cell)
+		sb_net(&b, &v);
+	y = ui_draw_top(ui_view(), &ui_st, "TETRA", net) + 2;
+	if (ok)
+		draw_receiver(&v, y);
+	else
+		gfx_text(ui_layout.small, 0, y, TR(TETRA_WHY_NO_RECEIVER, "Not on this radio"), ui_col.warn);
 	ui_draw_bottom(&ui_st, entry_n ? TR(APRS_HINT_TYPING, "0-9 type  OK set  Back") :
 		TR(TETRA_HINT, "OK options  # info  Back"));
 	ui_draw_banner(&ui_st);
+}
+
+void ui_tetra_home(int y)
+{
+	tetra_view_t v;
+
+	entry_n = 0;			// one left half typed in the tool
+	if (ui_svc_tetra_view(&v))
+		draw_receiver(&v, y);
 }
 
 static bool tetra_key(const input_event_t *ev)

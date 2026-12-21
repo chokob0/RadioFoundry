@@ -123,6 +123,14 @@ static const flow_t flows_ysf[] = {
 static const flow_t flows[] = {
 #if CONFIG_TETRA
 	{ "TETRA opens", "tetra:idle", "ok 6 up ok", "screen=tetra hides=No_sound", 4, false },
+	{ "TETRA channel: the home shows the receiver", "tetra:call chkind:3,tmo,Network_A dlpos:3", "", "shows=Network_A shows=10201 shows=1002003 hides=TS1", 1, false },
+	{ "TETRA channel: nobody talks", "tetra:idle chkind:3,tmo,Network_A dlpos:3", "", "shows=No_call shows=Network_A", 1, false },
+	{ "TETRA direct channel: PTT", "tetra:direct chkind:3,dmo,Direct_1 dlpos:3", "ptt", "shows=Direct_1 toast=TETRA:_receive_only", 1, false },
+	{ "TETRA channel: the tool over it", "tetra:idle chkind:3,tmo,Network_A dlpos:3", "ok 6 up ok back", "hides=No_sound", 5, false },
+	{ "TETRA channel: in the channel editor", "tetra:idle chkind:3,tmo,Network_A", "ok 5 ok", "screen=channel shows=TETRA_TMO shows=RX hides=Color_code hides=TX_power", 3, false },
+	{ "E Mode: a channel saved as TETRA", "tetra:idle ok 5 ok down down ok", "long:ok", "screen=channel writes=1 toast=Saved_channel_3 shows=TETRA_TMO", 1, true },
+	{ "E Mode: TETRA direct mode after it", "tetra:idle ok 5 ok down down ok", "ok", "focus=Mode shows=TETRA_DMO", 1, false },
+	{ "E Mode: no TETRA where the radio has no receiver", "tetra:none ok 5 ok down down", "ok", "focus=Mode shows=FM", 1, false },
 	{ "TETRA groups", "tetra:idle ok 6 up ok", "ok", "screen=tetra-groups", 1, false },
 	{ "TETRA: add a group from its row", "tetra:idle ok 6 up ok ok down down down down down", "ok 7 0 1 ok", "screen=tetra-groups shows=[x]_701", 5, false },
 	{ "TETRA: the entry left empty", "tetra:idle ok 6 up ok ok down down down down down ok", "back", "screen=tetra-groups hides=Group__", 1, false },

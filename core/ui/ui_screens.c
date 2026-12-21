@@ -2595,6 +2595,12 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 #endif
 	gfx_clear(ui_col.bg);
 	ui_draw_top(v, s, NULL, NULL);
+#if CONFIG_TETRA
+	if (v->ch.mode == RADIO_MODE_TETRA && !s->entry) {
+		draw_place(v, s);
+		ui_tetra_home(ui_layout.talk_y);
+	} else
+#endif
 	if (s->large_text) {
 		draw_home_large(v, s);
 	} else {

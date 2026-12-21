@@ -10,12 +10,24 @@
 #if CONFIG_TETRA
 #include <stdbool.h>
 #include <stdint.h>
+#include "codeplug/codeplug.h"
+#include "radio/radio_air.h"
 #include "tetra/tetra_rx.h"
 
 // The radio task, with the modem held: false when the board or the memory can't
 bool radio_tetra_begin(void);
 void radio_tetra_end(void);
 bool radio_tetra_running(void);
+
+// A TETRA channel (channel-modes.md 4, kinds 13 and 14): the mode set on a channel just read, false when it isn't one
+// or this radio can't; the receiver on ch, until radio_tetra_end; whether it runs for a channel, not for Tools > TETRA;
+// whether a call is being heard
+bool radio_tetra_fits(void);
+bool radio_tetra_take(channel_t *ch);
+bool radio_tetra_channel(const channel_t *ch);
+bool radio_tetra_on_channel(void);
+bool radio_tetra_heard(void);
+extern const radio_air_ops_t radio_tetra_air;	// never transmits
 bool radio_tetra_streaming(void);	// its audio stream is open: beeps are mixed into it
 // The frequency to listen on as the receiver asked last (RREQ_TETRA), and the level there for it
 uint32_t radio_tetra_hz(void);

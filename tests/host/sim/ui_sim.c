@@ -32,7 +32,7 @@
 //   p25rx:<src>,<dst>[,u|e|o]   a P25 call (CONFIG_P25 builds): u a unit call, e encrypted, o another talk group
 //                       (both not played); p25rxend ends it
 //   nxdnrx:<src>,<dst>[,e|p]    an NXDN call: e scrambled and muted, p scrambled and played
-//   chkind:<n>,p25|nxdn|ysf|dstar[,<name>]  a stored P25, NXDN, YSF or D-STAR channel, with an optional name
+//   chkind:<n>,p25|nxdn|ysf|dstar|tmo|dmo[,<name>]  a stored P25, NXDN, YSF, D-STAR or TETRA channel, with an optional name
 //                       (_ = space)
 //   p25t:<state>[,<tg>[,<reg>[,<tx>[,<why>]]]]  the channel on view is a trunked P25 one (CONFIG_P25_TRUNK builds),
 //                       its follower in state 1 finding the system, 2 on the control channel, 3 following talk group
@@ -1474,6 +1474,13 @@ static void load_channel(void)
 	strcpy(view.zone_name, z.name);
 	view.channel_number = z.channels[view.zone_pos];
 	codeplug_channel(view.channel_number, &ch_saved);
+#if CONFIG_TETRA
+	if (codeplug_kind_tetra(ch_saved.kind)) {
+		ch_saved.mode = RADIO_MODE_TETRA;
+		ch_saved.tx_hz = ch_saved.rx_hz;
+		ch_saved.rx_only = true;
+	}
+#endif
 	view.ch = ch_saved;
 	view.power = board.power_default;
 	view.temp = 0;
@@ -2382,6 +2389,7 @@ bool ui_svc_position(ui_position_t *out)
 static tetra_rx_t sim_tetra;
 static tetra_view_t sim_tetra_view;
 static bool sim_tetra_none;
+bool radio_tetra_fits(void) { return !sim_tetra_none; }
 
 // The codeplug's keys for the memories, saved at once
 #include "codeplug/codeplug_kv.h"
@@ -3795,7 +3803,7 @@ static bool run_token(char *t, char *err, size_t len)
 		sim_rec.codeplug_writes--;	// the codeplug as found, not a write of the UI's
 		return true;
 	}
-#if UI_AIR_CONV
+#if UI_AIR_CONV || CONFIG_TETRA
 	if (strcmp(t, "chkind") == 0) {		// stored channel n is a P25 or NXDN channel: its tag, over a stand-in record
 		unsigned n = 0;
 		char k[8] = "";
@@ -3813,7 +3821,8 @@ static bool run_token(char *t, char *err, size_t len)
 					*ch = ' ';
 		}
 		c.kind = strcmp(k, "nxdn") == 0 ? CODEPLUG_KIND_NXDN : strcmp(k, "ysf") == 0 ? CODEPLUG_KIND_YSF :
-			 strcmp(k, "dstar") == 0 ? CODEPLUG_KIND_DSTAR : CODEPLUG_KIND_P25;
+			 strcmp(k, "dstar") == 0 ? CODEPLUG_KIND_DSTAR : strcmp(k, "tmo") == 0 ? CODEPLUG_KIND_TETRA_TMO :
+			 strcmp(k, "dmo") == 0 ? CODEPLUG_KIND_TETRA_DMO : CODEPLUG_KIND_P25;
 		c.mode = RADIO_MODE_DMR;
 		if (sim_write((uint16_t)n, &c) < 0) {
 			snprintf(err, len, "no room for %s", t);

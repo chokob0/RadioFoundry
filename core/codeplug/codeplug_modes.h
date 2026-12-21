@@ -63,6 +63,14 @@ bool radio_m17_fits(void);
 #define CODEPLUG_RUNS_M17	0
 #endif
 
+// What runs TETRA channels: the build (CONFIG_TETRA) and a board with the wide discriminator tap (radio_tetra.c)
+#if CONFIG_TETRA
+bool radio_tetra_fits(void);
+#define CODEPLUG_RUNS_TETRA	radio_tetra_fits()
+#else
+#define CODEPLUG_RUNS_TETRA	0
+#endif
+
 // Channel kinds: the first byte of a channel tag
 #define CODEPLUG_KINDS(X) \
 	X(1, DMR_TRUNK, "T3", CONFIG_DMR_TRUNK)	/* DMR Tier III trunked (radio/radio_trunk.h) */ \
@@ -73,7 +81,9 @@ bool radio_m17_fits(void);
 	X(6, YSF, "YSF", CODEPLUG_RUNS_YSF)	/* YSF conventional: DG-IDs, data type, destination in the tag (core/ysf/ysf_codeplug.c, radio_ysf.c) */ \
 	X(7, M17, "M17", CODEPLUG_RUNS_M17)	/* M17 stream voice: CAN and destination in the tag, lyra's layout (core/m17/m17_codeplug.c, radio_m17.c) */ \
 	X(9, DSTAR, "D-STAR", CODEPLUG_RUNS_DSTAR)	/* D-STAR DV: UR, RPT1, RPT2 in the tag (core/dstar/dstar_codeplug.c, radio_dstar.c) */ \
-	X(12, POCSAG, "POCSAG", CODEPLUG_RUNS_POCSAG)	/* POCSAG paging: pages to the inbox, messages sent as pages (radio_pocsag.c) */
+	X(12, POCSAG, "POCSAG", CODEPLUG_RUNS_POCSAG)	/* POCSAG paging: pages to the inbox, messages sent as pages (radio_pocsag.c) */ \
+	X(13, TETRA_DMO, "TETRA DMO", CODEPLUG_RUNS_TETRA)	/* TETRA direct mode, receive only (radio_tetra.c); lyra XE1POC's id */ \
+	X(14, TETRA_TMO, "TETRA TMO", CODEPLUG_RUNS_TETRA)	/* a TETRA network's carrier, receive only (radio_tetra.c) */
 
 // System types: the first byte of a system record
 #define CODEPLUG_SYSTEM_TYPES(X) \
@@ -120,6 +130,17 @@ static inline bool codeplug_kind_built(uint8_t kind)
 static inline bool codeplug_kind_trunked(uint8_t kind)
 {
 	return kind == CODEPLUG_KIND_DMR_TRUNK || kind == CODEPLUG_KIND_P25_TRUNK;
+}
+
+static inline bool codeplug_kind_tetra(uint8_t kind)
+{
+	return kind == CODEPLUG_KIND_TETRA_DMO || kind == CODEPLUG_KIND_TETRA_TMO;
+}
+
+// A kind that needs the receiver to itself for longer than a look: never a scan stop or a dual watch channel
+static inline bool codeplug_kind_stays(uint8_t kind)
+{
+	return codeplug_kind_trunked(kind) || codeplug_kind_tetra(kind);
 }
 
 static inline bool codeplug_systype_built(uint8_t type)

@@ -155,6 +155,8 @@ Ids are only appended and never reused. A kind and a system type that belong tog
 | 7 | M17 stream voice | M17 | `CONFIG_M17` and a board whose air interface carries M17 (`radio_m17_fits`) | [m17.md](m17.md), Channels. Parameter block: CAN, destination (lyra XE1POC's layout). The stand-in record (DMR) holds frequencies, power and name |
 | 9 | D-STAR DV | D-STAR | `CONFIG_DSTAR` and a board whose air interface carries 4800 bit/s GMSK (`radio_dstar_fits`) | [dstar.md](dstar.md). Parameter block: UR, RPT1, RPT2, eight ASCII characters each, padded with spaces; none or all blank: CQCQCQ direct. The stand-in record (DMR) holds frequencies, power and name |
 | 12 | POCSAG paging | POCSAG | `CONFIG_POCSAG` and a board whose air interface receives 1200-symbol/s two-level FSK (`radio_pocsag_fits`) | [pocsag.md](pocsag.md). No parameter block: the stand-in record (DMR, receive only) holds the RIC in its DMR ID field (0 = every page). Transmits only with the tag's TX flag, simplex, and only pages written in the message composer |
+| 13 | TETRA direct mode | TETRA DMO | `CONFIG_TETRA` and a board with the wide discriminator tap (`radio_tetra_fits`) | [tetra.md](tetra.md), Channels. No parameter block; receive only whatever the tag's TX flag says. lyra XE1POC's fork has the same id |
+| 14 | TETRA network carrier | TETRA TMO | As 13 | [tetra.md](tetra.md), Channels. As 13. lyra's fork has this kind at 12, which is POCSAG here: such a channel doesn't move between the two |
 
 | System type | Name | Short | Built when | Spec |
 |---|---|---|---|---|

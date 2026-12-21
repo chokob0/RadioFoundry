@@ -195,7 +195,8 @@ static inline bool air_mode(uint8_t mode)
 {
 	return (CONFIG_P25 && mode == RADIO_MODE_P25) || (CONFIG_NXDN && mode == RADIO_MODE_NXDN) ||
 	       (CONFIG_M17 && mode == RADIO_MODE_M17) || (CONFIG_POCSAG && mode == RADIO_MODE_POCSAG) ||
-	       (CONFIG_DSTAR && mode == RADIO_MODE_DSTAR) || (CONFIG_YSF && mode == RADIO_MODE_YSF);
+	       (CONFIG_DSTAR && mode == RADIO_MODE_DSTAR) || (CONFIG_YSF && mode == RADIO_MODE_YSF) ||
+	       (CONFIG_TETRA && mode == RADIO_MODE_TETRA);
 }
 // What a scan stop hears of an air mode's call (air_heard)
 enum { AIR_HEARD_NONE, AIR_HEARD_PENDING, AIR_HEARD_PLAYED, AIR_HEARD_OTHER };
@@ -873,7 +874,8 @@ static bool parked(const channel_t *ch)
 		return ch->mode != RADIO_MODE_DMR;
 	return ch->kind != CODEPLUG_KIND_DMR_TRUNK && ch->mode != RADIO_MODE_P25 && ch->mode != RADIO_MODE_NXDN &&
 	       ch->mode != RADIO_MODE_M17 && !(CONFIG_POCSAG && ch->mode == RADIO_MODE_POCSAG) &&
-	       !(CONFIG_DSTAR && ch->mode == RADIO_MODE_DSTAR) && !(CONFIG_YSF && ch->mode == RADIO_MODE_YSF);
+	       !(CONFIG_DSTAR && ch->mode == RADIO_MODE_DSTAR) && !(CONFIG_YSF && ch->mode == RADIO_MODE_YSF) &&
+	       !(CONFIG_TETRA && ch->mode == RADIO_MODE_TETRA);
 }
 
 // Channel number from the codeplug as the radio runs it: the mode module of its kind takes it
@@ -899,6 +901,9 @@ static bool channel_read(uint16_t number, channel_t *ch)
 #endif
 #if CONFIG_YSF
 	radio_ysf_take(ch);
+#endif
+#if CONFIG_TETRA
+	radio_tetra_take(ch);
 #endif
 	return true;
 }
@@ -941,6 +946,10 @@ static void outputs(radio_sm_t *sm)
 	    (sm->view.ysf.flags & RADIO_YSF_PLAYED) != 0) {
 		green = true;
 	}
+#endif
+#if CONFIG_TETRA
+	if (sm->view.ch.mode == RADIO_MODE_TETRA && !tx && sm->view.state == RS_RX)
+		green = true;		// only a call that plays shows as a reception
 #endif
 #if CONFIG_DMR
 	if (!fm && !tx && sm->view.state == RS_RX && sm->view.dmr.state == RDMR_RX) {
@@ -4793,7 +4802,7 @@ static void dmr_end(radio_sm_t *sm) { (void)sm; }
 static bool scan_listens(const channel_t *ch, uint16_t number)
 {
 	(void)number;
-	if (parked(ch) || codeplug_kind_trunked(ch->kind)) {
+	if (parked(ch) || codeplug_kind_stays(ch->kind)) {
 		return false;
 	}
 #if CONFIG_NXDN
@@ -7030,8 +7039,19 @@ static bool pocsag_now(const radio_sm_t *sm)
 }
 #endif
 
+#if CONFIG_TETRA
+static bool tetra_now(const radio_sm_t *sm)
+{
+	return radio_tetra_on_channel() || sm->view.ch.mode == RADIO_MODE_TETRA;
+}
+#endif
+
 static const radio_air_ops_t *air_ops(const radio_sm_t *sm)
 {
+#if CONFIG_TETRA
+	if (tetra_now(sm))
+		return &radio_tetra_air;
+#endif
 #if CONFIG_POCSAG
 	if (pocsag_now(sm))
 		return &radio_pocsag_air;
@@ -7089,12 +7109,19 @@ static bool air_running(void)
 #if CONFIG_YSF
 	on = on || radio_ysf_running();
 #endif
+#if CONFIG_TETRA
+	on = on || radio_tetra_on_channel();
+#endif
 	return on;
 }
 
 // The engine's view into the radio view. True when it changed
 static bool air_poll(radio_sm_t *sm)
 {
+#if CONFIG_TETRA
+	if (tetra_now(sm))
+		return false;		// its screen asks the receiver (ui_svc_tetra_view)
+#endif
 #if CONFIG_POCSAG
 	if (pocsag_now(sm))
 		return radio_pocsag_poll(&sm->view.pocsag, sm->led_now);
@@ -7127,6 +7154,10 @@ static bool air_poll(radio_sm_t *sm)
 // A call on the channel (our NAC or RAN): it shows as a reception, whether or not it plays
 static bool air_rx(const radio_sm_t *sm)
 {
+#if CONFIG_TETRA
+	if (tetra_now(sm))
+		return radio_tetra_heard();
+#endif
 #if CONFIG_POCSAG
 	if (pocsag_now(sm))
 		return sm->view.pocsag.rx;
@@ -7226,6 +7257,12 @@ static void air_begin(radio_sm_t *sm)
 		dv_mode = sm->view.ch.mode;
 	}
 #endif
+#if CONFIG_TETRA
+	if (sm->view.ch.mode == RADIO_MODE_TETRA) {
+		(void)radio_tetra_channel(&sm->view.ch);
+		return;
+	}
+#endif
 #if CONFIG_POCSAG
 	if (sm->view.ch.mode == RADIO_MODE_POCSAG) {
 		radio_pocsag_begin(&sm->view.ch, air_number(sm));
@@ -7271,6 +7308,10 @@ static void air_begin(radio_sm_t *sm)
 // transmission, and the transmitter goes off. Called from dmr_end, so every path that takes the modem stops them too
 static void air_stop(radio_sm_t *sm)
 {
+#if CONFIG_TETRA
+	if (radio_tetra_on_channel())
+		radio_tetra_end();
+#endif
 #if CONFIG_P25
 	radio_p25_end();
 #endif
@@ -7382,6 +7423,10 @@ static void air_key(radio_sm_t *sm, uint32_t now_ms, uint32_t hz)
 // The settings sent while it transmitted (RREQ_P25_SET, RREQ_NXDN_SET): the engine takes them now
 static void air_apply(radio_sm_t *sm)
 {
+#if CONFIG_TETRA
+	if (tetra_now(sm))
+		return;
+#endif
 #if CONFIG_POCSAG
 	if (pocsag_now(sm))
 		return;
@@ -8256,6 +8301,13 @@ static void tetra_request(radio_sm_t *sm, int32_t arg, uint32_t now_ms)
 	static const subtone_t none = { TONE_NONE, 0 };
 	uint32_t hz;
 
+	// On a TETRA channel the tool shows the channel's receiver. Closed, the channel comes back as it is stored: the
+	// tool may have changed the mode or the frequency
+	if (radio_tetra_on_channel() && arg != 2) {
+		if (arg == 0)
+			tune(sm, now_ms);
+		return;
+	}
 	if (arg == 0) {
 		if (radio_tetra_running())
 			bench_leave(sm, now_ms);
@@ -10862,6 +10914,10 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 #endif
 #if CONFIG_AIR
 	if (air_running() || air_mode(sm->view.ch.mode)) {
+#if CONFIG_TETRA
+		if (radio_tetra_on_channel())
+			radio_tetra_level(st.rssi_dbm);
+#endif
 		air_poll_tx(sm, now_ms);
 		outputs(sm);
 		return;		// the state follows the engine (air_tick)

@@ -465,6 +465,10 @@ on air yet.
 - **Send**: clear **RX only** on the channel first. Then, on that channel, write a message as for DMR: the number you
   send it to is the pager's RIC. PTT alone sends nothing. Sends simplex on the RX frequency.
 
+### TETRA
+
+TETRA channels, receive only, on radios with `CONFIG_TETRA`: [TETRA receive](24-tetra.md#channels).
+
 ### M17
 
 M17 voice on radios with `CONFIG_M17` ([Radio reference](23-radios.md)).

@@ -2469,7 +2469,7 @@ void ui_app_key(const input_event_t *ev)
 	if (ev->action == ACT_PTT)
 		ptt_held = ev->gesture == GESTURE_DOWN;	// PTT sends only DOWN and UP (raw edges)
 #if CONFIG_TETRA
-	if (ev->action == ACT_PTT && ev->gesture == GESTURE_DOWN && tetra_open)
+	if (ev->action == ACT_PTT && ev->gesture == GESTURE_DOWN && (tetra_open || view->ch.mode == RADIO_MODE_TETRA))
 		ui_toast(TR(DENY_WHY_TETRA, "TETRA: receive only"));	// the radio core refuses it
 #endif
 	if (ev->action == ACT_PTT || ev->action == ACT_MONITOR || ev->action == ACT_TONE_BURST)
@@ -2988,7 +2988,8 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 	if (tetra_open && !tetra_now)
 		ui_svc_tetra_run(false);
 	tetra_open = tetra_now;
-	if (stack[sp].scr >= SCR_TETRA && stack[sp].scr <= SCR_TETRA_INFO && now - tetra_drawn >= 500u) {
+	if (((stack[sp].scr >= SCR_TETRA && stack[sp].scr <= SCR_TETRA_INFO) ||
+	     (sp == 0 && view->ch.mode == RADIO_MODE_TETRA)) && now - tetra_drawn >= 500u) {
 		tetra_drawn = now;
 		dirty = true;
 	}

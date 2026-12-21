@@ -11,6 +11,7 @@
 #define Y_TRAIN		0x30673A7067ull		// synchronization training sequence (9.4.4.3.4)
 #define Y_END		252u			// bits from a burst's start to the end of its training sequence
 #define N_END		266u
+#define NEAR_BITS	8u
 #define BSCH_EVERY	64u			// with the time known, one sync burst in this many is read again
 
 enum { BURST_NONE, BURST_FULL, BURST_HALVES, BURST_SYNC };
@@ -428,7 +429,7 @@ static void rx_bit(tetra_dl_t *m, unsigned bit)
 {
 	uint32_t t22, end = 0;
 	unsigned en, ep, ey;
-	bool at_y, at_n;
+	bool at_y, at_n, open;
 	uint8_t type = BURST_NONE;
 
 	tetra_put(m->hist, m->w & (TETRA_HIST_BITS - 1u), bit);
@@ -439,17 +440,19 @@ static void rx_bit(tetra_dl_t *m, unsigned bit)
 	en = tetra_pop32(t22 ^ N_TRAIN);
 	ep = tetra_pop32(t22 ^ P_TRAIN);
 	ey = tetra_pop32((uint32_t)(m->sr ^ Y_TRAIN)) + tetra_pop32((uint32_t)((m->sr ^ Y_TRAIN) >> 32) & 0x3Fu);
-	// since: bits since the last burst's start. A few errors are taken where a training sequence is due, hardly any
-	// elsewhere (a sample lost moves the cadence)
+	// since: bits since the last burst's start. A few errors are taken where a training sequence is due, hardly any near
+	// it (a sample lost moves the cadence). In between nothing is, until one didn't come: speech looks like one now and
+	// then, and a burst too many costs the next blocks and puts the slot count out
 	at_y = m->synced && m->since == BURST_BITS + Y_END;
 	at_n = m->synced && m->since == BURST_BITS + N_END;
-	if (ey <= (at_y ? 5u : 2u)) {
+	open = !m->synced || m->missed || m->since >= BURST_BITS + Y_END - NEAR_BITS;
+	if (open && ey <= (at_y ? 5u : 2u)) {
 		type = BURST_SYNC;
 		end = Y_END;
-	} else if (en <= (at_n ? 3u : 1u)) {
+	} else if (open && en <= (at_n ? 3u : 1u)) {
 		type = BURST_FULL;
 		end = N_END;
-	} else if (ep <= (at_n ? 3u : 1u)) {
+	} else if (open && ep <= (at_n ? 3u : 1u)) {
 		type = BURST_HALVES;
 		end = N_END;
 	}

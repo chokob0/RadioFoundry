@@ -234,6 +234,33 @@ static void testNoiseBlocks(void)
 	      dl.resources);
 }
 
+// Speech that looks like a training sequence, whole or a bit off: no burst, and the count of slots goes on
+static void testLookalikes(void)
+{
+	static const uint32_t seq[2] = { 0x343A74u, 0x1E90DEu };
+	static tetra_dl_t dl;
+
+	tetra_dl_init(&dl, NULL, NULL);
+	ntx = 0;
+	sync_burst(1, 1, 1);
+	unsigned n = 1;
+	for (; ntx + 510 <= sizeof tx && n < 60; n++) {
+		uint8_t *b = tx + ntx;
+
+		normal_burst(NULL, NULL, NULL, 1u << 12 | MARKER << 6);
+		for (unsigned i = 0; i < 216; i++) {
+			b[14 + i] = rnd() & 1u;
+			b[282 + i] = rnd() & 1u;
+		}
+		train(b + 20 + n, seq[n & 1u], 22);
+		train(b + 290 + n, seq[n & 1u] ^ (n & 2u), 22);
+	}
+	for (unsigned i = 0; i < ntx / 2; i++)
+		tetra_dl_rx(&dl, (uint8_t)(tx[2 * i] * 2 + tx[2 * i + 1]));
+	CHECK(dl.bursts == n, "%u bursts of %u", dl.bursts, n);
+	CHECK(dl.time_ok && dl.fn == 1 + (n - 1) / 4 && dl.tn == 1 + (n - 1) % 4, "slot %u/%u after %u", dl.fn, dl.tn, n);
+}
+
 int main(void)
 {
 	static tetra_fm_t fm;
@@ -251,6 +278,7 @@ int main(void)
 	receive(540, 0, 0, true);
 	receive(500, 0, 60, false);	// mostly noise: nothing made up
 	testNoiseBlocks();
+	testLookalikes();
 	printf("tetraTest: %d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

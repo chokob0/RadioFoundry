@@ -26,6 +26,8 @@
 #define TICK_MS		20u
 #define PCM_RING	2048u	// speech at 8 kHz, a power of two: 256 ms
 #define PCM_PRIME	720u	// queued before a call starts to play: a frame in 18 carries no speech
+#define PRIME_BLOCKS	2u	// and this many blocks more: a call that starts at that frame leaves 7 ms without them
+#define CUT_MS		600u	// the queue ran dry and speech goes on within this: a hole in a call
 #define TASK_STACK	256u	// words, the RTOS's; the work runs on the one below (on_stack.h)
 #define STACK		6144u
 #define STACK_FILL	0x5AA5A55Au
@@ -232,6 +234,8 @@ static volatile uint32_t pcm_head, pcm_tail;
 static volatile bool streaming, stream_want;
 static volatile uint32_t voice_ms;	// the last frame decoded
 static bool primed, routed;
+static uint8_t waited;			// blocks since there was enough to start
+static uint32_t dry_ms;
 static uint8_t quiet;			// blocks without sound
 #define ROUTE_BLOCKS	(500u * 8u / AUDIO_BLOCK_SAMPLES)	// the amplifier stays on over a hole this long
 static int16_t blk[AUDIO_BLOCK_SAMPLES];
@@ -262,11 +266,16 @@ static void next_block(void)
 	bool on = false;
 
 	__atomic_thread_fence(__ATOMIC_ACQUIRE);
-	if (n >= PCM_PRIME)
+	if (primed || n < PCM_PRIME) {
+		waited = 0;
+	} else if (++waited > PRIME_BLOCKS) {
 		primed = true;
+		st.voice_cut += st.voice_dry && hal_millis() - dry_ms < CUT_MS;
+	}
 	if (primed && n < AUDIO_BLOCK_SAMPLES) {
 		primed = false;			// the call is over, or a hole in it
 		st.voice_dry++;
+		dry_ms = hal_millis();
 	}
 	if (m != NULL && primed) {
 		for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
@@ -458,7 +467,7 @@ bool radio_tetra_begin(void)
 	(void)tetra_rx_voice(&m->rx, tetra_tables_room(), on_pcm, m);	// false without ETSI's tables: calls are only shown
 	pcm_head = pcm_tail = 0;
 	primed = routed = stream_want = false;
-	st.voice_frames = st.voice_full = st.voice_dry = st.audio_blocks = 0;
+	st.voice_frames = st.voice_full = st.voice_dry = st.voice_cut = st.audio_blocks = 0;
 	head = tail = 0;
 	stop = stopped = false;
 	st.turn_us = st.wait_us = st.lock_us = 0;
@@ -570,6 +579,10 @@ void radio_tetra_stats(radio_tetra_stats_t *out)
 {
 	*out = st;
 	out->running = mem != NULL;
+	if (mem != NULL) {
+		out->voice_bad = mem->rx.voice_bad;
+		out->voice_fill = mem->rx.direct ? 0 : mem->rx.dl.filled;
+	}
 	if (mem != NULL && !mem->rx.direct) {
 		out->crc_good = mem->rx.dl.crc_good;
 		out->crc_bad = mem->rx.dl.crc_bad;

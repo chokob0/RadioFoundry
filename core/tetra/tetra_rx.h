@@ -96,6 +96,7 @@ typedef struct {
 	tetra_pcm_fn on_pcm;
 	void *pcm_ctx;
 	uint8_t voice_um;
+	uint32_t voice_bad;		// speech frames without their bits: stolen, lost or with errors
 	uint32_t voice_ms;
 	tetra_acelp_t acelp;
 	int16_t pcm[TETRA_PCM_SAMPLES];

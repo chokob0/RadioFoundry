@@ -43,7 +43,7 @@ typedef struct {
 
 typedef void (*tetra_res_fn)(void *ctx, const tetra_res_t *r);
 // A traffic timeslot: 432 bits, descrambled, most significant first. stolen: its first half was signaling.
-// sure: how sure each bit is (tetra_code.h), or NULL
+// sure: how sure each bit is (tetra_code.h), or NULL. slot NULL: one of the call's was lost, to be filled in
 typedef void (*tetra_slot_fn)(void *ctx, uint8_t usage_marker, const uint8_t slot[54], const uint8_t *sure, bool stolen);
 
 typedef struct {
@@ -67,6 +67,7 @@ typedef struct {
 	uint32_t um_seen[2];		// bit n: usage marker n was on this carrier's AACH since the reader cleared it
 	// Counters
 	uint32_t bursts, traffic, crc_good, crc_bad, resources, bsch;
+	uint32_t filled;		// timeslots of only_um's call that didn't come
 
 	// Private from here on
 	uint64_t sr;
@@ -79,6 +80,8 @@ typedef struct {
 	uint32_t aach[TETRA_AACH_SEEN];	// access assignments received without an error
 	uint8_t aach_at;
 	uint8_t only_um;		// on_slot only for this usage marker, 0: all
+	uint8_t talk_um, talk_tn, fills;	// the call on_slot gets, its timeslot, those filled in a row
+	bool aach_ok;			// the last access assignment had no error
 	uint8_t seq[54];		// the cell's scrambling sequence
 	uint8_t bits[36];		// the block decoded
 	uint8_t frag[128];		// a fragmented TM-SDU so far

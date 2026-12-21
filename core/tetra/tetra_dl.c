@@ -6,6 +6,7 @@
 #include "tetra_code.h"
 #include "tetra_fm.h"
 
+#define FILL_MAX	3u		// timeslots without speech filled in a row: past that the call has stopped
 #define BURST_BITS	510u
 #define N_TRAIN		0x343A74u		// normal training sequence 1 (9.4.4.3.2)
 #define P_TRAIN		0x1E90DEu		// ... 2: the burst carries two half-slot blocks
@@ -69,6 +70,7 @@ static uint16_t access(tetra_dl_t *m, uint32_t w, const uint8_t sure[30])
 	uint32_t word = rm3014_word(best);
 	unsigned least = 0;
 
+	m->aach_ok = word == w;
 	if (word == w) {
 		for (unsigned i = 0; i < TETRA_AACH_SEEN; i++)
 			if (m->aach[i] == w)
@@ -436,10 +438,24 @@ static void traffic(tetra_dl_t *m, uint32_t s, uint8_t um, bool stolen)
 	}
 	for (unsigned i = 0; i < sizeof slot; i++)
 		slot[i] ^= m->seq[i];
+	m->talk_um = um;
+	m->talk_tn = m->pend_tn;
+	m->fills = 0;
 	m->on_slot(m->res_ctx, um, slot, m->sure, stolen);
 }
 
-static void burst(tetra_dl_t *m)
+// Timeslot tn of frame fn brought no speech. The listener's decoder carries the sound on over a lost one (a burst not
+// seen, both halves signaling); without it the queue to the speaker runs dry and the hole is heard, later
+static void fill(tetra_dl_t *m, uint8_t tn, uint8_t fn)
+{
+	if (!m->talk_um || m->talk_um != m->only_um || tn != m->talk_tn || fn == 18 || !m->on_slot || m->fills >= FILL_MAX)
+		return;
+	m->fills++;
+	m->filled++;
+	m->on_slot(m->res_ctx, m->talk_um, NULL, NULL, false);
+}
+
+static void burst_read(tetra_dl_t *m)
 {
 	uint32_t s = m->pending, w = 0;
 	uint8_t sure[30];
@@ -461,6 +477,16 @@ static void burst(tetra_dl_t *m)
 	}
 	aach = access(m, w, sure);
 	f1 = (aach >> 6) & 0x3Fu;
+	if (m->talk_um && m->talk_um == m->only_um && m->pend_tn == m->talk_tn && m->pend_fn != 18) {
+		// The call's own timeslot. With errors, the assignment may have been taken for another call's: it is still this
+		// one's, and the speech's CRC says whether it was
+		if (!m->aach_ok) {
+			f1 = m->talk_um;
+			aach = 1u << 12 | f1 << 6;
+		} else if ((aach >> 12) == 0 || f1 != m->talk_um) {
+			m->talk_um = 0;			// the call left it
+		}
+	}
 	control = m->pend_fn == 18 || (aach >> 12) == 0 || f1 < 4;	// frame 18 is control whatever it says
 	if (m->pend_tn && m->pend_fn != 18)
 		m->slot[m->pend_tn - 1] = (uint8_t)((aach >> 12) == 0 ? 2 : f1);
@@ -480,6 +506,16 @@ static void burst(tetra_dl_t *m)
 	} else {
 		traffic(m, s, (uint8_t)f1, false);
 	}
+}
+
+static void burst(tetra_dl_t *m)
+{
+	uint8_t tn = m->pend_tn, fn = m->pend_fn;
+	uint32_t before = m->traffic;
+
+	burst_read(m);
+	if (m->traffic == before)
+		fill(m, tn, fn);
 }
 
 static void next_slot(tetra_dl_t *m)
@@ -546,6 +582,8 @@ static void rx_bit(tetra_dl_t *m, unsigned bit, unsigned sure)
 			m->synced = false;
 			m->time_ok = false;
 			memset(m->slot, 0xFF, sizeof m->slot);
+		} else {
+			fill(m, m->tn, m->fn);
 		}
 	}
 	if (m->have_pend && m->w - m->pending >= BURST_BITS) {
@@ -578,6 +616,7 @@ void tetra_dl_retune(tetra_dl_t *m, bool same_cell)
 		return;
 	}
 	m->synced = m->have_pend = m->time_ok = m->frag_on = false;
+	m->talk_um = 0;
 	m->missed = m->sb_count = 0;
 	memset(m->slot, 0xFF, sizeof m->slot);
 }

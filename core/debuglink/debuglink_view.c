@@ -628,6 +628,7 @@ static void __attribute__((noinline)) tetra_section(dl_text_t *t)
 	dl_text(t, "tetra.turn_us=%u\ntetra.wait_us=%u\ntetra.lock_us=%u\n", (unsigned)s.turn_us, (unsigned)s.wait_us, (unsigned)s.lock_us);
 	dl_text(t, "tetra.voice_frames=%u\ntetra.voice_full=%u\ntetra.voice_dry=%u\ntetra.audio_blocks=%u\n", (unsigned)s.voice_frames,
 		(unsigned)s.voice_full, (unsigned)s.voice_dry, (unsigned)s.audio_blocks);
+	dl_text(t, "tetra.voice_bad=%u\ntetra.voice_fill=%u\ntetra.voice_cut=%u\n", (unsigned)s.voice_bad, (unsigned)s.voice_fill, (unsigned)s.voice_cut);
 	if (!ui_svc_tetra_view(&v)) {
 		return;
 	}

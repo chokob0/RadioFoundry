@@ -241,6 +241,8 @@ static void testReceiver(void)
 	CHECK(heard == 0, "another call's slot");
 	m.dl.on_slot(m.dl.res_ctx, 20, slot, NULL, false);
 	CHECK(heard == 2 && m.acelp.good_seen, "two frames a slot");
+	m.dl.on_slot(m.dl.res_ctx, 20, NULL, NULL, false);
+	CHECK(heard == 4 && m.voice_bad == 2 && m.acelp.good_seen, "a lost one is filled in");
 	tetra_rx_view(&m, &v);
 	CHECK(v.voice && v.playing, "the view");
 	tetra_dl_retune(&m.dl, false);

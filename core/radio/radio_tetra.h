@@ -45,6 +45,7 @@ typedef struct {
 	uint32_t stack_free;			// bytes of its task's stack never used
 	uint32_t crc_good, crc_bad;
 	uint32_t voice_frames, voice_full, voice_dry;	// decoded; found the audio queue full; the queue ran dry in a call
+	uint32_t voice_bad, voice_fill, voice_cut;	// frames made up, timeslots lost among them; holes heard within a call
 	uint32_t audio_blocks;
 	uint8_t err_deg;
 	bool locked, running;

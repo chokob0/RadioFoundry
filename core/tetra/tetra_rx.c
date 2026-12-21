@@ -58,14 +58,18 @@ static void on_res(void *ctx, const tetra_res_t *r)
 static void speak(tetra_rx_t *m, uint8_t um, const uint8_t slot[54], const uint8_t *sure, bool stolen, uint16_t *surv)
 {
 	uint8_t frame[2][TETRA_FRAME_BYTES];
-	bool bad[2];
+	bool bad[2] = { true, true };
 
 	if (um != m->voice_um || m->now - m->voice_ms > VOICE_GAP_MS)
 		tetra_acelp_reset(&m->acelp, m->acelp.tab);
 	m->voice_um = um;
 	m->voice_ms = m->now;
-	tetra_speech_decode(slot, stolen, sure, surv, frame, bad);
+	if (slot)
+		tetra_speech_decode(slot, stolen, sure, surv, frame, bad);
+	else
+		memset(frame, 0, sizeof frame);
 	for (unsigned i = 0; i < 2; i++) {
+		m->voice_bad += bad[i];
 		tetra_acelp_decode(&m->acelp, frame[i], bad[i], m->pcm);
 		m->on_pcm(m->pcm_ctx, m->pcm);
 	}

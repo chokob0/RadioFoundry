@@ -164,6 +164,13 @@ A filled image is for your own radio. Its hash on the About page is not the rele
 Frames with a wrong CRC carry the last good one on and fade. Work is a guess from a faster processor: a fifth of an
 84 MHz one at worst. On the HR_C7000's CK803S a frame takes about 3.3 ms, a tenth.
 
+A timeslot of the call that brings no speech (its burst not seen, both halves signaling, an access assignment with
+errors) is filled in: two bad frames, over which the decoder carries the sound on, three timeslots in a row at most
+(`tetra_dl.c`, `fill`). An access assignment with errors on the call's own timeslot is taken as the call's; the speech's
+CRC decides. Without this the 60 ms are missing in the queue to the speaker, which runs dry later in the call. The queue
+starts two audio blocks after it has two timeslots, since frame 18 brings none. The debug link's `tetra` section counts
+frames made up (`voice_bad`), timeslots filled (`voice_fill`) and holes heard within a call (`voice_cut`).
+
 ## Screens
 
 | Screen | Shows |

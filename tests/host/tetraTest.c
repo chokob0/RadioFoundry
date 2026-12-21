@@ -307,6 +307,64 @@ static void testLookalikes(void)
 	CHECK(dl.time_ok && dl.fn == 1 + (n - 1) / 4 && dl.tn == 1 + (n - 1) % 4, "slot %u/%u after %u", dl.fn, dl.tn, n);
 }
 
+static struct {
+	unsigned got, filled, wrong;
+} speech;
+
+static void on_speech(void *ctx, uint8_t um, const uint8_t slot[54], const uint8_t *sure, bool stolen)
+{
+	(void)ctx;
+	(void)sure;
+	(void)stolen;
+	speech.got += slot != NULL;
+	speech.filled += slot == NULL;
+	speech.wrong += um != MARKER;
+}
+
+// Calls on three timeslots, one listened to: each of its timeslots gives speech or a place to fill in, also one whose
+// burst is lost, whose access assignment has errors or that is all signaling. When the call leaves it, nothing more
+static void testFill(void)
+{
+	static tetra_dl_t dl;
+	unsigned due = 0, lost = 0, n = 0;
+	uint8_t none[124] = { 0 };
+
+	tetra_dl_init(&dl, NULL, NULL);
+	dl.on_slot = on_speech;
+	dl.only_um = MARKER;
+	memset(&speech, 0, sizeof speech);
+	ntx = 0;
+	for (; n < 280; n++) {
+		unsigned tn = n % 4 + 1, fn = n / 4 % 18 + 1;
+		uint8_t *b = tx + ntx;
+
+		if (tn == 1 || fn == 18) {
+			sync_burst(tn, fn, n / 72 + 1);
+			continue;
+		}
+		bool mine = tn == 2, ends = n >= 240;
+		unsigned what = mine && n > 8 && !ends ? n / 4 % 8 : 0;
+
+		if (what == 5)		// all of it signaling
+			normal_burst(NULL, none, none, 1u << 12 | MARKER << 6);
+		else
+			normal_burst(NULL, NULL, NULL, ends && mine ? 0u : 1u << 12 | (MARKER + tn - 2) << 6);
+		if (what == 3)		// no burst seen
+			for (unsigned i = 230; i < 282; i++)
+				b[i] = rnd() & 1u;
+		for (unsigned i = 0; what == 1 && i < 6; i++)
+			b[230 + 2 * i] ^= 1u;
+		due += mine && !ends;
+		lost += what == 3;
+	}
+	for (unsigned i = 0; i < ntx / 2; i++)
+		tetra_dl_rx(&dl, (uint8_t)(tx[2 * i] * 2 + tx[2 * i + 1]));
+	CHECK(!speech.wrong && speech.got + speech.filled == due, "%u timeslots, %u with speech, %u filled, %u another's", due,
+	      speech.got, speech.filled, speech.wrong);
+	CHECK(speech.filled == dl.filled && speech.filled >= lost && speech.filled <= due / 4 + 1, "%u filled", speech.filled);
+	CHECK(dl.time_ok, "in step");
+}
+
 int main(void)
 {
 	static tetra_fm_t fm;
@@ -326,6 +384,7 @@ int main(void)
 	testNoiseBlocks();
 	testLookalikes();
 	testSure();
+	testFill();
 	printf("tetraTest: %d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

@@ -338,14 +338,16 @@ void ui_tetra_open(void)
 		ui_push(SCR_TETRA_VOICE, 0);
 }
 
-// From the VFO's mode tile: the VFO's frequency, in the mode it was left in. False where it can't
+// From the VFO's mode tile: the VFO's frequency, in the mode it was left in, or the last cell where the setting says so
+// (a frequency can still be typed). False where it can't
 bool ui_tetra_from_vfo(uint32_t hz)
 {
 	tetra_view_t v;
 
 	if (!ui_svc_tetra_view(&v))
 		return false;
-	ui_svc_tetra_tune(hz);
+	if (!v.vfo_last)
+		ui_svc_tetra_tune(hz);
 	ui_tetra_open();
 	return true;
 }
@@ -704,10 +706,10 @@ const ui_scr_def_t ui_tetra_mem_screen = {
 
 // --- Searches: a network to stay on, or the list of them; direct mode: the memories or the band, round and round ---
 
-enum { S_GO, S_AUTO, S_BAND, S_LIST, S_CELLS };		// network; then a row a cell found
+enum { S_GO, S_AUTO, S_VFO, S_BAND, S_LIST, S_CELLS };		// network; then a row a cell found
 enum { S_MEMS = 10, S_BAND_SCAN, S_DIRECT_BAND };	// direct mode
 
-static const uint8_t net_rows[] = { S_GO, S_AUTO, S_BAND, S_LIST }, scan_rows[] = { S_MEMS, S_BAND_SCAN, S_DIRECT_BAND };
+static const uint8_t net_rows[] = { S_GO, S_AUTO, S_VFO, S_BAND, S_LIST }, scan_rows[] = { S_MEMS, S_BAND_SCAN, S_DIRECT_BAND };
 
 static uint8_t direct_mems(uint32_t hz[TETRA_MEMS])
 {
@@ -764,6 +766,10 @@ static void search_item(uint16_t i, ui_item_t *it)
 	case S_AUTO:
 		str_copy(it->label, sizeof it->label, TR(TETRA_VALUE_AUTO, "Automatic"));
 		sb_str(&b, v.search ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
+		break;
+	case S_VFO:
+		str_copy(it->label, sizeof it->label, TR(TETRA_ROW_FROM_VFO, "From the VFO"));
+		sb_str(&b, v.vfo_last ? TR(TETRA_VALUE_LAST_CELL, "Last cell") : TR(TETRA_VALUE_VFO_FREQ, "VFO freq."));
 		break;
 	case S_LIST:
 		str_copy(it->label, sizeof it->label, TR(TETRA_ROW_CELLS, "List the networks"));
@@ -825,6 +831,7 @@ static void search_select(uint16_t i, bool hold)
 	switch (v.direct ? scan_rows[i] : net_rows[i]) {
 	case S_GO: case S_BAND_SCAN: to_receiver(ui_svc_tetra_search(NULL, 0)); break;
 	case S_AUTO: ui_svc_tetra_search_auto(!v.search); break;
+	case S_VFO: ui_svc_tetra_vfo_last(!v.vfo_last); break;
 	case S_LIST:
 		if (v.listing)
 			ui_svc_tetra_search_stop();

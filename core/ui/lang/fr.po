@@ -6536,3 +6536,18 @@ msgstr "Disponible"
 msgctxt "TETRA_TITLE_INFO"
 msgid "TETRA info"
 msgstr "Info TETRA"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_ROW_FROM_VFO"
+msgid "From the VFO"
+msgstr "Depuis le VFO"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_LAST_CELL"
+msgid "Last cell"
+msgstr "Dernière cellule"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_VFO_FREQ"
+msgid "VFO freq."
+msgstr "Fréq. VFO"

@@ -55,6 +55,7 @@ typedef struct {
 	bool listing;			// ... all the networks, not one to stay on
 	uint8_t band;			// tetra_bands[]
 	bool search;			// looks for a cell by itself
+	bool vfo_last;			// opened from the VFO: stays on the last cell (the UI's setting, kept here)
 	uint8_t nb_n;
 	uint32_t nb_hz[TETRA_NB_MAX];
 	uint16_t nb_la[TETRA_NB_MAX];

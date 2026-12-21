@@ -2446,6 +2446,7 @@ static void sim_tetra_set(const char *what)
 		.mcc = 999, .mnc = 12, .la = 1021, .hz = 391012500, .main_hz = 391012500, .rssi_dbm = -78, .off_hz = -140,
 		.last_ssi = 10305, .last_party = 1002117, .last_ms = now_ms - 48000u, .nb_n = 4,
 		.nb_hz = { 390512500, 391262500, 392037500, 393487500 }, .nb_la = { 1022, 1023, 1024, 1025 } };
+	v->vfo_last = true;	// the setting's default: from the VFO on the last cell
 	if (strcmp(what, "call") == 0) {
 		v->state = TETRA_FOLLOWING;
 		v->follow = v->playing = true;
@@ -2546,6 +2547,7 @@ bool ui_svc_tetra_search(const uint32_t *hz, uint8_t n)
 void ui_svc_tetra_search_stop(void) { sim_tetra_view.scan = TETRA_SCAN_OFF; }
 void ui_svc_tetra_search_skip(void) { sim_tetra_view.scan = TETRA_SCAN_ROUND; }
 void ui_svc_tetra_search_auto(bool on) { sim_tetra_view.search = on; }
+void ui_svc_tetra_vfo_last(bool on) { sim_tetra_view.vfo_last = on; }
 bool ui_svc_tetra_band(uint8_t i) { return i < TETRA_BANDS; }
 void ui_svc_tetra_band_set(uint8_t i) { sim_tetra_view.band = i; }
 void ui_svc_tetra_cells(void) { sim_tetra_view.scan = TETRA_SCAN_DONE; }

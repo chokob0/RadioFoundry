@@ -34,6 +34,7 @@ it moves between cells as the network says. Under **OK > Search**:
 |---|---|
 | Search now | Looks again |
 | Automatic | On: searches when TETRA opens and when the network is lost |
+| From the VFO | Last cell: opening from the VFO goes to the last cell heard (or the last direct mode channel). VFO freq.: to the VFO's frequency. A frequency can be typed either way |
 | Band | The band to search |
 | List the networks | Every network in the band with its level; OK on one goes to it |
 

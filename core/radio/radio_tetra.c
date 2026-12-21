@@ -58,6 +58,7 @@ static struct {
 	uint32_t known[TETRA_SCAN_KNOWN];	// cells used, the latest first
 	uint8_t band;			// tetra_bands[]
 	bool by_hand;			// no search by itself
+	bool vfo_freq;			// from the VFO: on the VFO's frequency, not the last cell
 	uint8_t heard_n;
 	uint32_t heard[TETRA_HEARD_MAX];	// not marked, the latest first; HEARD_ENC
 } keep;
@@ -95,7 +96,7 @@ static void blob_fill(uint8_t *p, uint16_t len, void *ctx)
 
 	memset(p, 0, len);
 	p[0] = BLOB_VERSION;
-	p[1] = (uint8_t)(keep.direct | keep.filter << 1 | keep.individual << 2 | keep.by_hand << 3);
+	p[1] = (uint8_t)(keep.direct | keep.filter << 1 | keep.individual << 2 | keep.by_hand << 3 | keep.vfo_freq << 4);
 	h = h < TETRA_HEARD_MAX - n ? h : (uint8_t)(TETRA_HEARD_MAX - n);
 	p[2] = (uint8_t)(n + h);
 	p[3] = keep.band;
@@ -118,6 +119,7 @@ static void blob_parse(const uint8_t *p, uint16_t len, void *ctx)
 	keep.filter = (p[1] & 2u) != 0;
 	keep.individual = (p[1] & 4u) != 0;
 	keep.by_hand = (p[1] & 8u) != 0;
+	keep.vfo_freq = (p[1] & 16u) != 0;
 	keep.band = p[3] < TETRA_BANDS ? p[3] : 0;
 	keep.hz[0] = get32(p + 4);
 	keep.hz[1] = get32(p + 8);
@@ -515,6 +517,7 @@ bool ui_svc_tetra_view(tetra_view_t *v)
 		v->hz = keep.hz[keep.direct];
 		v->band = keep.band;
 		v->search = !keep.by_hand;
+		v->vfo_last = !keep.vfo_freq;
 		v->voice = tetra_tables_ok(tetra_tables_room());
 		return true;
 	}
@@ -529,6 +532,7 @@ bool ui_svc_tetra_view(tetra_view_t *v)
 		v->hz = mem->scan.hz;
 	v->band = keep.band;
 	v->search = !keep.by_hand;
+	v->vfo_last = !keep.vfo_freq;
 	xSemaphoreGive(lock);
 	return true;
 }
@@ -659,6 +663,12 @@ void ui_svc_tetra_search_auto(bool on)
 		mem->scan.again = on;
 		xSemaphoreGive(lock);
 	}
+}
+
+void ui_svc_tetra_vfo_last(bool on)
+{
+	keep.vfo_freq = !on;
+	unsaved = true;
 }
 
 // Which bands there are; the next search uses the one picked

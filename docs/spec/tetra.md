@@ -163,7 +163,8 @@ Frames with a wrong CRC carry the last good one on and fade. Work is a guess fro
 | PTT | "TETRA: receive only" |
 | Context key: info | Color code, area, carriers, level, offset, air interface encryption, neighbors. Direct mode: the repeater or gateway, the caller's network, carrier, level, offset |
 
-The mode, a frequency for each, the filter, the private calls choice and the marked groups are kept across power off
+An open TETRA screen is noted at power off only and opens again at start-up, which clears the note: a restart TETRA
+itself caused ends on the channel. The mode, a frequency for each, the filter, the private calls choice and the marked groups are kept across power off
 ([settings-store.md](settings-store.md) 2.2). With no mark left, the filter goes off. `tetra_rx_view` fills everything from the receiver's task; a board's part is
 `rx_wide_start` (`hal/hal_baseband.h`) with its scale and inverse; without `CONFIG_TETRA` the screens' calls are stubs.
 

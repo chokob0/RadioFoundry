@@ -2508,6 +2508,15 @@ static void sim_tetra_set(const char *what)
 	}
 }
 
+static bool sim_tetra_open, sim_tetra_resume;	// "reboot" with a TETRA screen open
+void ui_svc_tetra_run(bool on) { sim_tetra_open = on; }
+bool ui_svc_tetra_resume(void)
+{
+	bool r = sim_tetra_resume;
+
+	sim_tetra_resume = false;
+	return r;
+}
 bool ui_svc_tetra_view(tetra_view_t *v)
 {
 	if (sim_tetra_none)
@@ -3112,6 +3121,9 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	memset(&crash_sim, 0, sizeof crash_sim);
 	memset(&zs_sim, 0, sizeof zs_sim);
 	ptt_blocked = false;
+#if CONFIG_TETRA
+	sim_tetra_open = sim_tetra_resume = false;
+#endif
 	ui_app_init();
 	presses = 0;
 	advance(200);
@@ -4006,6 +4018,9 @@ static bool run_token(char *t, char *err, size_t len)
 	if (strcmp(t, "reboot") == 0) {		// power off and on: the screens start over, the settings stay
 		to_selected();	// the saved position is the selected channel's (radio-features.md 2.1)
 		view.scan = 0;
+#if CONFIG_TETRA
+		sim_tetra_resume = sim_tetra_open;
+#endif
 		ui_app_init();
 		advance(200);
 		return true;

@@ -25,6 +25,8 @@ On the command line: `tools/tetra_tables.py ETSI.zip --image IMAGE.bin -o FILLED
 The screen shows the network (country and network code), the carrier, how well it is received, the group talking and who,
 or why a call isn't heard. Digits type a frequency. The context key shows the cell. PTT does nothing there.
 
+Switched off with TETRA open, the radio starts in TETRA again, on the last cell. Back leads to the channel or VFO.
+
 ## Networks
 
 The radio looks for a network by itself: the cells it used last, then the whole band (about 25 seconds for 5 MHz). Then

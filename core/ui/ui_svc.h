@@ -263,6 +263,7 @@ bool ui_svc_position(ui_position_t *out);	// false: no GPS on this radio (or off
 // The TETRA receiver (core/tetra/tetra_rx.h): its view, false without one on this radio; group row i, false past the
 // end; a group's mark, false when it can't be kept; hear only marked groups
 void ui_svc_tetra_run(bool on);		// the receiver on while a TETRA screen is open
+bool ui_svc_tetra_resume(void);		// at start-up, once: TETRA was open at power off
 bool ui_svc_tetra_view(tetra_view_t *v);
 bool ui_svc_tetra_group(uint8_t i, tetra_heard_t *g);
 bool ui_svc_tetra_mark(uint32_t ssi, bool on);

@@ -153,6 +153,11 @@ static const flow_t flows[] = {
 	{ "TETRA: from the VFO on its frequency", "tetra:idle ok 6 up ok ok down ok 3 back back back back back back ok 4 up ok quick 4 back quick 4", "back", "screen=tetra hides=391.0125", 1, false },
 	{ "TETRA: from the VFO, once accepted", "ok 4 up ok quick 4 back quick 4", "back", "screen=tetra", 1, false },
 	{ "TETRA: the VFO's mode goes on to FM", "ok 4 up ok quick 4 back quick 4 4", "back", "screen=home mode=fm vfo=1", 1, false },
+	{ "TETRA: open at power off, open again", "tetra:idle ok 6 up ok", "reboot", "screen=tetra", 0, false },
+	{ "TETRA: from its options too", "tetra:idle ok 6 up ok ok down ok", "reboot", "screen=tetra", 0, false },
+	{ "TETRA: Back after it is Home", "tetra:idle ok 6 up ok reboot", "back", "screen=home", 1, false },
+	{ "TETRA: closed at power off, Home", "tetra:idle ok 6 up ok back back back", "reboot", "screen=home", 0, false },
+	{ "TETRA: open again, then PTT says why not", "tetra:idle ok 6 up ok reboot", "ptt", "screen=tetra toast=TETRA:_receive_only", 1, false },
 	{ "TETRA: no receiver, no page", "tetra:none", "ok 6 up ok", "screen=tetra hides=No_sound", 4, false },
 #endif
 #if CONFIG_SATELLITE_TLE

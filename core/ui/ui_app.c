@@ -2249,6 +2249,10 @@ void ui_app_init(void)
 #endif
 	recent_saved_ms = 0;
 	ui_svc_recent_load();	// the list from before power off (no ages)
+#if CONFIG_TETRA
+	tetra_open = false;
+	ui_st.tetra_resume = ui_svc_tetra_resume();
+#endif
 	ev_head = ev_tail = 0;
 	sp = 0;
 	stack[0].scr = SCR_HOME;
@@ -2972,6 +2976,11 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 		ui_st.vfo_tetra = false;
 		if (sp == 0 && view->vfo)
 			(void)ui_tetra_from_vfo(view->ch.rx_hz);
+	}
+	if (ui_st.tetra_resume) {
+		ui_st.tetra_resume = false;
+		if (sp == 0)
+			ui_tetra_resume();
 	}
 	bool tetra_now = false;
 	for (uint8_t i = 1; i <= sp; i++)

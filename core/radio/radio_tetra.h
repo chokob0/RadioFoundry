@@ -41,6 +41,7 @@ typedef struct {
 // off if it changed. Save and load take the storage lock and save writes flash: housekeeping or the power-off path
 void radio_tetra_load(void);
 void radio_tetra_save(void);
+void radio_tetra_power_off(void);	// the save at power off: an open TETRA screen opens again at start-up
 void radio_tetra_stats(radio_tetra_stats_t *st);
 
 #endif	// CONFIG_TETRA

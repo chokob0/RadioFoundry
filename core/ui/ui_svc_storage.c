@@ -1803,7 +1803,7 @@ void ui_svc_recent_flush(void)
 	if (ui_recent_unsaved())
 		recent_job(NULL);
 #if CONFIG_TETRA
-	radio_tetra_save();
+	radio_tetra_power_off();
 #endif
 }
 

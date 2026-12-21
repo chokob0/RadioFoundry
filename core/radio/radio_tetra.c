@@ -61,8 +61,11 @@ static struct {
 	bool vfo_freq;			// from the VFO: on the VFO's frequency, not the last cell
 	uint8_t heard_n;
 	uint32_t heard[TETRA_HEARD_MAX];	// not marked, the latest first; HEARD_ENC
+	bool open;			// a TETRA screen is open
+	bool resume;			// it was at the last power off: opened again at start-up (ui_svc_tetra_resume)
 } keep;
 static volatile bool unsaved;
+static bool at_off;			// saving at power off: only then does the blob say that it was open
 
 // The blob: version, flags, the count, the band; the two frequencies, the marked groups and the cells used, 32 bits
 // little endian. After the marked groups the ones only heard, up to 32 in all: bits 24 and 25 tell them and an
@@ -96,7 +99,8 @@ static void blob_fill(uint8_t *p, uint16_t len, void *ctx)
 
 	memset(p, 0, len);
 	p[0] = BLOB_VERSION;
-	p[1] = (uint8_t)(keep.direct | keep.filter << 1 | keep.individual << 2 | keep.by_hand << 3 | keep.vfo_freq << 4);
+	p[1] = (uint8_t)(keep.direct | keep.filter << 1 | keep.individual << 2 | keep.by_hand << 3 | keep.vfo_freq << 4 |
+			 (at_off && keep.open) << 5);
 	h = h < TETRA_HEARD_MAX - n ? h : (uint8_t)(TETRA_HEARD_MAX - n);
 	p[2] = (uint8_t)(n + h);
 	p[3] = keep.band;
@@ -120,6 +124,7 @@ static void blob_parse(const uint8_t *p, uint16_t len, void *ctx)
 	keep.individual = (p[1] & 4u) != 0;
 	keep.by_hand = (p[1] & 8u) != 0;
 	keep.vfo_freq = (p[1] & 16u) != 0;
+	keep.resume = (p[1] & 32u) != 0;
 	keep.band = p[3] < TETRA_BANDS ? p[3] : 0;
 	keep.hz[0] = get32(p + 4);
 	keep.hz[1] = get32(p + 8);
@@ -173,6 +178,15 @@ static void save_job(void *ctx)
 {
 	(void)ctx;
 	radio_tetra_save();
+}
+
+void radio_tetra_power_off(void)
+{
+	at_off = true;
+	unsaved = unsaved || keep.open;
+	radio_tetra_save();
+	at_off = false;
+	unsaved = unsaved || keep.open;		// still on after all: the next save takes it back
 }
 
 static void on_tune(void *ctx, uint32_t hz)
@@ -489,6 +503,7 @@ void ui_svc_tetra_run(bool on)
 {
 	tetra_rx_t *rx = on ? NULL : take();
 
+	keep.open = on;
 	if (rx != NULL) {
 		note_heard(rx);
 		xSemaphoreGive(lock);
@@ -496,6 +511,17 @@ void ui_svc_tetra_run(bool on)
 	radio_req_tetra(on);
 	if (!on && unsaved)
 		(void)storage_job_post(save_job, NULL);	// refused: at power off
+}
+
+// Once. The blob stops saying so right away: if TETRA is what made the radio restart, it starts on the channel next time
+bool ui_svc_tetra_resume(void)
+{
+	if (!keep.resume)
+		return false;
+	keep.resume = false;
+	unsaved = true;
+	(void)storage_job_post(save_job, NULL);
+	return true;
 }
 
 bool ui_svc_tetra_view(tetra_view_t *v)

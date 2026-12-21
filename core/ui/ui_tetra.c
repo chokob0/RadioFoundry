@@ -338,6 +338,13 @@ void ui_tetra_open(void)
 		ui_push(SCR_TETRA_VOICE, 0);
 }
 
+// Without the page about the tables: whoever left it open has seen it
+void ui_tetra_resume(void)
+{
+	ui_svc_tetra_run(true);
+	ui_push(SCR_TETRA, 0);
+}
+
 // From the VFO's mode tile: the VFO's frequency, in the mode it was left in, or the last cell where the setting says so
 // (a frequency can still be typed). False where it can't
 bool ui_tetra_from_vfo(uint32_t hz)

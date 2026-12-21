@@ -102,6 +102,7 @@ typedef struct {
 	char entry_digits[UI_ENTRY_MAX + 1];
 	const char *toast;		// one-line message over the hint row, NULL = none
 	uint8_t quick_focus;		// 0..8 = tiles 1..9
+	bool tetra_resume;		// TETRA was open at power off: the first tick opens it
 	bool vfo_tetra;			// Quick: TETRA picked after the VFO's last mode; it opens once Quick is left
 	bool quick_edit;		// the focused tile's value editor is open
 	uint8_t brightness;		// backlight percent chosen in quick settings

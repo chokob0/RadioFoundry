@@ -233,7 +233,8 @@ void tetra_follow_res(void *follow, const tetra_res_t *r)
 	go(f, hz, TETRA_FOLLOWING, true);
 }
 
-// The call to hear: the one being heard while it shows, else the first wanted one that does
+// The call to hear: the one being heard while it shows, else the first wanted one that does. Calls on other timeslots
+// wait a little: a pause or a hole in the reception is no reason to jump to them
 static void pick(tetra_follow_t *f)
 {
 	const tetra_call_t *c = call_of(f, f->play_um);
@@ -241,10 +242,20 @@ static void pick(tetra_follow_t *f)
 	if (f->play_um && tetra_follow_wants(f, c) && f->now - c->ms <= SHOWN_MS)
 		return;
 	f->play_um = 0;
+	c = call_of(f, f->held_um);
+	if (f->held_um && c && c->live && tetra_follow_wants(f, c)) {
+		if (f->now - c->ms <= SHOWN_MS) {
+			f->play_um = f->held_um;
+			return;
+		}
+		if (f->now - c->ms <= SEEN_MS)
+			return;
+	}
+	f->held_um = 0;
 	for (unsigned i = 0; i < TETRA_CALLS_MAX; i++) {
 		c = &f->call[i];
 		if (c->um && c->live && tetra_follow_wants(f, c) && f->now - c->ms <= SHOWN_MS) {
-			f->play_um = c->um;
+			f->play_um = f->held_um = c->um;
 			return;
 		}
 	}

@@ -426,7 +426,7 @@ static void traffic(tetra_dl_t *m, uint32_t s, uint8_t um, bool stolen)
 	uint8_t slot[54];
 
 	m->traffic++;
-	if (!m->on_slot)
+	if (!m->on_slot || (m->only_um && m->only_um != um))
 		return;
 	for (unsigned i = 0; i < 432; i++) {
 		uint32_t at = i < 216 ? s + 14 + i : s + 282 + i - 216;

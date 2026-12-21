@@ -6,6 +6,7 @@
 #include "tetra_speech.h"
 
 #define QUALITY_MS	1000u
+#define UM_NONE		0xFFu		// no usage marker: they have 6 bits
 #define PLAY_GAP_MS	800u		// network: a call heard stays on the screen over a gap (the follower gave it 400 ms)
 #define VOICE_GAP_MS	1000u		// a call silent this long starts afresh
 #define SHOWN_MS	2000u		// a network, or signaling encrypted whole, shows this long after it was last heard
@@ -221,6 +222,31 @@ static bool lately(uint32_t count, uint32_t *seen, uint32_t *ms, uint32_t now, b
 	return was && now - *ms < SHOWN_MS;
 }
 
+// A call for the screen: its traffic is on the carrier, or it is one to hear that is quiet between two talkers
+static bool showable(const tetra_follow_t *f, const tetra_call_t *c)
+{
+	return c->um && c->live && (tetra_follow_shows(f, c) || tetra_follow_wants(f, c));
+}
+
+// With calls on several timeslots the one shown stays until it is gone
+static void pick_shown(tetra_rx_t *m)
+{
+	const tetra_follow_t *f = &m->follow;
+	uint8_t first = 0;
+
+	for (unsigned i = 0; i < TETRA_CALLS_MAX; i++) {
+		const tetra_call_t *c = &f->call[i];
+
+		if (!showable(f, c))
+			continue;
+		if (c->um == m->show_um)
+			return;
+		if (!first)
+			first = c->um;
+	}
+	m->show_um = first;
+}
+
 void tetra_rx_tick(tetra_rx_t *m, uint32_t now_ms, int16_t rssi_dbm)
 {
 	const tetra_call_t *c = NULL;
@@ -242,6 +268,10 @@ void tetra_rx_tick(tetra_rx_t *m, uint32_t now_ms, int16_t rssi_dbm)
 		good = m->dl.crc_good;
 		bad = m->dl.crc_bad;
 		c = tetra_follow_playing(&m->follow);
+		if (c)
+			m->show_um = c->um;
+		pick_shown(m);
+		m->dl.only_um = c ? c->um : UM_NONE;	// the other timeslots' speech needn't be taken out
 	}
 	if (now_ms - m->win_ms >= QUALITY_MS) {
 		// The counters start again with a new cell
@@ -330,7 +360,7 @@ static void view_network(const tetra_rx_t *m, tetra_view_t *v)
 			continue;
 		v->calls++;
 		// Not heard, and why. One to hear that is quiet between two talkers isn't "not marked"
-		if (!m->ssi && !v->ssi && !v->individual && (tetra_follow_shows(f, c) || tetra_follow_wants(f, c))) {
+		if (!m->ssi && c->um == m->show_um && showable(f, c)) {
 			v->ssi = c->individual ? 0 : c->ssi;
 			v->party = c->individual ? 0 : c->party;
 			v->enc = c->enc;

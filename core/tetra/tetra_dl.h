@@ -78,6 +78,7 @@ typedef struct {
 	uint8_t sure[432];		// ... of the block being read; free as surv is
 	uint32_t aach[TETRA_AACH_SEEN];	// access assignments received without an error
 	uint8_t aach_at;
+	uint8_t only_um;		// on_slot only for this usage marker, 0: all
 	uint8_t seq[54];		// the cell's scrambling sequence
 	uint8_t bits[36];		// the block decoded
 	uint8_t frag[128];		// a fragmented TM-SDU so far

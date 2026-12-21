@@ -50,6 +50,7 @@ typedef struct {
 	uint32_t cand[TETRA_NB_MAX + 1];
 	int16_t cand_dbm[TETRA_NB_MAX];
 	int16_t cell_dbm;
+	uint8_t held_um;		// the last one heard, while its place is kept
 	uint8_t cand_n, cand_at, follow_um, weak;	// weak: two a bad window, less one a good one
 	bool poor;
 	uint8_t member_at, setup_at;

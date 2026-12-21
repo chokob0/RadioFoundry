@@ -140,18 +140,57 @@ static void testHole(void)
 	tetra_rx_filter(&m, true);
 	run(20, 1, 0, 0);
 	CHECK(!v.playing && v.last_ssi == 12001, "filtered: at once");
-	// Another call is there: no wait
+	// Another call is there: it waits for the hole to be the end
 	start();
 	run(1000, 1, 0, 0);
 	call(12001, 12, false, 0);
 	run(400, 1, 0, 1u << 12);
 	call(12002, 13, false, 0);
 	run(600, 1, 0, 1u << 13);
+	CHECK(v.playing && v.ssi == 12001, "not yet the other one");
+	run(800, 1, 0, 1u << 13);
 	CHECK(v.playing && v.ssi == 12002, "the other one");
 	run(1000, 1, 1, 0);
 	CHECK(v.quality < 100 && v.quality > 50, "quality halfway, %u", v.quality);
 	run(10000, 0, 1, 0);
 	CHECK(v.quality == 0, "and all the way down, %u", v.quality);
+}
+
+// Calls on several timeslots of the carrier at once, each with its pauses: the screen and the ear stay with one
+static void testSeveral(void)
+{
+	for (unsigned marked = 0; marked < 2; marked++) {
+		uint32_t rng = 1, um = 7u << 12, shown = 0;
+		unsigned changes = 0;
+
+		start();
+		if (marked) {				// another group is wanted: none of these is heard
+			tetra_rx_mark(&m, 1, true);
+			tetra_rx_filter(&m, true);
+		}
+		run(1000, 1, 0, 0);
+		for (unsigned i = 0; i < 3; i++)
+			call(12001 + i, (uint8_t)(12 + i), false, 100 + i);
+		// Each off the air 0.6 s now and then, for a minute
+		for (unsigned t = 0; t < 100; t++) {
+			rng = rng * 1103515245u + 12345u;
+			um = 7u << 12;
+			if (t % 2)
+				um &= ~(1u << (12 + (rng >> 16) % 3));
+			run(600, 1, 0, um);
+			CHECK(v.playing == !marked, "%u: heard %u", t, v.playing);
+			changes += shown && v.ssi != shown;
+			shown = v.ssi;
+		}
+		CHECK(!changes, "%s: another call %u times", marked ? "not marked" : "heard", changes);
+		// The one there goes: another takes its place, and keeps it when the first is back
+		um = 7u << 12 & ~(1u << (shown - 12001 + 12));
+		run(2000, 1, 0, um);
+		CHECK(v.ssi && v.ssi != shown && v.playing == !marked, "the next one");
+		shown = v.ssi;
+		run(2000, 1, 0, 7u << 12);
+		CHECK(v.ssi == shown, "and stays");
+	}
 }
 
 static void testPrivate(void)
@@ -216,6 +255,7 @@ int main(void)
 {
 	testCall();
 	testHole();
+	testSeveral();
 	testPrivate();
 	testAll();
 	testBefore();

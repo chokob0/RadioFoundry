@@ -100,6 +100,8 @@ static void testGroups(void)
 	CHECK(f.play_um == 40, "a call being heard is not cut by another");
 	on_air[A] &= ~(1ull << 40);
 	run(1000);
+	CHECK(f.play_um == 0, "its place is kept a moment");
+	run(400);
 	CHECK(f.play_um == 11, "then the other");
 	// The marker goes to a group that isn't wanted
 	call(300, 11, A, TETRA_D_SETUP, GROUP_VOICE, 7);

@@ -91,6 +91,7 @@ typedef struct {
 	uint32_t now, win_ms, good, bad;
 	uint8_t quality;
 	uint32_t ssi, party, call_ms, play_ms, last_ssi, last_party, last_ms;
+	uint8_t show_um;		// network: the call on the screen; the others wait for it to go
 	// Voice
 	tetra_pcm_fn on_pcm;
 	void *pcm_ctx;

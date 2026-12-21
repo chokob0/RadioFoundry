@@ -151,7 +151,7 @@ static void search(tetra_fm_t *m, uint32_t p)
 }
 
 // The first bit changes at 0 and 180 degrees, the second one at +-90
-static uint8_t dibit(uint32_t d)
+uint8_t tetra_fm_dibit(uint32_t d)
 {
 	static const uint8_t bits[4] = { 0, 1, 3, 2 };
 	unsigned q = d >> 30, from0 = (d >> 27) & 7u;	// eighths of a quadrant from where it begins
@@ -190,7 +190,7 @@ uint16_t tetra_fm_rx(tetra_fm_t *m, const int16_t *x, uint16_t n, uint8_t *out)
 			m->err += (mag(e[1]) >> 8) - (m->err >> 8);
 			// The eye is as open a little early as a little late at the right instant
 			m->tim += ((int32_t)(mag(e[0]) >> 8) - (int32_t)(mag(e[2]) >> 8) - m->tim) / 32;
-			out[no++] = dibit(d);
+			out[no++] = tetra_fm_dibit(d);
 			m->next += (int32_t)m->step + m->tim / 4096;
 			if (m->n < LOST_SYMS) {
 				m->n++;

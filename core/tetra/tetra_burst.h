@@ -27,7 +27,16 @@ typedef struct {
 	int16_t off_hz;			// the transmitter's carrier offset
 	uint32_t at;			// the timeslot's start, samples since tetra_burst_open (wraps)
 	uint8_t bits[64];		// the timeslot's 510 bits, most significant first: 34 of guard, then the burst
+	const uint8_t *soft;		// tetra_fm_dibit of each step from the burst's start on; NULL: none. Gone after fn
 } tetra_burst_t;
+
+#define TETRA_BURST_GUARD	34u	// bits before the burst
+
+// How sure the timeslot's bit pos is, 0 to 7
+static inline uint8_t tetra_burst_sure(const tetra_burst_t *b, unsigned pos)
+{
+	return b->soft ? TETRA_SURE(b->soft[(pos - TETRA_BURST_GUARD) >> 1], !(pos & 1u)) : 0u;
+}
 
 typedef void (*tetra_burst_fn)(void *ctx, const tetra_burst_t *b);
 
@@ -49,6 +58,7 @@ typedef struct {
 	bool pending;
 	uint8_t apart;			// samples between the instants compared
 	uint8_t steady;			// how many they are
+	uint8_t rot;			// the last burst's offset in quarter turns
 	uint16_t ph[TETRA_BURST_RING];	// 2^16 is a turn
 } tetra_burst_rx_t;
 

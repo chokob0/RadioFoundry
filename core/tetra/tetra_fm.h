@@ -56,6 +56,8 @@ bool tetra_fm_open(tetra_fm_t *m, uint32_t rate_hz, uint16_t counts_per_khz, con
 // How sure each bit of a dibit is, 0 to 7, by how far the step was from where that bit changes: the first bit's in bits 2
 // to 4 and the second one's in bits 5 to 7. A dibit without them (0) has both bits as sure as each other
 #define TETRA_SURE(dibit, first)	(((dibit) >> ((first) ? 2 : 5)) & 7u)
+// The dibit of a step d (2^32 a turn), with TETRA_SURE
+uint8_t tetra_fm_dibit(uint32_t d);
 // Samples in, dibits out (first bit of the pair in bit 1, TETRA_SURE); out holds n * 18000 / rate + 1. Returns how many
 uint16_t tetra_fm_rx(tetra_fm_t *m, const int16_t *x, uint16_t n, uint8_t *out);
 // Average distance of the steps from where they belong, degrees (a random input gives 22)

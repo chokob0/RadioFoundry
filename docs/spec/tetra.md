@@ -12,8 +12,8 @@ turned on. Message contents and positions are not read.
 |---|---|---|
 | `core/tetra/tetra_fm.c` | Symbols from an FM discriminator | 212 B |
 | `core/tetra/tetra_dl.c` | Trunked downlink: bursts, cell, time, clear signaling | 1104 B |
-| `core/tetra/tetra_burst.c` | Direct mode: single bursts from the discriminator | 1144 B |
-| `core/tetra/tetra_dmo.c` | Direct mode: channel, calls, clear signaling | 776 B |
+| `core/tetra/tetra_burst.c` | Direct mode: single bursts from the discriminator | 1148 B |
+| `core/tetra/tetra_dmo.c` | Direct mode: channel, calls, clear signaling | 1208 B |
 | `core/tetra/tetra_code.c` | Channel decoding both modes use | |
 | `core/tetra/tetra_follow.c` | Group filter, private calls, call following, roaming | 632 B |
 | `core/tetra/tetra_speech.c` | Speech channel: a traffic timeslot to two speech frames | (the parser's 368 B of survivors) |
@@ -85,13 +85,14 @@ repeater), about 200 traffic timeslots each, on a computer:
 | Signal to noise in 25 kHz | Result |
 |---|---|
 | 25 and 15 dB | As portapack-tetra, which works on I/Q |
-| 10 dB | Direct: 63 % of the timeslots (I/Q 98 %). The others 89 % or more |
+| 10 dB | Direct: 94 % of the timeslots (I/Q 98 %). The others 97 % or more. Soft decisions, and more errors taken in the training sequence where a burst is due |
 | 8 dB | Much worse than I/Q: a discriminator costs 2 to 3 dB |
 | Noise alone for 2 minutes, a network's recordings | No call |
 
 ## Following
 
-- **Groups**: up to 32, none means all. A call being heard isn't cut by another one.
+- **Groups**: up to 32, none means all. A call being heard isn't cut by another one: with several on the carrier's
+  timeslots, the others wait until it has been gone for 1.2 s. The screen stays with one call the same way.
 - **Private calls**: off at first. On, with no groups set, every clear one. With groups, only when one of its two radios
   has talked in one of them since they were set: the call itself names no group. The last 32 such radios are kept, in
   memory only. One announced before it has a channel (it rings first) is known as private from the announcement.

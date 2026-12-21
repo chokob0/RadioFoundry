@@ -180,6 +180,7 @@ static void on_slot(void *ctx, uint8_t um, const uint8_t slot[54], const uint8_t
 	unsigned errs = 0;
 
 	(void)ctx;
+	(void)sure;
 	if (um != 1 || half || got.slots >= n_spoken) {
 		got.wrong++;
 		return;

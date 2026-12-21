@@ -60,16 +60,18 @@ void tetra_dmo_init(tetra_dmo_t *m, tetra_slot_fn on_slot, void *ctx)
 }
 
 // n bits of the timeslot from pos on, descrambled
-static void bits(const tetra_burst_t *b, unsigned pos, unsigned n, const uint8_t *seq, unsigned from, uint8_t *out,
-		 unsigned to)
+static void bits(tetra_dmo_t *m, const tetra_burst_t *b, unsigned pos, unsigned n, const uint8_t *seq, unsigned from,
+		 uint8_t *out, unsigned to)
 {
-	for (unsigned i = 0; i < n; i++)
+	for (unsigned i = 0; i < n; i++) {
 		tetra_put(out, to + i, tetra_get(b->bits, pos + i) ^ tetra_get(seq, from + i));
+		m->sure[to + i] = tetra_burst_sure(b, pos + i);
+	}
 }
 
 static bool decode(tetra_dmo_t *m, const uint8_t *coded, unsigned n)
 {
-	bool ok = tetra_decode(coded, NULL, n, m->surv, m->pdu);
+	bool ok = tetra_decode(coded, m->sure, n, m->surv, m->pdu);
 
 	if (ok)
 		m->crc_good++;
@@ -201,7 +203,7 @@ static void sync(tetra_dmo_t *m, const tetra_burst_t *b)
 	unsigned type, slot, frame, frag;
 	bool link, relayed, fill;
 
-	bits(b, SCH_S, 120, m->seq0, 0, c, 0);
+	bits(m, b, SCH_S, 120, m->seq0, 0, c, 0);
 	if (!decode(m, c, 120))
 		return;
 	if (!(m->pdu[0] & 0x80u)) {		// the system code of a network
@@ -237,7 +239,7 @@ static void sync(tetra_dmo_t *m, const tetra_burst_t *b)
 	h.aie = (uint8_t)rd(&r, 2);
 	relayed = h.comm == COMM_REPEATER || h.comm == COMM_BOTH;
 
-	bits(b, BLOCK2, 216, m->seq0, 0, c, 0);
+	bits(m, b, BLOCK2, 216, m->seq0, 0, c, 0);
 	if (!decode(m, c, 216))
 		return;
 	set_time(m, slot, frame, relayed && !link);
@@ -300,11 +302,11 @@ static void normal(tetra_dmo_t *m, const tetra_burst_t *b, bool repeated)
 	if (stolen) {
 		bool half2 = !m->talking;
 
-		bits(b, BLOCK1, 216, m->seq, 0, c, 0);
+		bits(m, b, BLOCK1, 216, m->seq, 0, c, 0);
 		if (decode(m, c, 216))
 			half2 = data(m, 124);
 		if (half2 || !m->talking) {
-			bits(b, BLOCK2, 216, m->seq, 0, c, 0);
+			bits(m, b, BLOCK2, 216, m->seq, 0, c, 0);
 			if (decode(m, c, 216))
 				data(m, 124);
 			return;
@@ -313,8 +315,8 @@ static void normal(tetra_dmo_t *m, const tetra_burst_t *b, bool repeated)
 	// Through a repeater a traffic timeslot comes twice in a frame: the second only if the first was missed
 	if (m->talking && repeated && tn(m) == 4 && m->traffic_fn == fn(m))
 		return;
-	bits(b, BLOCK1, 216, m->seq, 0, c, 0);
-	bits(b, BLOCK2, 216, m->seq, 216, c, 216);
+	bits(m, b, BLOCK1, 216, m->seq, 0, c, 0);
+	bits(m, b, BLOCK2, 216, m->seq, 216, c, 216);
 	if (!m->talking) {
 		if (decode(m, c, 432))
 			data(m, 268);
@@ -323,7 +325,7 @@ static void normal(tetra_dmo_t *m, const tetra_burst_t *b, bool repeated)
 	m->traffic_fn = (uint8_t)fn(m);
 	m->traffic++;
 	if (m->on_slot)
-		m->on_slot(m->ctx, 1, c, NULL, stolen);
+		m->on_slot(m->ctx, 1, c, m->sure, stolen);
 }
 
 void tetra_dmo_rx(tetra_dmo_t *m, const tetra_burst_t *b, int32_t slots)

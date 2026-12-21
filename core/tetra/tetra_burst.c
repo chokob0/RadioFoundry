@@ -85,24 +85,26 @@ static uint32_t instant(const tetra_burst_rx_t *m, uint32_t base, int32_t t, int
 	return a > b ? a + b / 2 : b + a / 2;
 }
 
-// A training sequence that ends at symbol k of the decisions turned r quarter turns. Returns its bit errors, 99 none
-static unsigned train(const uint8_t *dibit, unsigned k, unsigned r, uint8_t *type)
+// A training sequence that ends at symbol k of the decisions turned r quarter turns. due: more errors are taken.
+// Returns its bit errors, 99 none
+static unsigned train(const uint8_t *dibit, unsigned k, unsigned r, bool due, uint8_t *type)
 {
 	static const uint8_t turn[4][4] = { { 0, 1, 2, 3 }, { 1, 3, 0, 2 }, { 3, 2, 1, 0 }, { 2, 0, 3, 1 } };
 	uint64_t sr = 0;
 	unsigned ey, en, ep;
 
 	for (unsigned i = k - 18; i <= k; i++)
-		sr = (sr << 2) | turn[r][dibit[i]];
+		sr = (sr << 2) | turn[r][dibit[i] & 3u];
 	ey = tetra_pop32((uint32_t)(sr ^ Y_TRAIN)) + tetra_pop32((uint32_t)((sr ^ Y_TRAIN) >> 32) & 0x3Fu);
 	en = tetra_pop32(((uint32_t)sr & 0x3FFFFFu) ^ N_TRAIN);
 	ep = tetra_pop32(((uint32_t)sr & 0x3FFFFFu) ^ P_TRAIN);
-	if (ey <= 4) {
+	if (ey <= (due ? 8u : 4u)) {
 		*type = TETRA_BURST_SYNC;
 		return ey;
 	}
 	*type = en <= ep ? TETRA_BURST_FULL : TETRA_BURST_HALVES;
-	return en <= 2 || ep <= 2 ? (en < ep ? en : ep) : 99;
+	en = en < ep ? en : ep;
+	return en <= (due ? 4u : 2u) ? en : 99;
 }
 
 // The burst of the timeslot that starts about sample at. False: none there
@@ -142,7 +144,7 @@ static bool take(tetra_burst_rx_t *m, uint32_t at, bool sync_only)
 		p = phase_at(m, base, t + (int32_t)(k * m->step));
 		d = p - last - (uint32_t)off;
 		last = p;
-		dibit[k] = (uint8_t)((d >> 30) == 0 ? 0 : (d >> 30) == 1 ? 1 : (d >> 30) == 2 ? 3 : 2);
+		dibit[k] = tetra_fm_dibit(d);
 		if (k >= MARGIN && k < MARGIN + SYMS)
 			err += mag((int32_t)(d & 0x3FFFFFFFu) - DEG45) / SYMS;
 	}
@@ -150,12 +152,16 @@ static bool take(tetra_burst_rx_t *m, uint32_t at, bool sync_only)
 	if (b.err_deg >= NOISE_DEG)
 		return false;
 	// An offset over 2250 Hz shows as quarter turns. Where it is expected first; elsewhere hardly any error is taken: 22
-	// bits turn up by chance in a burst's data
-	for (unsigned far = 0; far < 2 && errs == 99; far++)
-		for (unsigned k = far ? expect - MARGIN : expect - 1; k <= (far ? expect + MARGIN : expect + 1); k++)
-			for (unsigned r = 0; r < 4; r++) {
+	// bits turn up by chance in a burst's data. With nothing found, a weak one: on the very symbol and with the offset of
+	// the last one, more errors
+	for (unsigned pass = 0; pass < 3 && errs == 99; pass++) {
+		const bool far = pass == 1, due = pass == 2;
+		const unsigned slack = far ? MARGIN : due ? 0 : 1;
+
+		for (unsigned k = expect - slack; k <= expect + slack; k++)
+			for (unsigned r = due ? m->rot : 0; r <= (due ? m->rot : 3u); r++) {
 				uint8_t type;
-				unsigned e = train(dibit, k, r, &type);
+				unsigned e = train(dibit, k, r, due, &type);
 
 				if (e < errs && (!far || !e || type == TETRA_BURST_SYNC) &&
 				    (!sync_only || type == TETRA_BURST_SYNC)) {
@@ -165,20 +171,28 @@ static bool take(tetra_burst_rx_t *m, uint32_t at, bool sync_only)
 					b.type = type;
 				}
 			}
+	}
 	if (errs == 99)
 		return false;
 
 	memset(b.bits, 0, sizeof b.bits);
 	for (unsigned i = 0; i < SYMS; i++) {
 		static const uint8_t turn[4][4] = { { 0, 1, 2, 3 }, { 1, 3, 0, 2 }, { 3, 2, 1, 0 }, { 2, 0, 3, 1 } };
-		unsigned v = turn[rot][dibit[k_at + i - (TRAIN_LAST - FIRST)]], pos = FIRST + i;
+		uint8_t *s = &dibit[k_at + i - (TRAIN_LAST - FIRST)];
+		unsigned v = turn[rot][*s & 3u], pos = FIRST + i;
+
+		// A quarter turn, and what was the first bit's limit is the second one's
+		if (rot & 1u)
+			*s = (uint8_t)((*s & 3u) | TETRA_SURE(*s, false) << 2 | TETRA_SURE(*s, true) << 5);
 
 		b.bits[pos >> 2] |= (uint8_t)(v << (6u - 2u * (pos & 3u)));
 	}
+	b.soft = &dibit[k_at - (TRAIN_LAST - FIRST)];
 	t += ((int32_t)k_at - TRAIN_LAST) * (int32_t)m->step;
 	b.at = base + (uint32_t)((t + 0x8000) >> 16);
 	// Decisions turned forward: the carrier turned that much less
 	b.off_hz = (int16_t)(((int64_t)(int32_t)((uint32_t)off - ((uint32_t)rot << 30)) * (int32_t)TETRA_FM_SYM_RATE) >> 32);
+	m->rot = (uint8_t)rot;
 	m->bursts++;
 	m->idle = 0;
 	if (!m->locked) {

@@ -646,6 +646,23 @@ static void __attribute__((noinline)) tetra_section(dl_text_t *t)
 #endif
 }
 
+#if CONFIG_TETRA
+// Roaming: the cell's reselection parameters, its neighbors, the last measurement (Hz:dBm, the cell's level, the margin)
+static void __attribute__((noinline)) tetra_roam_section(dl_text_t *t)
+{
+	radio_tetra_roam_t r;
+
+	if (!radio_tetra_roam(&r))
+		return;
+	dl_text(t, "tetra.resel=0x%04X\ntetra.measures=%u\ntetra.moves=%u\ntetra.meas_cell=%d\ntetra.meas_db=%u\n",
+		r.resel, r.measures, r.moves, r.cell_dbm, r.db);
+	for (unsigned i = 0; i < r.nb_n; i++)
+		dl_text(t, "tetra.nb%u=%u\n", i, (unsigned)r.nb_hz[i]);
+	for (unsigned i = 0; i < r.meas_n; i++)
+		dl_text(t, "tetra.meas%u=%u:%d\n", i, (unsigned)r.meas_hz[i], r.meas_dbm[i]);
+}
+#endif
+
 static const char *const section_names[DL_VIEW_COUNT] = { DL_VIEW_TABLE(DL_VIEW_NAME) };
 #undef DL_VIEW_NAME
 
@@ -797,6 +814,9 @@ void debuglink_view_section(uint8_t section, const radio_view_t *v, dl_text_t *t
 		break;
 	case DL_VIEW_TETRA:
 		tetra_section(t);
+#if CONFIG_TETRA
+		tetra_roam_section(t);
+#endif
 		break;
 	case DL_VIEW_DMRIP:
 #if CONFIG_DEBUGLINK_DMRIP

@@ -58,6 +58,15 @@ void radio_tetra_load(void);
 void radio_tetra_save(void);
 void radio_tetra_power_off(void);	// the save at power off: an open TETRA screen opens again at start-up
 void radio_tetra_stats(radio_tetra_stats_t *st);
+// Roaming, for the debug link: the cell's reselection parameters (18.5.4), its neighbors, the last measurement of them
+typedef struct {
+	uint16_t resel, measures, moves;
+	int16_t cell_dbm;
+	uint8_t nb_n, meas_n, db;
+	uint32_t nb_hz[TETRA_NB_MAX], meas_hz[TETRA_NB_MAX];
+	int16_t meas_dbm[TETRA_NB_MAX];
+} radio_tetra_roam_t;
+bool radio_tetra_roam(radio_tetra_roam_t *r);
 
 #endif	// CONFIG_TETRA
 #endif

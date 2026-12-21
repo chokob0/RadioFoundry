@@ -674,6 +674,32 @@ bool ui_svc_tetra_view(tetra_view_t *v)
 	return true;
 }
 
+bool radio_tetra_roam(radio_tetra_roam_t *r)
+{
+	tetra_rx_t *rx = take();
+	const tetra_follow_t *f;
+
+	memset(r, 0, sizeof *r);
+	if (rx == NULL)
+		return false;
+	f = &rx->follow;
+	if (!rx->direct) {
+		r->resel = rx->dl.resel;
+		r->nb_n = rx->dl.nb_n < TETRA_NB_MAX ? rx->dl.nb_n : TETRA_NB_MAX;
+		for (unsigned i = 0; i < r->nb_n; i++)
+			r->nb_hz[i] = tetra_dl_hz(&rx->dl, rx->dl.nb[i].carrier, rx->dl.nb[i].band, rx->dl.nb[i].offset);
+	}
+	r->measures = f->measures;
+	r->moves = f->moves;
+	r->cell_dbm = f->meas_cell_dbm;
+	r->db = f->meas_db;
+	r->meas_n = f->meas_n;
+	memcpy(r->meas_hz, f->meas_hz, sizeof r->meas_hz);
+	memcpy(r->meas_dbm, f->meas_dbm, sizeof r->meas_dbm);
+	xSemaphoreGive(lock);
+	return true;
+}
+
 bool ui_svc_tetra_group(uint8_t i, tetra_heard_t *g)
 {
 	tetra_rx_t *rx = take();

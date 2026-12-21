@@ -307,10 +307,19 @@ static void measured(tetra_follow_t *f)
 		if (db < 2)
 			db = 2;
 	}
+	f->measures++;
+	f->meas_cell_dbm = f->cell_dbm;
+	f->meas_db = (uint8_t)db;
+	f->meas_n = f->cand_n < TETRA_NB_MAX ? f->cand_n : TETRA_NB_MAX;
+	for (unsigned i = 0; i < f->meas_n; i++) {
+		f->meas_hz[i] = f->cand[i];
+		f->meas_dbm[i] = f->cand_dbm[i];
+	}
 	if (f->cand_dbm[best] < f->cell_dbm + (int)db) {
 		go(f, f->cell_hz, TETRA_CAMPED, true);
 		return;
 	}
+	f->moves++;
 	to = f->cand[best];
 	f->cand[0] = to;
 	f->cand[1] = f->cell_hz;

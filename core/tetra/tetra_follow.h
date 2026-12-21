@@ -43,6 +43,12 @@ typedef struct {
 	bool private_calls;		// hear private calls too: every one, or with groups those of their members
 	tetra_call_t call[TETRA_CALLS_MAX];
 	uint8_t play_um;		// the call to hear: the traffic bursts with this usage marker; 0 none
+	// The neighbors' last measurement, for the debug link: their levels against this cell's and the margin wanted
+	uint16_t measures, moves;
+	int16_t meas_cell_dbm;
+	uint8_t meas_n, meas_db;
+	uint32_t meas_hz[TETRA_NB_MAX];
+	int16_t meas_dbm[TETRA_NB_MAX];
 
 	// Private from here on
 	uint32_t now, since, alive, left_ssi, left_ms, scan_ms, win_ms, burst_ms, bursts, good, bad;

@@ -47,6 +47,8 @@ typedef struct {
 	uint32_t voice_frames, voice_full, voice_dry;	// decoded; found the audio queue full; the queue ran dry in a call
 	uint32_t voice_bad, voice_fill, voice_cut;	// frames made up, timeslots lost among them; holes heard within a call
 	uint32_t audio_blocks;
+	uint32_t trail_n;			// timeslots of speech since it opened; the last ones (tetra_rx.h)
+	char trail[TETRA_TRAIL + 1];
 	uint8_t err_deg;
 	bool locked, running;
 } radio_tetra_stats_t;

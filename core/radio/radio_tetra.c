@@ -580,6 +580,12 @@ void radio_tetra_stats(radio_tetra_stats_t *out)
 	*out = st;
 	out->running = mem != NULL;
 	if (mem != NULL) {
+		uint32_t n = mem->rx.trail_n, k = n < TETRA_TRAIL ? n : TETRA_TRAIL;
+
+		for (uint32_t i = 0; i < k; i++)
+			out->trail[i] = mem->rx.trail[(n - k + i) % TETRA_TRAIL];
+		out->trail[k] = '\0';
+		out->trail_n = n;
 		out->voice_bad = mem->rx.voice_bad;
 		out->voice_fill = mem->rx.direct ? 0 : mem->rx.dl.filled;
 	}

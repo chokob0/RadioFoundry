@@ -8,7 +8,8 @@
 #define QUALITY_MS	1000u
 #define UM_NONE		0xFFu		// no usage marker: they have 6 bits
 #define PLAY_GAP_MS	800u		// network: a call heard stays on the screen over a gap (the follower gave it 400 ms)
-#define VOICE_GAP_MS	1000u		// a call silent this long starts afresh
+#define VOICE_GAP_MS	250u		// silent this long, someone else talks or starts again: afresh
+#define BAD_CARRY	4u		// speech frames in a row the sound is carried on over, 30 ms each
 #define SHOWN_MS	2000u		// a network, or signaling encrypted whole, shows this long after it was last heard
 
 static tetra_heard_t *entry(tetra_rx_t *m, uint32_t ssi)
@@ -54,23 +55,37 @@ static void on_res(void *ctx, const tetra_res_t *r)
 	}
 }
 
-// The two speech frames of a traffic timeslot
+static void trail(tetra_rx_t *m, char c) { m->trail[m->trail_n++ % TETRA_TRAIL] = c; }
+
+// The two speech frames of a traffic timeslot. Someone starting or ending to talk brings a few without speech. Before
+// the first good one nothing plays: sound carried on from the last to talk would be a scrap of it. And past BAD_CARRY
+// in a row the sound fades out within a frame instead of droning on
 static void speak(tetra_rx_t *m, uint8_t um, const uint8_t slot[54], const uint8_t *sure, bool stolen, uint16_t *surv)
 {
 	uint8_t frame[2][TETRA_FRAME_BYTES];
 	bool bad[2] = { true, true };
 
-	if (um != m->voice_um || m->now - m->voice_ms > VOICE_GAP_MS)
+	if (um != m->voice_um || m->now - m->voice_ms > VOICE_GAP_MS) {
 		tetra_acelp_reset(&m->acelp, m->acelp.tab);
+		m->bad_run = 0;
+		trail(m, ' ');
+	}
 	m->voice_um = um;
 	m->voice_ms = m->now;
 	if (slot)
 		tetra_speech_decode(slot, stolen, sure, surv, frame, bad);
 	else
 		memset(frame, 0, sizeof frame);
+	trail(m, !slot ? 'f' : stolen ? (bad[1] ? 'H' : 'h') : bad[1] ? 'x' : '.');
 	for (unsigned i = 0; i < 2; i++) {
 		m->voice_bad += bad[i];
+		if (bad[i] && !m->acelp.good_seen)
+			continue;
+		m->bad_run = !bad[i] ? 0 : m->bad_run < 0xFF ? m->bad_run + 1 : 0xFF;
 		tetra_acelp_decode(&m->acelp, frame[i], bad[i], m->pcm);
+		for (int k = 0; m->bad_run > BAD_CARRY && k < (int)TETRA_PCM_SAMPLES; k++)
+			m->pcm[k] = (int16_t)(m->bad_run > BAD_CARRY + 1u ? 0 :
+					      m->pcm[k] * ((int)TETRA_PCM_SAMPLES - k) / (int)TETRA_PCM_SAMPLES);
 		m->on_pcm(m->pcm_ctx, m->pcm);
 	}
 }

@@ -169,7 +169,9 @@ errors) is filled in: two bad frames, over which the decoder carries the sound o
 (`tetra_dl.c`, `fill`). An access assignment with errors on the call's own timeslot is taken as the call's; the speech's
 CRC decides. Without this the 60 ms are missing in the queue to the speaker, which runs dry later in the call. The queue
 starts two audio blocks after it has two timeslots, since frame 18 brings none. The debug link's `tetra` section counts
-frames made up (`voice_bad`), timeslots filled (`voice_fill`) and holes heard within a call (`voice_cut`).
+frames made up (`voice_bad`), timeslots filled (`voice_fill`) and holes heard within a call (`voice_cut`), and
+`trail` has a character a timeslot (`tetra_rx.h`). Speech frames without their bits before a turn's first good one don't
+play, and past four in a row the sound fades out.
 
 ## Screens
 

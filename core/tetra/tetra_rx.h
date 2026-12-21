@@ -10,6 +10,7 @@
 #include "tetra_follow.h"
 #include "tetra_acelp.h"
 
+#define TETRA_TRAIL	40u
 #define TETRA_HEARD_MAX	32
 
 typedef struct {
@@ -96,6 +97,9 @@ typedef struct {
 	tetra_pcm_fn on_pcm;
 	void *pcm_ctx;
 	uint8_t voice_um;
+	uint8_t bad_run;		// the last of them in a row
+	char trail[TETRA_TRAIL];	// for the debug link, a character a timeslot: . speech, h its first half signaling (H the
+	uint32_t trail_n;		// other with errors), x with errors, f filled in, a space before a turn
 	uint32_t voice_bad;		// speech frames without their bits: stolen, lost or with errors
 	uint32_t voice_ms;
 	tetra_acelp_t acelp;

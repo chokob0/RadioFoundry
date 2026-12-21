@@ -243,6 +243,14 @@ static void testReceiver(void)
 	CHECK(heard == 2 && m.acelp.good_seen, "two frames a slot");
 	m.dl.on_slot(m.dl.res_ctx, 20, NULL, NULL, false);
 	CHECK(heard == 4 && m.voice_bad == 2 && m.acelp.good_seen, "a lost one is filled in");
+	for (unsigned i = 0; i < 4; i++)
+		m.dl.on_slot(m.dl.res_ctx, 20, NULL, NULL, false);
+	CHECK(heard == 12 && !m.pcm[0] && !m.pcm[TETRA_PCM_SAMPLES - 1], "many in a row: silence, the queue goes on");
+	m.now += 300;
+	m.dl.on_slot(m.dl.res_ctx, 20, NULL, NULL, false);
+	CHECK(heard == 12, "a turn doesn't start with a scrap of the last");
+	m.dl.on_slot(m.dl.res_ctx, 20, slot, NULL, false);
+	CHECK(heard == 14 && !memcmp(m.trail, " .fffff f.", 10) && m.trail_n == 10, "then its speech");
 	tetra_rx_view(&m, &v);
 	CHECK(v.voice && v.playing, "the view");
 	tetra_dl_retune(&m.dl, false);

@@ -19,7 +19,7 @@
 #include "settings/settings.h"
 #include "storage/storage.h"
 
-#define RING		2048u	// samples, a power of two: 64 ms at 32 kHz
+#define RING		4096u	// samples, a power of two: 128 ms at 32 kHz; a call and a redraw together take their time
 #define BLOCK		128u	// samples a turn
 #define TICK_MS		20u
 #define PCM_RING	2048u	// speech at 8 kHz, a power of two: 256 ms
@@ -28,7 +28,7 @@
 #define STACK		6144u
 #define STACK_FILL	0x5AA5A55Au
 // The radio task's, below audio and the modem. Above input: where the keypad shares the display's bus, a key scan waiting
-// for it lends the UI the input task's priority for a whole redraw, 80 ms, and the tap's queue holds 64
+// for it lends the UI the input task's priority for a whole redraw, 80 ms
 #define TASK_PRIORITY	4
 #define HZ_START	390000000u
 
@@ -222,6 +222,8 @@ static void on_samples(const int16_t *s, uint16_t n, bool gap, void *ctx)
 static volatile uint32_t pcm_head, pcm_tail;
 static volatile bool streaming, stream_want;
 static bool primed, routed;
+static uint8_t quiet;			// blocks without sound
+#define ROUTE_BLOCKS	(500u * 8u / AUDIO_BLOCK_SAMPLES)	// the amplifier stays on over a hole this long
 static int16_t blk[AUDIO_BLOCK_SAMPLES];
 
 static void on_pcm(void *ctx, const int16_t pcm[TETRA_PCM_SAMPLES])
@@ -266,6 +268,12 @@ static void next_block(void)
 #if CONFIG_BEEP
 	on = beep_mix(blk) || on;
 #endif
+	if (on)
+		quiet = 0;
+	else if (routed && quiet < ROUTE_BLOCKS) {
+		quiet++;
+		on = true;
+	}
 	if (on != routed) {
 		routed = on;
 		if (board.audio->speaker_pcm != NULL)
@@ -573,22 +581,37 @@ bool ui_svc_tetra_group(uint8_t i, tetra_heard_t *g)
 	return ok;
 }
 
+static void note_marks(const tetra_rx_t *rx)
+{
+	keep.n = 0;
+	for (unsigned i = 0; i < TETRA_HEARD_MAX; i++)
+		if (rx->heard[i].ssi && rx->heard[i].mark)
+			keep.mark[keep.n++] = rx->heard[i].ssi;
+	keep.filter = rx->filter;		// off with the last mark
+	unsaved = true;
+}
+
 bool ui_svc_tetra_mark(uint32_t ssi, bool on)
 {
 	tetra_rx_t *rx = take();
 	bool ok = rx != NULL && tetra_rx_mark(rx, ssi, on);
 
-	if (ok) {
-		keep.n = 0;
-		for (unsigned i = 0; i < TETRA_HEARD_MAX; i++)
-			if (rx->heard[i].ssi && rx->heard[i].mark)
-				keep.mark[keep.n++] = rx->heard[i].ssi;
-		keep.filter = rx->filter;	// off with the last mark
-		unsaved = true;
-	}
+	if (ok)
+		note_marks(rx);
 	if (rx != NULL)
 		xSemaphoreGive(lock);
 	return ok;
+}
+
+void ui_svc_tetra_forget(uint32_t ssi)
+{
+	tetra_rx_t *rx = take();
+
+	if (rx == NULL)
+		return;
+	tetra_rx_forget(rx, ssi);
+	note_marks(rx);
+	xSemaphoreGive(lock);
 }
 
 void ui_svc_tetra_filter(bool on)

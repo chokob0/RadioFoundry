@@ -359,12 +359,13 @@ bool ui_tetra_from_vfo(uint32_t hz)
 	return true;
 }
 
-// --- The options: the mode, the filter, private calls; then the groups: marked ones, then the latest heard. Digits type one ---
+// --- The options: the mode, the filter, private calls; then the groups: marked ones, then the latest heard. Digits type one, as "Add group" does ---
 
-enum { G_MODE, G_SEARCH, G_MEMS, G_HEAR, G_PRIVATE, G_FIRST };	// the rows above the groups
+enum { G_MODE, G_SEARCH, G_MEMS, G_HEAR, G_PRIVATE, G_ADD, G_FIRST };	// the rows above the groups
 
 static char digits[8 + 1];
 static uint8_t ndigits;
+static bool adding;			// the entry is open, with no digit yet
 
 static uint16_t groups_count(void)
 {
@@ -403,6 +404,10 @@ static void groups_item(uint16_t i, ui_item_t *it)
 			str_copy(it->label, sizeof it->label, TR(TETRA_TITLE_MEMS, "Memories"));
 			return;
 		}
+		if (i == G_ADD) {
+			str_copy(it->label, sizeof it->label, TR(TETRA_ROW_ADD, "Add group"));
+			return;
+		}
 		if (i == G_PRIVATE) {
 			str_copy(it->label, sizeof it->label, TR(TETRA_LABEL_PRIVATE, "Private calls"));
 			sb_str(&b, !v.private_calls ? TR(VALUE_OFF, "Off") : v.filter ? TR(TETRA_VALUE_OF_GROUPS, "Of my groups") :
@@ -430,6 +435,16 @@ static void groups_item(uint16_t i, ui_item_t *it)
 	}
 }
 
+// The list is in order of marks: the focus goes with the group
+static void focus_group(uint32_t ssi)
+{
+	tetra_heard_t at;
+
+	for (uint8_t k = 0; k < TETRA_HEARD_MAX && ui_svc_tetra_group(k, &at); k++)
+		if (at.ssi == ssi)
+			ui_frame()->focus = (uint16_t)(k + G_FIRST);
+}
+
 static void groups_select(uint16_t i, bool hold)
 {
 	tetra_view_t v;
@@ -446,6 +461,8 @@ static void groups_select(uint16_t i, bool hold)
 	} else if (i == G_MEMS) {
 		ui_push(SCR_TETRA_MEMS, 0);
 		return;
+	} else if (i == G_ADD) {
+		adding = true;
 	} else if (i == G_PRIVATE) {
 		ui_svc_tetra_private(!v.private_calls);
 	} else if (i == G_HEAR) {
@@ -455,16 +472,19 @@ static void groups_select(uint16_t i, bool hold)
 			ui_svc_tetra_filter(!v.filter);
 	} else if (ui_svc_tetra_group((uint8_t)(i - G_FIRST), &g)) {
 		ui_svc_tetra_mark(g.ssi, !g.mark);
-		// The list is in order of marks: the focus stays on the group
-		for (uint8_t k = 0; k < TETRA_HEARD_MAX; k++) {
-			tetra_heard_t at;
-
-			if (!ui_svc_tetra_group(k, &at))
-				break;
-			if (at.ssi == g.ssi)
-				ui_frame()->focus = (uint16_t)(k + G_FIRST);
-		}
+		focus_group(g.ssi);
 	}
+	ui_dirty();
+}
+
+static void groups_context(uint16_t i)
+{
+	tetra_heard_t g;
+
+	if (i < G_FIRST || !ui_svc_tetra_group((uint8_t)(i - G_FIRST), &g))
+		return;
+	ui_svc_tetra_forget(g.ssi);
+	ui_toast(TR(OOK_TOAST_DELETED, "Deleted"));
 	ui_dirty();
 }
 
@@ -473,7 +493,7 @@ static const char *groups_body(void)
 	static char t[32];
 	sbuf_t b;
 
-	if (!ndigits)
+	if (!ndigits && !adding)
 		return NULL;
 	sb_init(&b, t, sizeof t);
 	sb_str(&b, TR(TETRA_LABEL_GROUP, "Group "));
@@ -490,14 +510,19 @@ static bool groups_key(const input_event_t *ev)
 		if (press && ndigits < 8) {
 			digits[ndigits++] = (char)('0' + (ev->action - ACT_DIGIT_0));
 			digits[ndigits] = '\0';
+			adding = true;
 			ui_dirty();
 		}
 		return true;
 	}
-	if (!ndigits || !press)
+	if (!adding || !press)
 		return false;
 	if (ev->action == ACT_BACK) {
-		digits[--ndigits] = '\0';
+		adding = ndigits > 1;		// with the last digit, or without any, the entry closes
+		if (ndigits)
+			digits[--ndigits] = '\0';
+	} else if (ev->action == ACT_SELECT && !ndigits) {
+		adding = false;
 	} else if (ev->action == ACT_SELECT) {
 		uint32_t ssi = 0;
 
@@ -507,24 +532,34 @@ static bool groups_key(const input_event_t *ev)
 			ui_toast(TR(TETRA_TOAST_RANGE, "1 to 16777215"));
 		else if (!ui_svc_tetra_mark(ssi, true))
 			ui_toast(TR(TETRA_TOAST_FULL, "The list is full"));
-		else
+		else {
 			ndigits = 0;
+			adding = false;
+			focus_group(ssi);
+		}
 		digits[ndigits] = '\0';
 	} else {
 		ndigits = 0;		// another key leaves the entry
+		digits[0] = '\0';
+		adding = false;
 		ui_dirty();
-		return false;
+		return ev->action == ACT_CONTEXT;	// not the focused group's removal
 	}
 	ui_dirty();
 	return true;
 }
 
-static void groups_enter(void) { ndigits = 0; }
+static void groups_enter(void)
+{
+	ndigits = 0;
+	digits[0] = '\0';
+	adding = false;
+}
 
 const ui_scr_def_t ui_tetra_groups_screen = {
 	.name = "tetra-groups", .flags = SF_LIST | SF_FIELD, .prefix = TRN(TETRA_TITLE_GROUPS, "TETRA options"),
-	.hint = TRN(TETRA_HINT_GROUPS, "OK mark  0-9 add  Back"),
-	.count = groups_count, .item = groups_item, .select = groups_select, .key = groups_key, .body = groups_body,
+	.hint = TRN(TETRA_HINT_GROUPS, "OK mark  # remove  Back"),
+	.count = groups_count, .item = groups_item, .select = groups_select, .context = groups_context, .key = groups_key, .body = groups_body,
 	.enter = groups_enter,
 };
 

@@ -124,6 +124,11 @@ static const flow_t flows[] = {
 #if CONFIG_TETRA
 	{ "TETRA opens", "tetra:idle", "ok 6 up ok", "screen=tetra hides=No_sound", 4, false },
 	{ "TETRA groups", "tetra:idle ok 6 up ok", "ok", "screen=tetra-groups", 1, false },
+	{ "TETRA: add a group from its row", "tetra:idle ok 6 up ok ok down down down down down", "ok 7 0 1 ok", "screen=tetra-groups shows=[x]_701", 5, false },
+	{ "TETRA: the entry left empty", "tetra:idle ok 6 up ok ok down down down down down ok", "back", "screen=tetra-groups hides=Group__", 1, false },
+	{ "TETRA: a group unmarked stays", "tetra:idle ok 6 up ok ok 7 0 1 ok", "ok", "screen=tetra-groups shows=[_]_701", 1, false },
+	{ "TETRA: a group removed", "tetra:idle ok 6 up ok ok 7 0 1 ok", "ctx", "screen=tetra-groups toast=Deleted hides=_701", 1, false },
+	{ "TETRA: # with a number half typed removes nothing", "tetra:idle ok 6 up ok ok 7 0 1 ok 8", "ctx", "screen=tetra-groups shows=701 hides=Group_8", 1, false },
 	{ "TETRA network", "tetra:idle ok 6 up ok", "ctx", "screen=tetra-info shows=Ready", 1, false },
 	{ "TETRA: a voice that is there opens nothing", "tetra:idle ok 6 up ok ctx", "ok", "screen=tetra-info", 1, false },
 	{ "TETRA without tables says why first", "tetra:novoice", "ok 6 up ok", "screen=tetra-voice shows=No_sound", 4, false },

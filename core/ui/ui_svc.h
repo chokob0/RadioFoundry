@@ -267,6 +267,7 @@ bool ui_svc_tetra_resume(void);		// at start-up, once: TETRA was open at power o
 bool ui_svc_tetra_view(tetra_view_t *v);
 bool ui_svc_tetra_group(uint8_t i, tetra_heard_t *g);
 bool ui_svc_tetra_mark(uint32_t ssi, bool on);
+void ui_svc_tetra_forget(uint32_t ssi);	// out of the list
 void ui_svc_tetra_filter(bool on);
 void ui_svc_tetra_private(bool on);	// private calls too
 void ui_svc_tetra_direct(bool on);	// direct mode, or the network

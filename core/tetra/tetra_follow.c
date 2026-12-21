@@ -5,6 +5,7 @@
 #include "tetra_follow.h"
 
 #define SHOWN_MS	400u		// traffic bursts of a call come every 57 ms: gone from this carrier
+#define SEEN_MS		1200u		// ... for the screen, that shouldn't blink at each hole in the reception
 #define CALL_MS		3000u		// a call is over this long after its marker last showed
 #define FOLLOW_MAX_MS	900000u		// back to the control carrier now and then, whatever the call does
 #define LEFT_MS		8000u		// a call just left is not followed again at once
@@ -118,7 +119,7 @@ bool tetra_follow_wants(const tetra_follow_t *f, const tetra_call_t *c)
 
 bool tetra_follow_shows(const tetra_follow_t *f, const tetra_call_t *c)
 {
-	return c->um && c->live && f->now - c->ms <= SHOWN_MS;
+	return c->um && c->live && f->now - c->ms <= SEEN_MS;
 }
 
 static bool same_hz(uint32_t a, uint32_t b) { return (a > b ? a - b : b - a) <= 3000u; }

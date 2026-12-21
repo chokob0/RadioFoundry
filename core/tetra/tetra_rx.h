@@ -19,7 +19,7 @@ typedef struct {
 	bool heard;			// since the start (else only marked)
 	bool mark;			// the filter lets it through
 	bool enc;			// its last call was encrypted
-	bool before;			// heard in an earlier session
+	bool before;			// in the list from an earlier session
 } tetra_heard_t;
 
 typedef struct {
@@ -90,7 +90,7 @@ typedef struct {
 	int16_t rssi;
 	uint32_t now, win_ms, good, bad;
 	uint8_t quality;
-	uint32_t ssi, party, call_ms, last_ssi, last_party, last_ms;
+	uint32_t ssi, party, call_ms, play_ms, last_ssi, last_party, last_ms;
 	// Voice
 	tetra_pcm_fn on_pcm;
 	void *pcm_ctx;
@@ -119,6 +119,7 @@ void tetra_rx_view(const tetra_rx_t *m, tetra_view_t *v);
 bool tetra_rx_group(const tetra_rx_t *m, uint8_t i, tetra_heard_t *g);
 // Marks or unmarks a group, heard or not; false when there is no room for another
 bool tetra_rx_mark(tetra_rx_t *m, uint32_t ssi, bool on);
+void tetra_rx_forget(tetra_rx_t *m, uint32_t ssi);	// out of the list, until it is heard again
 void tetra_rx_remember(tetra_rx_t *m, uint32_t ssi, bool enc);	// a group heard in an earlier session
 void tetra_rx_filter(tetra_rx_t *m, bool on);
 void tetra_rx_private(tetra_rx_t *m, bool on);

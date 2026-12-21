@@ -6340,6 +6340,11 @@ msgid "Memories"
 msgstr "存储"
 
 #: core/ui/ui_tetra.c
+msgctxt "TETRA_ROW_ADD"
+msgid "Add group"
+msgstr "添加组"
+
+#: core/ui/ui_tetra.c
 msgctxt "TETRA_LABEL_PRIVATE"
 msgid "Private calls"
 msgstr "单呼"
@@ -6396,8 +6401,8 @@ msgstr "TETRA 选项"
 
 #: core/ui/ui_tetra.c
 msgctxt "TETRA_HINT_GROUPS"
-msgid "OK mark  0-9 add  Back"
-msgstr "OK 标记  0-9 添加  返回"
+msgid "OK mark  # remove  Back"
+msgstr "OK标记  #删除  返回"
 
 #: core/ui/ui_tetra.c
 msgctxt "TETRA_HINT_MEMS"

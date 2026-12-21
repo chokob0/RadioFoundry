@@ -84,13 +84,13 @@ static void testAll(void)
 	call(12001, 12, false, 0);
 	run(400, 1, 0, 1u << 12);
 	CHECK(v.playing && v.ssi == 12001 && !v.filter, "a new group is heard");
-	run(1000, 1, 0, 0);
+	run(1400, 1, 0, 0);
 	CHECK(!v.playing && v.ssi == 12001 && v.held, "between two talkers");
 	run(5000, 1, 0, 0);
 	m.dl.on_res(m.dl.res_ctx, &r);
 	run(400, 1, 0, 1u << 13);
 	CHECK(!v.playing && v.ssi == 12002 && v.data && !v.held, "data");
-	run(1000, 1, 0, 0);
+	run(1400, 1, 0, 0);
 	CHECK(!v.ssi, "gone: nothing to say");
 }
 
@@ -114,6 +114,44 @@ static void testBefore(void)
 	CHECK(tetra_rx_group(&m, 1, &g) && g.heard, "gives its place to new ones");
 	for (uint8_t i = 0; tetra_rx_group(&m, i, &g); i++)
 		CHECK(g.ssi != 12001, "gone at %u", i);
+}
+
+// A hole in the reception of a call: the screen goes on showing it; a longer one, or a call no longer wanted, ends it
+static void testHole(void)
+{
+	start();
+	run(1000, 1, 0, 0);
+	call(12001, 12, false, 7);
+	run(400, 1, 0, 1u << 12);
+	uint32_t began = v.call_ms;
+
+	for (unsigned i = 0; i < 40; i++) {
+		run(20, 1, 0, 0);
+		CHECK(v.playing && v.ssi == 12001 && v.party == 7, "blinks at %u", i);
+	}
+	run(200, 1, 0, 1u << 12);
+	CHECK(v.playing && v.call_ms == began && !v.last_ssi, "the same call");
+	run(1400, 1, 0, 0);
+	CHECK(!v.playing && v.held && v.last_ssi == 12001, "over");
+	run(200, 1, 0, 1u << 12);
+	run(600, 1, 0, 0);
+	CHECK(v.playing, "in the hole");
+	tetra_rx_mark(&m, 1, true);
+	tetra_rx_filter(&m, true);
+	run(20, 1, 0, 0);
+	CHECK(!v.playing && v.last_ssi == 12001, "filtered: at once");
+	// Another call is there: no wait
+	start();
+	run(1000, 1, 0, 0);
+	call(12001, 12, false, 0);
+	run(400, 1, 0, 1u << 12);
+	call(12002, 13, false, 0);
+	run(600, 1, 0, 1u << 13);
+	CHECK(v.playing && v.ssi == 12002, "the other one");
+	run(1000, 1, 1, 0);
+	CHECK(v.quality < 100 && v.quality > 50, "quality halfway, %u", v.quality);
+	run(10000, 0, 1, 0);
+	CHECK(v.quality == 0, "and all the way down, %u", v.quality);
 }
 
 static void testPrivate(void)
@@ -151,7 +189,9 @@ static void testGroups(void)
 	run(400, 1, 0, 1u << 12);
 	CHECK(v.playing && v.ssi == 12001, "now played");
 	tetra_rx_mark(&m, 10201, false);
-	CHECK(tetra_rx_group(&m, 0, &g) && g.ssi == 12001 && !tetra_rx_group(&m, 1, &g), "typed and unmarked: gone");
+	CHECK(tetra_rx_group(&m, 1, &g) && g.ssi == 10201 && !g.mark, "typed and unmarked: still there");
+	tetra_rx_forget(&m, 10201);
+	CHECK(tetra_rx_group(&m, 0, &g) && g.ssi == 12001 && !tetra_rx_group(&m, 1, &g), "removed");
 	tetra_rx_mark(&m, 12001, false);
 	tetra_rx_view(&m, &v);
 	CHECK(!v.filter && !v.marks, "the last mark gone: every group");
@@ -175,6 +215,7 @@ static void testGroups(void)
 int main(void)
 {
 	testCall();
+	testHole();
 	testPrivate();
 	testAll();
 	testBefore();

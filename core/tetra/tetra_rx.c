@@ -6,6 +6,7 @@
 #include "tetra_speech.h"
 
 #define QUALITY_MS	1000u
+#define PLAY_GAP_MS	800u		// network: a call heard stays on the screen over a gap (the follower gave it 400 ms)
 #define VOICE_GAP_MS	1000u		// a call silent this long starts afresh
 #define SHOWN_MS	2000u		// a network, or signaling encrypted whole, shows this long after it was last heard
 
@@ -19,7 +20,7 @@ static tetra_heard_t *entry(tetra_rx_t *m, uint32_t ssi)
 		if (h->ssi == ssi)
 			return h;
 		// Room for a new one: a free entry, else the unmarked one quiet for longest
-		if (!h->mark && (!old || (old->ssi && (!h->ssi || (int32_t)(h->ms - old->ms) < 0))))
+		if (!h->mark && (!old || (old->ssi && (!h->ssi || (int32_t)(h->ms - old->ms) <= 0))))
 			old = h;
 	}
 	if (old) {
@@ -246,16 +247,26 @@ void tetra_rx_tick(tetra_rx_t *m, uint32_t now_ms, int16_t rssi_dbm)
 		// The counters start again with a new cell
 		uint32_t g = good - (good >= m->good ? m->good : 0), b = bad - (bad >= m->bad ? m->bad : 0);
 
-		m->quality = g + b ? (uint8_t)(g * 100 / (g + b)) : 0xFF;
+		uint8_t q = g + b ? (uint8_t)(g * 100 / (g + b)) : 0xFF, was = m->quality;
+
+		// Halfway to the new one, so that it doesn't jump each second
+		m->quality = q == 0xFF || was == 0xFF ? q : (uint8_t)((q + was + (q > was)) / 2);
 		m->good = good;
 		m->bad = bad;
 		m->win_ms = now_ms;
+	}
+	if (c) {
+		m->play_ms = now_ms;
+	} else if (m->ssi && !m->direct && now_ms - m->play_ms < PLAY_GAP_MS) {
+		direct = (tetra_call_t){ .ssi = m->ssi, .party = m->party, .individual = m->individual };
+		if (tetra_follow_wants(&m->follow, &direct))
+			return;			// a hole in the reception, most likely; not one the user no longer wants
 	}
 	if (m->ssi && (!c || c->ssi != m->ssi)) {
 		if (!m->individual) {
 			m->last_ssi = m->ssi;
 			m->last_party = m->party;
-			m->last_ms = now_ms;
+			m->last_ms = m->play_ms;
 		}
 		m->ssi = 0;
 	}
@@ -411,11 +422,17 @@ bool tetra_rx_mark(tetra_rx_t *m, uint32_t ssi, bool on)
 
 	if (!h)
 		return false;
-	h->mark = on;
-	if (!on && !h->heard && !h->before)
-		memset(h, 0, sizeof *h);	// typed, never heard
+	h->mark = on;			// without it, it stays in the list
 	apply(m);
 	return true;
+}
+
+void tetra_rx_forget(tetra_rx_t *m, uint32_t ssi)
+{
+	for (unsigned i = 0; i < TETRA_HEARD_MAX; i++)
+		if (ssi && m->heard[i].ssi == ssi)
+			memset(&m->heard[i], 0, sizeof m->heard[i]);
+	apply(m);
 }
 
 void tetra_rx_remember(tetra_rx_t *m, uint32_t ssi, bool enc)

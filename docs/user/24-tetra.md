@@ -57,5 +57,7 @@ The web Codeplug Editor has them too, on its **TETRA** tab: name, frequency, mod
 
 ## Groups and private calls
 
-The options list the groups heard, also from other days (dim until heard again). OK marks one; digits add one by number.
+The options list the groups heard, also from other days (dim until heard again). OK marks
+one, and it stays in the list when unmarked. **Add group**, or just digits, adds one by number, marked. The context key
+removes the one selected; it comes back when heard again.
 **Hear** chooses between all groups and the marked ones. Private calls are off until turned on.

@@ -29,6 +29,7 @@ static void go(tetra_follow_t *f, uint32_t hz, tetra_follow_state_t state, bool 
 	for (unsigned i = 0; i < TETRA_CALLS_MAX; i++)
 		f->call[i].live = false;
 	tetra_dl_retune(f->dl, same_cell);
+	f->dl->hz = hz;
 	f->bursts = f->dl->bursts;
 	f->good = f->dl->crc_good;
 	f->bad = f->dl->crc_bad;
@@ -213,8 +214,8 @@ void tetra_follow_res(void *follow, const tetra_res_t *r)
 		}
 	if (r->party)
 		c->party = r->party;
-	if (r->enc)
-		c->enc = true;
+	if (r->enc && !r->dec)
+		c->enc = true;		// not decrypted: its traffic can't be heard
 	if (r->pdu == TETRA_D_SETUP) {
 		service(c, r->service);
 	} else if (r->pdu == TETRA_D_CONNECT) {

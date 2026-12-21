@@ -138,7 +138,7 @@ TESTS   += nxdnTest nxdnEngineTest m17EngineTest pocsagTest tetraScanTest tetraT
 # POCSAG paging (core/pocsag): the code words, pages both ways through the soft modem on a made-up provider
 TETRA_RX = $(CORE)/tetra/tetra_rx.c $(CORE)/tetra/tetra_scan.c $(CORE)/tetra/tetra_mem.c $(CORE)/tetra/tetra_speech.c $(CORE)/tetra/tetra_acelp.c $(CORE)/tetra/tetra_tables.c
 TETRA = $(CORE)/tetra/tetra_fm.c $(CORE)/tetra/tetra_code.c $(CORE)/tetra/tetra_dl.c \
-	$(CORE)/tetra/tetra_burst.c $(CORE)/tetra/tetra_dmo.c
+	$(CORE)/tetra/tetra_burst.c $(CORE)/tetra/tetra_dmo.c $(CORE)/tetra/tetra_tea.c
 tetraTest: tetraTest.c tetraSignal.h $(TETRA) $(CORE)/tetra/tetra_fm.h $(CORE)/tetra/tetra_dl.h
 	$(CC) $(CFLAGS) -Wshadow -o $@ tetraTest.c $(TETRA) -lm
 

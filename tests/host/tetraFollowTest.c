@@ -153,6 +153,11 @@ static void testFollow(void)
 		tetra_follow_res(&f, &r);
 		run(400);
 		CHECK(f.play_um == 0 && tuned == HZ(A), "air interface encryption: shown only");
+		r = (tetra_res_t){ .ssi = 101, .usage_marker = 23, .addr_type = 6, .enc = 2, .dec = true, .pdu = TETRA_PDU_NONE };
+		on_air[A] = 1ull << 23;
+		tetra_follow_res(&f, &r);
+		run(400);
+		CHECK(f.play_um == 23 && tuned == HZ(A), "decrypted with the key: heard");
 	}
 }
 

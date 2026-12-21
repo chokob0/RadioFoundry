@@ -110,3 +110,10 @@ void tetra_speech_decode(const uint8_t slot[TETRA_SLOT_BYTES], bool stolen, cons
 	}
 	bad[0] = bad[0] || bad[1];
 }
+
+void tetra_speech_decrypt(uint8_t frame[2][TETRA_FRAME_BYTES], bool stolen, const uint8_t ks[TETRA_SLOT_BYTES])
+{
+	for (unsigned f = stolen ? 1u : 0u; f < 2; f++)
+		for (unsigned i = 0, k = stolen ? 216u : f * 137u; i < 137; i++, k++)
+			frame[f][i >> 3] ^= (uint8_t)(((ks[k >> 3] >> (7u - (k & 7u))) & 1u) << (7u - (i & 7u)));
+}

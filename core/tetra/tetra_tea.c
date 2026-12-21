@@ -355,3 +355,13 @@ uint32_t tetra_ssi(const uint8_t c[TETRA_ESI_BYTES], uint32_t esi)
 	add3(v, c, 0, 3, 6);
 	return word3(v);
 }
+
+void tetra_key_set(tetra_key_t *k, tetra_tea_t alg, const uint8_t *ck)
+{
+	memset(k, 0, sizeof *k);
+	if (!ck || alg < TETRA_TEA1 || alg > TETRA_TEA3)
+		return;
+	k->alg = alg;
+	memcpy(k->ck, ck, TETRA_KEY_BYTES);
+	tetra_esi_key(ck, k->esi);
+}

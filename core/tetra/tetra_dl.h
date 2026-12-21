@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // TETRA trunked downlink (TMO, EN 300 392-2): bursts, the cell's identity and time, and the clear signalling that says
-// which group talks on which timeslot. Receive only. Nothing is decrypted: an encrypted PDU gives only the address
-// the standard leaves in clear. Message contents (SDS) are not read.
+// which group talks on which timeslot. Receive only. With the cell's key put in (EN 300 392-7: SCK or CCK), encrypted
+// signaling is read as clear and the traffic's key stream is given; without it an encrypted PDU gives only its
+// encrypted address. Message contents (SDS) are not read.
 //
 // Ported from portapack-tetra (pyopower), checked there against tetra-kit; the (30,14) Reed-Muller decoder follows
 // tetra-kit's (GPL-3.0).
@@ -10,9 +11,11 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "tetra_tea.h"
 
 #define TETRA_NB_MAX	7		// neighbor cells in a D-NWRK-BROADCAST
 #define TETRA_AACH_SEEN	8
+#define TETRA_KEY_BAD	12u
 #define TETRA_HIST_BITS	1024u		// a power of two, more than a burst and the next one's training
 
 // CMCE PDUs (14.7.1) a resource may carry
@@ -28,6 +31,7 @@ typedef struct {
 	uint8_t addr_type;		// 6: ssi comes with usage_marker
 	uint8_t usage_marker;		// ties a traffic timeslot (its AACH) to ssi
 	uint8_t enc;			// air interface encryption, 0 clear
+	bool dec;			// enc, and decrypted with the key: ssi is the true address and the rest was read
 	uint8_t timeslots;		// allocated, bit 3 is timeslot 1
 	uint8_t pdu;			// TETRA_D_xxx
 	uint8_t service;		// D-SETUP: basic service; bit 4 end-to-end encryption
@@ -43,13 +47,17 @@ typedef struct {
 
 typedef void (*tetra_res_fn)(void *ctx, const tetra_res_t *r);
 // A traffic timeslot: 432 bits, descrambled, most significant first. stolen: its first half was signaling.
-// sure: how sure each bit is (tetra_code.h), or NULL. slot NULL: one of the call's was lost, to be filled in
+// sure: how sure each bit is (tetra_code.h), or NULL. slot NULL: one of the call's was lost, to be filled in.
+// While it runs, slot_ks is the timeslot's key stream when the call is encrypted and the key is there, else NULL
 typedef void (*tetra_slot_fn)(void *ctx, uint8_t usage_marker, const uint8_t slot[54], const uint8_t *sure, bool stolen);
 
 typedef struct {
 	tetra_res_fn on_res;
 	void *res_ctx;
 	tetra_slot_fn on_slot;		// NULL at first: set it after tetra_dl_init, with res_ctx for its context
+	const tetra_key_t *key;		// NULL at first, as on_slot; kept by tetra_dl_retune
+	uint32_t hz;			// the carrier received, for the key: 0 the main one. Cleared by tetra_dl_retune
+	const uint8_t *slot_ks;
 	// Cell. valid: the BSCH was read; sysinfo: main_hz and la too
 	bool valid, sysinfo;
 	uint16_t mcc, mnc, la, services;
@@ -59,6 +67,9 @@ typedef struct {
 	uint8_t nb_n;
 	tetra_nb_t nb[TETRA_NB_MAX];
 	uint16_t resel;			// cell reselection parameters (18.5.4), 0 not sent
+	uint16_t main_cn;		// main carrier's number, with sysinfo
+	bool hyper_ok;			// hn known: SYSINFO sent it
+	uint16_t hn;			// hyperframe, counted on from SYSINFO's
 	// Time of the burst being received, with time_ok
 	bool time_ok;
 	uint8_t tn, fn, mn;
@@ -68,12 +79,21 @@ typedef struct {
 	// Counters
 	uint32_t bursts, traffic, crc_good, crc_bad, resources, bsch;
 	uint32_t filled;		// timeslots of only_um's call that didn't come
+	uint32_t decrypted;		// encrypted PDUs read with the key
+	uint8_t key_bad;		// how far what it decrypts is from TM-SDUs
+	bool key_wrong;			// it got to TETRA_KEY_BAD: not the cell's key, until it is back to 0
 
 	// Private from here on
 	uint64_t sr;
 	uint32_t w, since, pending;
-	uint8_t pend_type, pend_tn, pend_fn, missed, sb_count;
+	uint8_t pend_type, pend_tn, pend_fn, pend_mn, missed, sb_count;
+	uint16_t pend_hn;
 	bool synced, have_pend, second_stolen, frag_on;
+	uint8_t ks_state;		// the pending timeslot's key stream: 0 not made, 1 ks_len bytes of it made, 2 can't be
+	uint8_t ks_len;
+	uint16_t ks_base;		// the block's first in it: 216 a second half slot
+	uint32_t um_enc[2];		// bit n: usage marker n's call is encrypted on the air
+	uint8_t ks[TETRA_KS_BYTES];
 	uint8_t hist[TETRA_HIST_BITS / 8];
 	uint8_t hist_sure[TETRA_HIST_BITS / 2];	// how sure each of them is, half a byte a bit
 	uint8_t sure[432];		// ... of the block being read; free as surv is

@@ -5,8 +5,9 @@
 Status: runs on the boards with the HR_C7000 wide tap ([the matrix](../feature-matrix.md); [On the wide tap](#on-the-wide-tap)), behind `CONFIG_TETRA`, on by default there only. No other board
 feeds it samples (the screens say "Not on this radio"). Receive only. Voice needs ETSI's tables, which are not in this repository nor in any image it publishes ([Voice](#voice)).
 
-Nothing is decrypted: encrypted calls are shown, never followed or played. Private (individual) calls are off until
-turned on. Message contents and positions are not read.
+Encrypted calls are shown, never followed or played, unless the network's key is put in ([Air interface
+encryption](#air-interface-encryption)). Private (individual) calls are off until turned on. Message contents and
+positions are not read.
 
 | File | Does | State (Arm) |
 |---|---|---|
@@ -15,7 +16,7 @@ turned on. Message contents and positions are not read.
 | `core/tetra/tetra_burst.c` | Direct mode: single bursts from the discriminator | 1148 B |
 | `core/tetra/tetra_dmo.c` | Direct mode: channel, calls, clear signaling | 1208 B |
 | `core/tetra/tetra_code.c` | Channel decoding both modes use | |
-| `core/tetra/tetra_tea.c` | TEA1, TEA2, TEA3 key streams and the mixing of a key the user has (TB5, TB6). Not used by the receiver yet | |
+| `core/tetra/tetra_tea.c` | TEA1, TEA2, TEA3 key streams, the mixing of a key the user has (TB5, TB6), the encrypted addresses (TA61) | |
 | `core/tetra/tetra_follow.c` | Group filter, private calls, call following, roaming | 632 B |
 | `core/tetra/tetra_speech.c` | Speech channel: a traffic timeslot to two speech frames | (the parser's 368 B of survivors) |
 | `core/tetra/tetra_acelp.c` | Speech decoder, 137 bits to 240 samples | 528 B |
@@ -25,6 +26,27 @@ turned on. Message contents and positions are not read.
 | `core/ui/ui_tetra.c` | Tools > TETRA (`CONFIG_TETRA`) | |
 
 Together about 20 KB of flash, 9 KB for the codebooks and 4 KB for the screens (C-SKY).
+
+## Air interface encryption
+
+A network's, with a key the user has: the cell's static cipher key (class 2) or common cipher key (class 3), and which
+of TEA1, TEA2 and TEA3 the network uses (EN 300 392-7). Nothing here finds a key. Not yet in the screens or the CPS:
+`tetra_rx_key` takes it. Direct mode's (EN 300 396-6) is not there yet.
+
+| | |
+|---|---|
+| Key stream | A new one for each timeslot: the key changed by TB5 for the carrier, location area and color code; the timeslot, frame, multiframe and hyperframe as the initial value. Only as many bits as are used |
+| Hyperframe | From SYSINFO, counted on at each multiframe 60. Until the first SYSINFO with it, nothing is decrypted |
+| Signaling | MAC-RESOURCE from after its channel allocation flag, MAC-FRAG whole, MAC-END from after its flag, but the fill bits; the key stream starts again with each TM-SDU, at bit 216 in a second half slot (6.4.2.2) |
+| Addresses | An encrypted PDU's SSI is its ESI: TA61 with the same key gives it back, for the group filter and the screen |
+| Speech | Encrypted before the channel coding: the two frames take KSS 0 to 273, B1 of the first first; the second alone takes 216 to 352 when the first half slot is stolen. A call's traffic is encrypted when the PDU that gave its usage marker was |
+| The wrong key | Seen in what it decrypts: an MLE protocol discriminator or a CMCE PDU there isn't. After about 20 such PDUs the key is taken as not the cell's (the view's `key_bad`), and the receiver goes on as without one until what it decrypts makes sense again for a while |
+| Cost | About 1000 rounds of the cipher for a whole timeslot, 650 for speech |
+
+Checked on a computer (tetraTest, tetraVoiceTest, tetraTeaTest): the ciphers and TA61 as TETRA_crypto's on 20 000
+keys and its vectors; a made-up encrypted cell with each of the three ciphers, its signaling, fragments, addresses
+and key streams, and with no key, the wrong cipher and a key a bit off. No encrypted network has been received yet:
+the order of the speech bits under the key stream is the standard's as read here, not yet checked against one.
 
 ## What a radio has to give
 

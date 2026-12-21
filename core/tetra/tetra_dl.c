@@ -218,6 +218,32 @@ static void sdu(tetra_dl_t *m, tetra_res_t *r, const uint8_t *b, unsigned q, uns
 	}
 }
 
+// A decrypted TM-SDU with an MLE protocol discriminator there isn't (18.5.21) was decrypted with the wrong key, or the
+// wrong time; so is a CMCE PDU type there isn't (14.7.1): of those that come out at random, nearly one in two. Advanced
+// link PDUs say nothing
+static void judge(tetra_dl_t *m, const uint8_t *b, unsigned q, unsigned end)
+{
+	unsigned llc, pd;
+
+	if (q + 4 > end)
+		return;
+	llc = tetra_val(b, q, 4);
+	if (llc > 7)
+		return;
+	q += 4 + ((llc & 3u) == 0 ? 2u : (llc & 3u) == 1 ? 1u : 0u);
+	if (q + 3 > end)
+		return;
+	pd = tetra_val(b, q, 3);
+	if (pd == 0 || pd == 3 || pd == 7 || (pd == 2 && q + 8 <= end && tetra_val(b, q + 3, 5) - 17u < 14u))
+		m->key_bad = (uint8_t)(m->key_bad + 4u > 16u ? 16u : m->key_bad + 4u);	// or a CMCE PDU there isn't
+	else if (m->key_bad)
+		m->key_bad--;
+	if (m->key_bad >= TETRA_KEY_BAD)
+		m->key_wrong = true;
+	else if (!m->key_bad)
+		m->key_wrong = false;
+}
+
 static void frag_add(tetra_dl_t *m, unsigned from, unsigned to)
 {
 	for (; from < to; from++) {
@@ -229,8 +255,55 @@ static void frag_add(tetra_dl_t *m, unsigned from, unsigned to)
 	}
 }
 
+// The pending timeslot's key stream (EN 300 392-7 6.3): the key changed by TB5 for this carrier, location area and color
+// code, the timeslot's time as its initial value; up to bit upto, made again from the start if it goes on further. False:
+// no key, or the hyperframe not known yet
+static bool keystream(tetra_dl_t *m, unsigned upto)
+{
+	static const int16_t off[4] = { 0, 6250, -6250, 12500 };
+	const tetra_key_t *k = m->key;
+	uint8_t eck[TETRA_KEY_BYTES];
+	unsigned cn = m->main_cn;
+
+	unsigned n = upto > 432u ? TETRA_KS_BYTES : (upto + 7u) / 8u;
+
+	if (m->ks_state == 2 || (m->ks_state == 1 && n <= m->ks_len))
+		return m->ks_state == 1;
+	m->ks_state = 2;
+	if (!k || k->alg == TETRA_TEA_NONE || !m->hyper_ok || !m->sysinfo || !m->pend_tn)
+		return false;
+	if (m->hz && m->band) {
+		int32_t d = (int32_t)(m->hz - m->band * 100000000u) - off[m->offset & 3u];
+
+		if (d < 0)
+			return false;
+		cn = (unsigned)((d + 12500) / 25000);
+	}
+	tetra_tb5(k->ck, cn, m->la, m->cc, eck);
+	if (!tetra_tea(k->alg, eck, tetra_tea_iv(m->pend_tn, m->pend_fn, m->pend_mn, m->pend_hn), m->ks, n))
+		return false;
+	m->ks_state = 1;
+	m->ks_len = (uint8_t)n;
+	return true;
+}
+
+// Bits from to to of the block decoded, with the key stream from its start on: each TM-SDU starts it again (6.4.2.2)
+static void decrypt(tetra_dl_t *m, unsigned from, unsigned to)
+{
+	for (unsigned i = 0, k = m->ks_base; from + i < to && k < 432; i++, k++)
+		tetra_put(m->bits, from + i, tetra_get(m->bits, from + i) ^ tetra_get(m->ks, k));
+}
+
 static void tell(tetra_dl_t *m, const tetra_res_t *r)
 {
+	if (r->addr_type == 6 && r->usage_marker >= 4) {	// its traffic is as this PDU (6.7.1.3)
+		uint32_t bit = 1u << (r->usage_marker & 31u);
+
+		if (r->enc)
+			m->um_enc[r->usage_marker >> 5] |= bit;
+		else
+			m->um_enc[r->usage_marker >> 5] &= ~bit;
+	}
 	m->resources++;
 	if (m->on_res)
 		m->on_res(m->res_ctx, r);
@@ -278,7 +351,16 @@ static unsigned resource(tetra_dl_t *m, unsigned p, unsigned nbits)
 		q += 4;					// power control
 	if (q < end && tetra_get(b, q++))
 		q += 8;					// slot granting
-	clear = r.enc == 0;
+	// Encrypted: what follows the channel allocation flag (6.7.1.2), but the fill bits; and the address is the ESI
+	if (r.enc && q < end) {
+		unsigned stop = tetra_no_fill(b, q + 1, end, fill);
+
+		if (keystream(m, m->ks_base + stop - (q + 1))) {
+			decrypt(m, q + 1, stop);
+			r.dec = true;
+		}
+	}
+	clear = r.enc == 0 || r.dec;
 	if (q < end && tetra_get(b, q++)) {
 		r.alloc = clear && q + 22 <= end;
 		if (r.alloc) {				// channel allocation (21.5.2)
@@ -297,6 +379,17 @@ static unsigned resource(tetra_dl_t *m, unsigned p, unsigned nbits)
 				clear = false;		// an augmented one is not followed
 		} else {
 			clear = false;
+		}
+	}
+	if (r.dec) {
+		judge(m, b, q, tetra_no_fill(b, q, end, fill));
+		if (m->key_wrong) {
+			r.dec = r.alloc = false;	// as without the key
+			clear = false;
+		} else {
+			m->decrypted++;
+			if (at == 1 || at == 5 || at == 6)
+				r.ssi = tetra_ssi(m->key->esi, r.ssi);
 		}
 	}
 	if (li == 63) {
@@ -320,9 +413,20 @@ static unsigned fragment(tetra_dl_t *m, unsigned p, unsigned nbits)
 	bool fill = tetra_get(b, p + 3), ours = m->frag_on && m->frag_tn == m->pend_tn;
 	unsigned li, end, q = p + 11;
 
-	if (!tetra_get(b, p + 2)) {
-		if (ours)
-			frag_add(m, p + 4, tetra_no_fill(b, p + 4, nbits, fill));
+	bool enc = ours && m->frag_res.enc;
+
+	if (enc && !keystream(m, m->ks_base + nbits)) {
+		m->frag_on = ours = false;
+		enc = false;
+	}
+	if (!tetra_get(b, p + 2)) {			// MAC-FRAG: all of it is the TM-SDU's
+		if (ours) {
+			unsigned stop = tetra_no_fill(b, p + 4, nbits, fill);
+
+			if (enc)
+				decrypt(m, p + 4, stop);
+			frag_add(m, p + 4, stop);
+		}
 		return 0;
 	}
 	li = tetra_val(b, p + 5, 6);
@@ -331,6 +435,8 @@ static unsigned fragment(tetra_dl_t *m, unsigned p, unsigned nbits)
 	end = p + li * 8 < nbits ? p + li * 8 : nbits;
 	if (tetra_get(b, q++))
 		q += 8;					// slot granting
+	if (enc && q < end)
+		decrypt(m, q + 1, tetra_no_fill(b, q + 1, end, fill));	// MAC-END: as MAC-RESOURCE
 	if (q < end && tetra_get(b, q++))
 		ours = false;				// a channel allocation here is not followed
 	if (ours && q <= end) {
@@ -356,7 +462,13 @@ static void sysinfo(tetra_dl_t *m, unsigned p)
 	if (band >= 1 && band <= 9) {
 		m->band = band;
 		m->offset = (uint8_t)tetra_val(b, p + 20, 2);
-		m->main_hz = tetra_dl_hz(m, (uint16_t)tetra_val(b, p + 4, 12), band, m->offset);
+		m->main_cn = (uint16_t)tetra_val(b, p + 4, 12);
+		m->main_hz = tetra_dl_hz(m, m->main_cn, band, m->offset);
+	}
+	if (!tetra_get(b, p + 43) && m->pend_tn) {	// the hyperframe, not the CCK's identifier
+		m->hn = (uint16_t)tetra_val(b, p + 44, 16);
+		m->pend_hn = m->hn;
+		m->hyper_ok = true;
 	}
 	m->la = (uint16_t)tetra_val(b, p + 82, 14);
 	m->services = (uint16_t)tetra_val(b, p + 112, 12);
@@ -364,12 +476,13 @@ static void sysinfo(tetra_dl_t *m, unsigned p)
 }
 
 // A signaling block: SCH/F (n 432) or SCH/HD, BNCH, STCH (216) at bits a and b of the history
-static void block(tetra_dl_t *m, uint32_t a, uint32_t b, unsigned n)
+static void block(tetra_dl_t *m, uint32_t a, uint32_t b, unsigned n, unsigned ks_base)
 {
 	uint8_t c[54];
 	unsigned nbits = n * 2 / 3 - 20, p = 0;
 
 	m->second_stolen = false;
+	m->ks_base = (uint16_t)ks_base;
 	for (unsigned i = 0; i < n; i++) {
 		uint32_t at = i < 216 ? a + i : b + i - 216;
 
@@ -441,7 +554,9 @@ static void traffic(tetra_dl_t *m, uint32_t s, uint8_t um, bool stolen)
 	m->talk_um = um;
 	m->talk_tn = m->pend_tn;
 	m->fills = 0;
+	m->slot_ks = (m->um_enc[um >> 5] >> (um & 31u)) & 1u && !m->key_wrong && keystream(m, stolen ? 353u : 274u) ? m->ks : NULL;
 	m->on_slot(m->res_ctx, um, slot, m->sure, stolen);
+	m->slot_ks = NULL;
 }
 
 // Timeslot tn of frame fn brought no speech. The listener's decoder carries the sound on over a lost one (a burst not
@@ -493,14 +608,14 @@ static void burst_read(tetra_dl_t *m)
 	if (!control)
 		m->um_seen[f1 >> 5] |= 1u << (f1 & 31u);
 	if (control && m->pend_type == BURST_FULL) {
-		block(m, s + 14, s + 282, 432);
+		block(m, s + 14, s + 282, 432, 0);
 	} else if (control) {
-		block(m, s + 14, 0, 216);
-		block(m, s + 282, 0, 216);
+		block(m, s + 14, 0, 216, 0);
+		block(m, s + 282, 0, 216, 216);
 	} else if (m->pend_type == BURST_HALVES) {	// a stolen half slot, and maybe the other one
-		block(m, s + 14, 0, 216);
+		block(m, s + 14, 0, 216, 0);
 		if (m->second_stolen)
-			block(m, s + 282, 0, 216);
+			block(m, s + 282, 0, 216, 216);
 		else
 			traffic(m, s, (uint8_t)f1, true);
 	} else {
@@ -513,6 +628,7 @@ static void burst(tetra_dl_t *m)
 	uint8_t tn = m->pend_tn, fn = m->pend_fn;
 	uint32_t before = m->traffic;
 
+	m->ks_state = 0;
 	burst_read(m);
 	if (m->traffic == before)
 		fill(m, tn, fn);
@@ -526,8 +642,10 @@ static void next_slot(tetra_dl_t *m)
 	if (++m->fn <= 18)
 		return;
 	m->fn = 1;
-	if (++m->mn > 60)
+	if (++m->mn > 60) {
 		m->mn = 1;
+		m->hn++;
+	}
 }
 
 static void rx_bit(tetra_dl_t *m, unsigned bit, unsigned sure)
@@ -575,6 +693,8 @@ static void rx_bit(tetra_dl_t *m, unsigned bit, unsigned sure)
 		m->have_pend = true;
 		m->pend_tn = m->time_ok ? m->tn : 0;
 		m->pend_fn = m->time_ok ? m->fn : 0;
+		m->pend_mn = m->mn;
+		m->pend_hn = m->hn;
 	} else if (m->synced && m->since > BURST_BITS + N_END + 2) {
 		m->since -= BURST_BITS;		// not seen: the cadence holds for a few
 		next_slot(m);
@@ -608,11 +728,14 @@ void tetra_dl_init(tetra_dl_t *m, tetra_res_fn fn, void *ctx)
 
 void tetra_dl_retune(tetra_dl_t *m, bool same_cell)
 {
+	m->hz = 0;
 	if (!same_cell) {
 		tetra_slot_fn on_slot = m->on_slot;
+		const tetra_key_t *key = m->key;
 
 		tetra_dl_init(m, m->on_res, m->res_ctx);
 		m->on_slot = on_slot;
+		m->key = key;
 		return;
 	}
 	m->synced = m->have_pend = m->time_ok = m->frag_on = false;

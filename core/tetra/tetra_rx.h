@@ -28,6 +28,9 @@ typedef struct {
 	bool cell;			// mcc, mnc, cc known; sysinfo: la, main_hz, air_enc too
 	bool sysinfo;
 	bool air_enc;			// the cell offers air interface encryption
+	bool key;			// a key is in (tetra_rx_key)
+	uint32_t decrypted;		// encrypted PDUs read with it
+	bool key_bad;			// what it decrypts makes no sense: not this cell's key
 	bool voice;			// the codebooks are there: calls are heard, not only shown
 	bool filter;			// only the marked groups
 	bool private_calls;		// private calls are heard too
@@ -86,6 +89,7 @@ typedef struct {
 	uint16_t counts_per_khz;
 	uint8_t eq_n;
 	tetra_follow_t follow;
+	tetra_key_t key;		// the network's, put in by the user
 	tetra_heard_t heard[TETRA_HEARD_MAX];
 	bool filter, individual;
 	int16_t rssi;
@@ -128,6 +132,8 @@ bool tetra_rx_mark(tetra_rx_t *m, uint32_t ssi, bool on);
 void tetra_rx_forget(tetra_rx_t *m, uint32_t ssi);	// out of the list, until it is heard again
 void tetra_rx_remember(tetra_rx_t *m, uint32_t ssi, bool enc);	// a group heard in an earlier session
 void tetra_rx_filter(tetra_rx_t *m, bool on);
+// The network's key (SCK or CCK) and its cipher, after tetra_rx_open; NULL ck: none. Encrypted calls are heard with it
+void tetra_rx_key(tetra_rx_t *m, tetra_tea_t alg, const uint8_t *ck);
 void tetra_rx_private(tetra_rx_t *m, bool on);
 
 #endif

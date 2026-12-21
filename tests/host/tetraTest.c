@@ -8,6 +8,7 @@
 #include "tetra/tetra_code.h"
 #include "tetra/tetra_dl.h"
 #include "tetra/tetra_fm.h"
+#include "tetra/tetra_tea.h"
 #include "tetraSignal.h"
 
 static int checks, failures;
@@ -365,6 +366,245 @@ static void testFill(void)
 	CHECK(dl.time_ok, "in step");
 }
 
+// ---- Air interface encryption: a cell with the key put in, and without it ----
+
+#define HN	0x4321u		// the cell's hyperframe
+static const uint8_t KEY[TETRA_KEY_BYTES] = { 0x13, 0x57, 0x9B, 0xDF, 0x02, 0x46, 0x8A, 0xCE, 0xF1, 0x0E };
+static struct {
+	unsigned clear, dec, enc, wrong, slots, ks_bad, ks_none;
+} crypt;
+static tetra_tea_t crypt_alg;
+static tetra_dl_t crypt_dl;
+
+// The key stream as the network makes it, for a timeslot of the main carrier
+static void kss(unsigned tn, unsigned fn, unsigned mn, uint8_t ks[TETRA_KS_BYTES])
+{
+	uint8_t eck[TETRA_KEY_BYTES];
+
+	tetra_tb5(KEY, 3621, 4242, CC, eck);
+	tetra_tea(crypt_alg, eck, tetra_tea_iv(tn, fn, mn, HN), ks, TETRA_KS_BYTES);
+}
+
+static void crypt_res(void *ctx, const tetra_res_t *r)
+{
+	uint8_t c[TETRA_ESI_BYTES];
+
+	(void)ctx;
+	tetra_esi_key(KEY, c);
+	if (!r->enc) {
+		crypt.clear++;
+	} else if (r->dec) {
+		crypt.dec++;
+		if (r->ssi != GROUP || r->usage_marker != MARKER || !r->alloc || r->timeslots != 4 || r->carrier != 3621 ||
+		    r->pdu != TETRA_D_TX_GRANTED || r->call_id != 777 || r->party != TALKER)
+			crypt.wrong++;
+	} else {
+		crypt.enc++;
+		if (r->ssi != tetra_esi(c, GROUP) || r->alloc || r->pdu != TETRA_PDU_NONE)
+			crypt.wrong++;
+	}
+}
+
+static void crypt_slot(void *ctx, uint8_t um, const uint8_t slot[54], const uint8_t *sure, bool stolen)
+{
+	const tetra_dl_t *dl = &crypt_dl;
+	uint8_t ks[TETRA_KS_BYTES];
+
+	(void)ctx;
+	(void)sure;
+	if (!slot || um != MARKER)
+		return;
+	crypt.slots++;
+	if (!dl->slot_ks) {
+		crypt.ks_none++;
+		return;
+	}
+	kss(dl->pend_tn, dl->pend_fn, dl->pend_mn, ks);
+	crypt.ks_bad += memcmp(ks, dl->slot_ks, stolen ? 45 : 35) != 0;	// as far as the speech needs it
+}
+
+static void build_encrypted(void)
+{
+	uint8_t si[124] = { 0 }, mr[268] = { 0 }, enc[268], ks[TETRA_KS_BYTES], c[TETRA_ESI_BYTES];
+	unsigned p, data_end;
+
+	ntx = 0;
+	bits_put(si, 0, 2, 2);
+	bits_put(si, 4, 3621, 12);
+	bits_put(si, 16, 4, 4);
+	bits_put(si, 20, 3, 2);
+	bits_put(si, 43, 0, 1);			// the hyperframe follows
+	bits_put(si, 44, HN, 16);
+	bits_put(si, 82, 4242, 14);
+	bits_put(si, 112, 2, 12);		// air interface encryption
+
+	tetra_esi_key(KEY, c);
+	bits_put(mr, 4, 2, 2);			// encrypted, SCK-VN even
+	bits_put(mr, 13, 6, 3);
+	p = bits_put(mr, 16, tetra_esi(c, GROUP), 24);
+	p = bits_put(mr, p, MARKER, 6);
+	p = bits_put(mr, p, 0, 2);
+	p = bits_put(mr, p, 1, 1);		// the channel allocation flag: encrypted from the next bit on
+	p = bits_put(mr, p, 0, 2);
+	p = bits_put(mr, p, 4, 4);
+	p = bits_put(mr, p, 3, 2);
+	p = bits_put(mr, p, 0, 2);
+	p = bits_put(mr, p, 3621, 12);
+	p = bits_put(mr, p, 0, 1);
+	p = bits_put(mr, p, 1, 2);
+	p = bits_put(mr, p, 2, 4);
+	p = bits_put(mr, p, 2, 3);
+	p = bits_put(mr, p, TETRA_D_TX_GRANTED, 5);
+	p = bits_put(mr, p, 777, 14);
+	p = bits_put(mr, p, 0, 5);
+	p = bits_put(mr, p, 1, 1);
+	p = bits_put(mr, p, 0, 1);
+	p = bits_put(mr, p, 1, 1);
+	p = bits_put(mr, p, 1, 2);
+	p = data_end = bits_put(mr, p, TALKER, 24);
+	if (p & 7u) {
+		mr[2] = 1;
+		mr[p++] = 1;
+		while (p & 7u)
+			p++;
+	}
+	bits_put(mr, 7, p / 8, 6);
+
+	for (unsigned i = 0; i < BURSTS; i++) {
+		unsigned tn = i % 4 + 1, fn = i / 4 % 18 + 1, mn = i / 72 + 1;
+
+		if (tn == 1 && i % 8 == 0) {
+			sync_burst(tn, fn, mn);
+		} else if (tn == 2 && fn != 18) {
+			normal_burst(NULL, NULL, NULL, 1u << 12 | MARKER << 6 | MARKER);
+		} else if (tn == 3) {
+			normal_burst(NULL, si, si, 0);
+		} else {			// a new key stream for each timeslot
+			memcpy(enc, mr, sizeof enc);
+			kss(tn, fn, mn, ks);
+			for (unsigned k = 49; k < data_end; k++)
+				enc[k] ^= (ks[(k - 49) >> 3] >> (7u - ((k - 49) & 7u))) & 1u;
+			normal_burst(enc, NULL, NULL, 1u << 12 | 1u << 6);
+		}
+	}
+}
+
+static void receive_encrypted(const tetra_key_t *key)
+{
+	tetra_dl_t *dl = &crypt_dl;
+
+	memset(&crypt, 0, sizeof crypt);
+	tetra_dl_init(dl, crypt_res, NULL);
+	dl->on_slot = crypt_slot;
+	dl->key = key;
+	for (unsigned i = 0; i < ntx / 2; i++)
+		tetra_dl_rx(dl, (uint8_t)(tx[2 * i] * 2 + tx[2 * i + 1]));
+}
+
+static void testEncrypted(void)
+{
+	static const tetra_tea_t algs[3] = { TETRA_TEA1, TETRA_TEA2, TETRA_TEA3 };
+	tetra_key_t key, wrong;
+	uint8_t other[TETRA_KEY_BYTES];
+
+	for (unsigned a = 0; a < 3; a++) {
+		crypt_alg = algs[a];
+		build_encrypted();
+		tetra_key_set(&key, crypt_alg, KEY);
+		receive_encrypted(&key);
+		CHECK(crypt_dl.hyper_ok && crypt_dl.hn == HN && crypt_dl.main_cn == 3621, "TEA%u: hyperframe %d %04X", a + 1,
+		      crypt_dl.hyper_ok, crypt_dl.hn);
+		// Before the first SYSINFO the hyperframe is not known: those stay encrypted
+		CHECK(crypt.dec > 100 && crypt.enc <= 2 && !crypt.clear && !crypt.wrong && crypt_dl.decrypted == crypt.dec,
+		      "TEA%u: %u decrypted, %u not, %u wrong", a + 1, crypt.dec, crypt.enc, crypt.wrong);
+		CHECK(crypt.slots > 50 && !crypt.ks_bad && crypt.ks_none <= 1, "TEA%u: %u traffic slots, %u key streams wrong, %u none",
+		      a + 1, crypt.slots, crypt.ks_bad, crypt.ks_none);
+		receive_encrypted(NULL);
+		CHECK(!crypt.dec && crypt.enc > 100 && !crypt.wrong && crypt.ks_none == crypt.slots && !crypt_dl.decrypted,
+		      "TEA%u, no key: %u encrypted, %u wrong", a + 1, crypt.enc, crypt.wrong);
+		CHECK(!crypt_dl.key_bad && !crypt_dl.key_wrong, "TEA%u: the key is right", a + 1);
+		tetra_key_set(&wrong, algs[(a + 1) % 3], KEY);	// another cipher: soon seen to read nothing right
+		receive_encrypted(&wrong);
+		CHECK(crypt_dl.key_wrong && crypt.dec < 40 && crypt.enc > 80 && crypt.slots - crypt.ks_none < 25,
+		      "TEA%u, the wrong cipher: %u decrypted, %u not, %u slots with a key stream", a + 1, crypt.dec, crypt.enc,
+		      crypt.slots - crypt.ks_none);
+	}
+	memcpy(other, KEY, sizeof other);
+	other[9] ^= 1;
+	tetra_key_set(&key, crypt_alg, other);
+	receive_encrypted(&key);
+	CHECK(crypt_dl.key_wrong && crypt.dec < 40 && crypt.ks_bad + crypt.ks_none == crypt.slots,
+	      "a key a bit off: %u decrypted, %u not", crypt.dec, crypt.enc);
+	tetra_key_set(&key, TETRA_TEA_NONE, KEY);
+	receive_encrypted(&key);
+	CHECK(!crypt.dec && crypt.enc > 100, "no cipher: as without a key");
+}
+
+// A TM-SDU in two fragments, each encrypted with its own timeslot's key stream: MAC-RESOURCE, then MAC-END
+static void testFragments(void)
+{
+	uint8_t si[124] = { 0 }, a[268] = { 0 }, e[268] = { 0 }, sdu[400], ks[TETRA_KS_BYTES], c[TETRA_ESI_BYTES];
+	unsigned n = 0, len = 219 + 120, p;
+	tetra_key_t key;
+
+	crypt_alg = TETRA_TEA2;
+	tetra_key_set(&key, crypt_alg, KEY);
+	tetra_esi_key(KEY, c);
+	for (unsigned i = 0; i < len; i++)
+		sdu[i] = rnd() & 1u;
+	bits_put(sdu, 0, 2, 4);			// BL-UDATA, CMCE, D-TX-GRANTED: as a TM-SDU looks
+	bits_put(sdu, 4, 2, 3);
+	bits_put(sdu, 7, TETRA_D_TX_GRANTED, 5);
+	bits_put(si, 0, 2, 2);
+	bits_put(si, 4, 3621, 12);
+	bits_put(si, 16, 4, 4);
+	bits_put(si, 20, 3, 2);
+	bits_put(si, 44, HN, 16);
+	bits_put(si, 82, 4242, 14);
+	bits_put(a, 4, 2, 2);
+	bits_put(a, 7, 63, 6);			// a first fragment: to the end of the block
+	bits_put(a, 13, 6, 3);
+	p = bits_put(a, 16, tetra_esi(c, GROUP), 24);
+	p = bits_put(a, p, MARKER, 6);
+	p = bits_put(a, p, 0, 3);		// no power control, slot granting or channel allocation
+	bits_put(e, 0, 1, 2);			// MAC-END
+	bits_put(e, 2, 1, 1);
+	bits_put(e, 3, 1, 1);			// with fill bits
+	bits_put(e, 5, (13 + 120 + 8) / 8, 6);
+	e[13 + 120] = 1;
+	ntx = 0;
+	for (unsigned i = 0; i < 16; i++) {
+		unsigned tn = i % 4 + 1, fn = i / 4 + 1;
+
+		if (i == 0) {
+			sync_burst(tn, fn, 1);
+		} else if (tn == 3) {
+			normal_burst(NULL, si, si, 0);
+		} else if (tn == 4 && (fn == 3 || fn == 4)) {
+			uint8_t *b = fn == 3 ? a : e;
+			unsigned at = fn == 3 ? p : 13, from = fn == 3 ? 0 : 219, k = 0;
+
+			kss(tn, fn, 1, ks);
+			for (unsigned j = from; j < (fn == 3 ? 219 : len); j++, k++)
+				b[at + k] = sdu[j] ^ ((ks[k >> 3] >> (7u - (k & 7u))) & 1u);
+			normal_burst(b, NULL, NULL, 0);
+			n++;
+		} else {
+			normal_burst(NULL, NULL, NULL, 1u << 12 | MARKER << 6);
+		}
+	}
+	memset(&crypt, 0, sizeof crypt);
+	tetra_dl_init(&crypt_dl, crypt_res, NULL);
+	crypt_dl.key = &key;
+	for (unsigned i = 0; i < ntx / 2; i++)
+		tetra_dl_rx(&crypt_dl, (uint8_t)(tx[2 * i] * 2 + tx[2 * i + 1]));
+	bool same = crypt_dl.frag_len == len;
+	for (unsigned i = 0; same && i < len; i++)
+		same = tetra_get(crypt_dl.frag, i) == sdu[i];
+	CHECK(n == 2 && same && crypt_dl.decrypted == 1 && !crypt_dl.key_wrong, "fragments: %u bits of %u, %s", crypt_dl.frag_len,
+	      len, same ? "the same" : "not the same");
+}
+
 int main(void)
 {
 	static tetra_fm_t fm;
@@ -385,6 +625,8 @@ int main(void)
 	testLookalikes();
 	testSure();
 	testFill();
+	testEncrypted();
+	testFragments();
 	printf("tetraTest: %d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

@@ -72,9 +72,11 @@ static void speak(tetra_rx_t *m, uint8_t um, const uint8_t slot[54], const uint8
 	}
 	m->voice_um = um;
 	m->voice_ms = m->now;
-	if (slot)
+	if (slot) {
 		tetra_speech_decode(slot, stolen, sure, surv, frame, bad);
-	else
+		if (!m->direct && m->dl.slot_ks)
+			tetra_speech_decrypt(frame, stolen, m->dl.slot_ks);
+	} else
 		memset(frame, 0, sizeof frame);
 	trail(m, !slot ? 'f' : stolen ? (bad[1] ? 'H' : 'h') : bad[1] ? 'x' : '.');
 	for (unsigned i = 0; i < 2; i++) {
@@ -166,8 +168,16 @@ bool tetra_rx_open(tetra_rx_t *m, uint32_t rate_hz, uint16_t counts_per_khz, con
 	if (!tetra_fm_open(&m->fm, rate_hz, counts_per_khz, eq, eq_n))
 		return false;
 	tetra_dl_init(&m->dl, on_res, m);
+	m->dl.key = &m->key;
 	tetra_follow_init(&m->follow, &m->dl, tune, ctx);
 	return true;
+}
+
+void tetra_rx_key(tetra_rx_t *m, tetra_tea_t alg, const uint8_t *ck)
+{
+	tetra_key_set(&m->key, alg, ck);
+	if (!m->direct)
+		m->dl.key = &m->key;
 }
 
 static void start(tetra_rx_t *m, uint32_t now_ms)
@@ -186,6 +196,7 @@ void tetra_rx_start(tetra_rx_t *m, uint32_t hz, uint32_t now_ms)
 		m->direct = false;
 		tetra_fm_open(&m->fm, m->rate_hz, m->counts_per_khz, m->eq, m->eq_n);	// it took them before
 		tetra_dl_init(&m->dl, on_res, m);
+		m->dl.key = &m->key;
 		if (m->on_pcm)
 			m->dl.on_slot = on_slot;
 	}
@@ -363,6 +374,9 @@ static void view_network(const tetra_rx_t *m, tetra_view_t *v)
 	v->cell = d->valid;
 	v->sysinfo = d->sysinfo;
 	v->air_enc = (d->services & 2u) != 0;		// BS service details (18.5.2), air interface encryption
+	v->key = m->key.alg != TETRA_TEA_NONE;
+	v->decrypted = d->decrypted;
+	v->key_bad = d->key_wrong;
 	v->follow = f->state == TETRA_FOLLOWING;
 	v->cc = d->cc;
 	v->mcc = d->mcc;

@@ -195,6 +195,25 @@ static void testChannel(void)
 	}
 	tetra_speech_decode(slot, false, NULL, surv, got, bad);
 	CHECK(!bad[0] && !bad[1] && !memcmp(got, fr, sizeof fr), "10 errors corrected");
+	// Encrypted before the channel coding (EN 300 392-7 6.7.1.3, table 6.4): KSS 0 to 273 on the two frames, B1 of the
+	// first one first; 216 to 352 on the second one alone when the first half is stolen
+	for (unsigned r = 0; r < 20; r++) {
+		bool stolen = r & 1u;
+		uint8_t ks[TETRA_SLOT_BYTES], ct[2][TETRA_FRAME_BYTES];
+
+		for (unsigned i = 0; i < sizeof ks; i++)
+			ks[i] = (uint8_t)rnd();
+		frames(fr);
+		memcpy(ct, fr, sizeof ct);
+		for (unsigned f = stolen; f < 2; f++)
+			for (unsigned i = 0; i < 137; i++)
+				ct[f][i >> 3] ^= (uint8_t)(bit(ks, stolen ? 216 + i : f * 137 + i) << (7u - (i & 7u)));
+		encode(ct, stolen, slot);
+		tetra_speech_decode(slot, stolen, NULL, surv, got, bad);
+		tetra_speech_decrypt(got, stolen, ks);
+		CHECK(!bad[1] && !memcmp(got[1], fr[1], sizeof fr[1]) && (stolen || !memcmp(got[0], fr[0], sizeof fr[0])),
+		      "decrypted, run %u", r);
+	}
 }
 
 // ---- In the receiver ----

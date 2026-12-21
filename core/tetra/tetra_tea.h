@@ -19,6 +19,13 @@ typedef enum {
 	TETRA_TEA3,
 } tetra_tea_t;
 
+// A key the user put in: the cell's SCK (class 2) or CCK (class 3), with the cipher. alg NONE: none
+typedef struct {
+	tetra_tea_t alg;
+	uint8_t ck[TETRA_KEY_BYTES];
+	uint8_t esi[TETRA_ESI_BYTES];	// tetra_esi_key's, from ck
+} tetra_key_t;
+
 // n bytes of key stream, its first bit the most significant. False: not one of the three
 bool tetra_tea(tetra_tea_t alg, const uint8_t eck[TETRA_KEY_BYTES], uint32_t iv, uint8_t *ks, unsigned n);
 // The initial value of a network's downlink timeslot: timeslot 1 to 4, frame 1 to 18, multiframe 1 to 60, hyperframe
@@ -32,5 +39,7 @@ void tetra_tb6(const uint8_t sck[TETRA_KEY_BYTES], unsigned carrier, uint32_t ss
 void tetra_esi_key(const uint8_t ck[TETRA_KEY_BYTES], uint8_t c[TETRA_ESI_BYTES]);
 uint32_t tetra_esi(const uint8_t c[TETRA_ESI_BYTES], uint32_t ssi);
 uint32_t tetra_ssi(const uint8_t c[TETRA_ESI_BYTES], uint32_t esi);
+// k from a cipher and a key, NULL ck: none
+void tetra_key_set(tetra_key_t *k, tetra_tea_t alg, const uint8_t *ck);
 
 #endif

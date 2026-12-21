@@ -67,6 +67,9 @@ typedef struct {
 	uint8_t nb_n, meas_n, db;
 	uint32_t nb_hz[TETRA_NB_MAX], meas_hz[TETRA_NB_MAX];
 	int16_t meas_dbm[TETRA_NB_MAX];
+	uint8_t slots[4];			// each timeslot's last AACH (tetra_dl.h); a usage marker from 4 on: traffic
+	uint8_t failing;			// windows in a row with nearly every block bad (tetra_follow.h)
+	uint32_t group, talker;			// the call played: its group, who talks (0 not known)
 } radio_tetra_roam_t;
 bool radio_tetra_roam(radio_tetra_roam_t *r);
 

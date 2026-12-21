@@ -709,6 +709,17 @@ bool radio_tetra_roam(radio_tetra_roam_t *r)
 	r->meas_n = f->meas_n;
 	memcpy(r->meas_hz, f->meas_hz, sizeof r->meas_hz);
 	memcpy(r->meas_dbm, f->meas_dbm, sizeof r->meas_dbm);
+	r->failing = f->failing;
+	if (!rx->direct)
+		memcpy(r->slots, rx->dl.slot, sizeof r->slots);
+	{
+		const tetra_call_t *c = tetra_follow_playing(f);
+
+		if (c != NULL) {
+			r->group = c->ssi;
+			r->talker = c->party;
+		}
+	}
 	xSemaphoreGive(lock);
 	return true;
 }

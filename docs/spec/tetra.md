@@ -131,7 +131,8 @@ repeater), about 200 traffic timeslots each, on a computer:
   marker last shows. A call just left isn't followed again for 8 s.
 - **Main carrier**: started on another carrier of the cell, it moves to the main one, where calls are announced.
 - **Roaming**: it measures the neighbors the network lists when many blocks fail (at most every 20 s, 10 s when a
-  third fail), and every 3 minutes otherwise. During a call only when a third fail. It moves if the best one beats this
+  third fail), and every 3 minutes otherwise. During a call, its pauses between turns too (10 s after the last), only
+  when the cell is being lost: 70 % of the blocks failing, or none, 3 s in a row. It moves if the best one beats this
   cell by the network's own hysteresis, or 6 dB when the network sends none.
 - **Cell lost** for 6 s: the neighbors in turn, then the last cell, then `TETRA_LOST`: the owner searches the band.
 

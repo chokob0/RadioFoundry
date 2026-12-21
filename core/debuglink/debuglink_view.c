@@ -660,6 +660,8 @@ static void __attribute__((noinline)) tetra_roam_section(dl_text_t *t)
 		dl_text(t, "tetra.nb%u=%u\n", i, (unsigned)r.nb_hz[i]);
 	for (unsigned i = 0; i < r.meas_n; i++)
 		dl_text(t, "tetra.meas%u=%u:%d\n", i, (unsigned)r.meas_hz[i], r.meas_dbm[i]);
+	dl_text(t, "tetra.slots=%u,%u,%u,%u\ntetra.failing=%u\ntetra.group=%u\ntetra.talker=%u\n", r.slots[0], r.slots[1],
+		r.slots[2], r.slots[3], r.failing, (unsigned)r.group, (unsigned)r.talker);
 }
 #endif
 

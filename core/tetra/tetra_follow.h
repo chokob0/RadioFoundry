@@ -58,7 +58,9 @@ typedef struct {
 	int16_t cell_dbm;
 	uint8_t held_um;		// the last one heard, while its place is kept
 	uint8_t cand_n, cand_at, follow_um, weak;	// weak: two a bad window, less one a good one
+	uint8_t failing;		// windows in a row with nearly every block bad
 	bool poor;
+	uint32_t heard_ms;		// a call last played: its pauses between turns are the call's too
 	uint8_t member_at, setup_at;
 	uint32_t member[TETRA_MEMBERS_MAX];	// radios heard talking in the groups; a private call names no group
 	struct {

@@ -19,6 +19,9 @@
 #define SCAN_WEAK_MS	20000u		// between two measurements: weak, poor, and in a good cell
 #define SCAN_POOR_MS	10000u
 #define SCAN_GOOD_MS	180000u
+#define HANG_MS		10000u		// a call heard is still on this long after its last turn: no measurement in its pauses
+#define FAILING_MIN	3u		// during a call the neighbors are measured only when the cell is being lost: windows
+					// in a row with 70 % of the blocks bad or none
 
 static void go(tetra_follow_t *f, uint32_t hz, tetra_follow_state_t state, bool same_cell)
 {
@@ -331,8 +334,12 @@ static void measured(tetra_follow_t *f)
 static void camped(tetra_follow_t *f, int16_t rssi)
 {
 	const tetra_dl_t *d = f->dl;
-	bool busy = f->play_um != 0;
+	bool busy;
 	uint32_t quiet = f->now - f->scan_ms;
+
+	if (f->play_um)
+		f->heard_ms = f->now;
+	busy = f->heard_ms && f->now - f->heard_ms < HANG_MS;
 
 	if (f->now - f->burst_ms > LOST_MS) {
 		lost(f);
@@ -355,13 +362,14 @@ static void camped(tetra_follow_t *f, int16_t rssi)
 		f->good = d->crc_good;
 		f->bad = d->crc_bad;
 		f->poor = g + b == 0 || b * 3 > g + b;
+		f->failing = g + b == 0 || b * 10 > (g + b) * 7 ? (uint8_t)(f->failing < 0xFF ? f->failing + 1u : 0xFF) : 0;
 		// Fading comes and goes: a good window takes back one bad one, not all
 		if (f->poor || b * 10 > g + b)
 			f->weak = (uint8_t)(f->weak < WEAK_MAX ? f->weak + 2u : WEAK_MAX);
 		else if (f->weak)
 			f->weak--;
 	}
-	if (!f->roam || !d->nb_n || (busy && !f->poor))
+	if (!f->roam || !d->nb_n || (busy && f->failing < FAILING_MIN))
 		return;
 	if (quiet > SCAN_GOOD_MS || (f->weak >= WEAK_MIN && quiet > (f->poor ? SCAN_POOR_MS : SCAN_WEAK_MS))) {
 		uint8_t weak = f->weak;
@@ -407,6 +415,8 @@ void tetra_follow_tick(tetra_follow_t *f, uint32_t now_ms, int16_t rssi_dbm)
 		break;
 	case TETRA_FOLLOWING:
 		pick(f);
+		if (f->play_um)
+			f->heard_ms = now_ms;
 		if (now_ms - f->alive > CALL_MS || now_ms - f->since > FOLLOW_MAX_MS)
 			follow_end(f);
 		break;

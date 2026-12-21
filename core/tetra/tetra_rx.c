@@ -78,7 +78,7 @@ static void speak(tetra_rx_t *m, uint8_t um, const uint8_t slot[54], const uint8
 			tetra_speech_decrypt(frame, stolen, m->dl.slot_ks);
 	} else
 		memset(frame, 0, sizeof frame);
-	trail(m, !slot ? 'f' : stolen ? (bad[1] ? 'H' : 'h') : bad[1] ? 'x' : '.');
+	trail(m, !slot ? 'f' : stolen ? (bad[1] ? 'H' : 'h') : bad[0] && bad[1] ? 'x' : bad[0] ? 'a' : bad[1] ? 'b' : '.');
 	for (unsigned i = 0; i < 2; i++) {
 		m->voice_bad += bad[i];
 		if (bad[i] && !m->acelp.good_seen)

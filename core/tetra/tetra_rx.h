@@ -103,7 +103,8 @@ typedef struct {
 	uint8_t voice_um;
 	uint8_t bad_run;		// the last of them in a row
 	char trail[TETRA_TRAIL];	// for the debug link, a character a timeslot: . speech, h its first half signaling (H the
-	uint32_t trail_n;		// other with errors), x with errors, f filled in, a space before a turn
+					// other with errors), x both frames with errors, a the first only, b the second only,
+	uint32_t trail_n;		// f filled in, a space before a turn
 	uint32_t voice_bad;		// speech frames without their bits: stolen, lost or with errors
 	uint32_t voice_ms;
 	tetra_acelp_t acelp;

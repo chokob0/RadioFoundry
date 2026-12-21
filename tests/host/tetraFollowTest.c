@@ -206,6 +206,31 @@ static void testRoam(void)
 	t = tunes;
 	run(60000);
 	CHECK(tunes == t && f.play_um == 10, "measured during a call");
+	// Its pauses between turns, a third of the blocks bad: still the call's
+	bad_share = 40;
+	for (unsigned i = 0; i < 6; i++) {
+		on_air[A] = 1ull << 10;
+		call(100, 10, A, TETRA_D_TX_GRANTED, GROUP_VOICE, 9 + i);	// each turn is granted
+		run(4000);
+		on_air[A] = 0;
+		run(6000);
+	}
+	CHECK(tunes == t, "measured between turns: %u tunes", (unsigned)(tunes - t));
+	run(15000);
+	CHECK(tunes > t, "the call over, a poor cell is measured");
+	// The cell being lost during a call: measured
+	start();
+	level[B] = -60;
+	on_air[A] = 1ull << 10;
+	call(100, 10, A, TETRA_D_SETUP, GROUP_VOICE, 9);
+	bad_share = 80;
+	t = tunes;
+	run(15000);
+	CHECK(tunes > t, "a call in a cell being lost: measured");
+	on_air[A] = 1ull << 10;
+	bad_share = 20;
+	run(1000);
+	t = tunes;
 	f.roam = false;
 	on_air[A] = 0;
 	run(200000);

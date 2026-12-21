@@ -816,6 +816,8 @@ void debuglink_view_section(uint8_t section, const radio_view_t *v, dl_text_t *t
 		break;
 	case DL_VIEW_TETRA:
 		tetra_section(t);
+		break;
+	case DL_VIEW_TETRA_ROAM:
 #if CONFIG_TETRA
 		tetra_roam_section(t);
 #endif

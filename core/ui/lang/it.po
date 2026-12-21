@@ -6548,6 +6548,16 @@ msgid "No tables"
 msgstr "No tabelle"
 
 #: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_KEY_WRONG"
+msgid "Wrong key"
+msgstr "Chiave errata"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_VALUE_KEY"
+msgid "Key"
+msgstr "Chiave"
+
+#: core/ui/ui_tetra.c
 msgctxt "TETRA_VALUE_OFFERED"
 msgid "Offered"
 msgstr "Disponibile"

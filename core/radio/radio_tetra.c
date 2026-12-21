@@ -20,6 +20,7 @@
 #include "ui/ui_svc.h"
 #include "settings/settings.h"
 #include "storage/storage.h"
+#include "codeplug/codeplug_records.h"
 
 #define RING		4096u	// samples, a power of two: 128 ms at 32 kHz; a call and a redraw together take their time
 #define BLOCK		128u	// samples a turn
@@ -90,6 +91,9 @@ static bool at_off;			// saving at power off: only then does the blob say that i
 _Static_assert(BLOB_LEN <= SETTINGS_PAGE_BYTES, "TETRA's blob fits a record");
 
 static tetra_rx_t *take(void);
+static void ask_key(const tetra_view_t *v);
+#define NET_NONE	0xFFFFFFFFu
+static uint32_t key_net = NET_NONE;	// the UI's: the network last looked up for a key, as MCC << 16 | MNC
 
 static void put32(uint8_t *p, uint32_t v)
 {
@@ -452,6 +456,7 @@ bool radio_tetra_begin(void)
 	    bb->rx_wide_counts_per_khz == 0)
 		goto fail;
 	defaults();
+	key_net = NET_NONE;			// the receiver starts with no key: look it up again
 	memset(m, 0, sizeof *m);
 	for (unsigned i = 0; i < STACK / 4u; i++)
 		((uint32_t *)m->stack)[i] = STACK_FILL;
@@ -637,6 +642,14 @@ bool ui_svc_tetra_resume(void)
 
 bool ui_svc_tetra_view(tetra_view_t *v)
 {
+	if (!radio_tetra_view(v))
+		return false;
+	ask_key(v);				// the UI's task: the one that posts storage jobs
+	return true;
+}
+
+bool radio_tetra_view(tetra_view_t *v)
+{
 	tetra_rx_t *rx;
 
 	if (board.baseband == NULL || board.baseband->rx_wide_start == NULL)
@@ -708,6 +721,48 @@ bool ui_svc_tetra_group(uint8_t i, tetra_heard_t *g)
 	if (rx != NULL)
 		xSemaphoreGive(lock);
 	return ok;
+}
+
+// --- The network's key: a codeplug system of type 14 with the cell's MCC and MNC (tetra.md, Air interface encryption).
+// Looked up by the housekeeping task when the UI sees a network it hasn't looked for yet ---
+static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
+
+static void key_job(void *ctx)
+{
+	uint32_t net = (uint32_t)(uintptr_t)ctx;
+	uint8_t block[CODEPLUG_SYS_HDR + 4u], key[TETRA_KEY_BYTES];
+	tetra_tea_t alg = TETRA_TEA_NONE;
+	tetra_rx_t *rx;
+
+	for (uint8_t n = 0; n < CODEPLUG_SYSTEMS_RUN && alg == TETRA_TEA_NONE; n++) {
+		codeplug_system_t s;
+
+		if (codeplug_system(n, &s, block, 4) < 4 || s.type != CODEPLUG_SYSTYPE_TETRA ||
+		    (rd16(block) & 0x3FFu) != net >> 16 || (rd16(block + 2) & 0x3FFFu) != (net & 0xFFFFu))
+			continue;
+		for (unsigned a = TETRA_TEA1; a <= TETRA_TEA3 && alg == TETRA_TEA_NONE; a++)
+			if (codeplug_traffic_key(n, (uint8_t)a, 0, key, sizeof key) == (int)sizeof key)
+				alg = (tetra_tea_t)a;
+	}
+	rx = take();
+	if (rx != NULL) {
+		if (!rx->direct && ((uint32_t)rx->dl.mcc << 16 | rx->dl.mnc) == net)
+			tetra_rx_key(rx, alg, alg != TETRA_TEA_NONE ? key : NULL);
+		xSemaphoreGive(lock);
+	}
+	for (volatile uint8_t *p = key; p < key + sizeof key; p++)
+		*p = 0;
+}
+
+// The UI's view: a network not looked up yet
+static void ask_key(const tetra_view_t *v)
+{
+	uint32_t net = (uint32_t)v->mcc << 16 | v->mnc;
+
+	if (v->direct || !v->cell || net == key_net)
+		return;
+	if (storage_job_post(key_job, (void *)(uintptr_t)net))
+		key_net = net;			// else the next view asks again
 }
 
 static void note_marks(const tetra_rx_t *rx)

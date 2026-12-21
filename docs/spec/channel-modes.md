@@ -165,6 +165,7 @@ Ids are only appended and never reused. A kind and a system type that belong tog
 | 3 | P25 trunked system | P25T | `CONFIG_P25_TRUNK` | [p25-codeplug.md](p25-codeplug.md) |
 | 4 | NXDN conventional system | NXDN | `CONFIG_NXDN` | [nxdn-codeplug.md](nxdn-codeplug.md) |
 | 5 | Conventional DMR AES-256 | AES | `CONFIG_DMR_AES` | See below |
+| 14 | TETRA network keys | TETRA | `CONFIG_TETRA` | [tetra.md](tetra.md), Air interface encryption. No channel names it: the radio picks the system by the cell's MCC and MNC |
 
 A conventional AES channel uses the normal DMR frequencies, contact, color code and timeslot. Its base record is receive-only.
 The type 5 system block starts with one identity byte. Provision each traffic key in the traffic-key family with its

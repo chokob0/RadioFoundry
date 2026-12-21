@@ -30,8 +30,16 @@ Together about 20 KB of flash, 9 KB for the codebooks and 4 KB for the screens (
 ## Air interface encryption
 
 A network's, with a key the user has: the cell's static cipher key (class 2) or common cipher key (class 3), and which
-of TEA1, TEA2 and TEA3 the network uses (EN 300 392-7). Nothing here finds a key. Not yet in the screens or the CPS:
-`tetra_rx_key` takes it. Direct mode's (EN 300 396-6) is not there yet.
+of TEA1, TEA2 and TEA3 the network uses (EN 300 392-7). Nothing here finds a key. Direct mode's (EN 300 396-6) is
+not there yet.
+
+The key is put in with the Codeplug Editor: a system of type 14, TETRA ([channel-modes.md](channel-modes.md) 4),
+whose identity is the network's MCC and MNC (4 octets: two 16-bit little endian numbers, 10 and 14 bits used), with
+a traffic key (5.4) for the cipher the network uses: algorithm 1 TEA1, 2 TEA2, 3 TEA3, key ID 0, 10 key octets. No
+channel names it: when the receiver reads a cell's MCC and MNC the housekeeping task looks for such a system and gives
+its key to the receiver (`tetra_rx_key`); none, none is used. Tools > TETRA's info page shows it in its Encryption
+row: "Key TEA2", "Wrong key" while what it decrypts makes no sense, else whether the cell offers encryption. Keys are
+secrets as every traffic key is (channel-modes.md 8).
 
 | | |
 |---|---|

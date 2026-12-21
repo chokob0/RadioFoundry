@@ -15,7 +15,7 @@ import { pocsagKind } from "./mode_pocsag.js";
 import { dstarKind } from "./mode_dstar.js";
 import { ysfKind } from "./mode_ysf.js";
 import { m17Kind } from "./mode_m17.js";
-import { tetraDmoKind, tetraTmoKind } from "./mode_tetra.js";
+import { tetraDmoKind, tetraTmoKind, tetraSystem } from "./mode_tetra.js";
 
 // id, the C token, the short name the radio shows, the feature that runs it, its module
 export const KINDS = [
@@ -37,6 +37,7 @@ export const SYSTEM_TYPES = [
 	{ id: 3, token: "P25_TRUNK", short: "P25T", feature: "P25_TRUNK", module: p25System },
 	{ id: 4, token: "NXDN", short: "NXDN", feature: "NXDN", module: nxdnSystem },
 	{ id: 5, token: "DMR_AES", short: "AES", feature: "DMR_AES", module: aesSystem },
+	{ id: 14, token: "TETRA", short: "TETRA", feature: "TETRA", module: tetraSystem },
 ];
 
 export const kindRow = (id) => KINDS.find((k) => k.id === id) ?? null;

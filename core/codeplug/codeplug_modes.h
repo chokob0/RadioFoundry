@@ -90,7 +90,8 @@ bool radio_tetra_fits(void);
 	X(1, DMR_TRUNK, "T3", CONFIG_DMR_TRUNK)	/* a DMR Tier III system */ \
 	X(3, P25_TRUNK, "P25T", CONFIG_P25_TRUNK)	/* a P25 trunked system (2 is reserved for a P25 conventional one) */ \
 	X(4, NXDN, "NXDN", CODEPLUG_RUNS_NXDN) /* NXDN conventional identity and traffic keys */ \
-	X(5, DMR_AES, "AES", CONFIG_DMR_AES)
+	X(5, DMR_AES, "AES", CONFIG_DMR_AES) \
+	X(14, TETRA, "TETRA", CONFIG_TETRA)	/* a TETRA network's air interface keys, by its MCC and MNC */
 
 // A test (or a build that adds a mode out of tree) may append rows of its own, defined before this header
 #ifndef CODEPLUG_KINDS_EXTRA
@@ -103,7 +104,7 @@ bool radio_tetra_fits(void);
 // Whether this build reads the mode-scoped record families (codeplug_records.h): the OR of the build conditions of the
 // modes that use them: P25 and NXDN read their radio-wide records, Tier III its systems. A test defines it 1
 #ifndef CODEPLUG_MODE_RECORDS
-#define CODEPLUG_MODE_RECORDS	(CONFIG_P25 || CONFIG_NXDN || CONFIG_DMR_TRUNK || CONFIG_DMR_AES)
+#define CODEPLUG_MODE_RECORDS	(CONFIG_P25 || CONFIG_NXDN || CONFIG_DMR_TRUNK || CONFIG_DMR_AES || CONFIG_TETRA)
 #endif
 
 #define CODEPLUG_KIND_ENUM(id, token, name, built)	CODEPLUG_KIND_##token = id,

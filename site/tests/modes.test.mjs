@@ -17,6 +17,7 @@ import { nameCheck } from "../static/js/codeplug/modebytes.js";
 import { decodeConv, encodeConv, decodeUnit, decodeTsys, p25System, NAC_ANY } from "../static/js/codeplug/mode_p25.js";
 import { t3System, OPTS as T3_OPTS } from "../static/js/codeplug/mode_t3.js";
 import { aesSystem, randomAesKey } from "../static/js/codeplug/mode_aes.js";
+import { tetraSystem } from "../static/js/codeplug/mode_tetra.js";
 import { m17Kind, decodeConv as m17Decode, encodeConv as m17Encode, m17CallValid } from "../static/js/codeplug/mode_m17.js";
 
 const VECTORS = new URL("../../tests/vectors/channel-modes.txt", import.meta.url);
@@ -585,6 +586,30 @@ test("AES keys are traffic keys: round-trip by system and ID, stripped exports r
 	assert.equal(stripped.channels[0].kind, 5);
 	assert.equal(stripped.channels[0].params.id, 0);
 	assert.ok(stripped.systems.every((s) => s.trafficKeys.length === 0));
+});
+
+test("TETRA: a network's keys by its MCC and MNC, one a cipher, secrets like the others", () => {
+	const m = empty();
+	const net = newSystem(m, 14, "Red 213");
+	net.fields = { ...net.fields, mcc: 213, mnc: 112 };
+	net.trafficKeys = [{ id: 2, key: "0123456789ABCDEF0011" }];
+	m.systems.push(net);
+	numberAll(m);
+	const img = encode(m), again = decode(img);
+	// system, algorithm (2: TEA2), key ID 0, flags, the 10 key bytes
+	assert.equal(hexOf(getValue(area(img), MODE_KEY.traffic)), "0002000000" + "0123456789ABCDEF0011");
+	assert.equal(again.systems[0].type, 14);
+	assert.deepEqual(again.systems[0].fields, { mcc: 213, mnc: 112 });
+	assert.deepEqual(again.systems[0].trafficKeys.map(({ id, key }) => ({ id, key })), [{ id: 2, key: "0123456789ABCDEF0011" }]);
+	assert.equal(tetraSystem.identity(again.systems[0].fields), "213/112");
+	assert.deepEqual(encode(again).bytes, img.bytes);
+	assert.throws(() => tetraSystem.traffic.encode(0, { id: 4, key: "00".repeat(10) }));
+	assert.throws(() => tetraSystem.traffic.encode(0, { id: 1, key: "00".repeat(9) }));
+	assert.equal(tetraSystem.traffic.decode(Uint8Array.of(0, 2, 1, 0, 0, ...new Uint8Array(10))), null, "a key ID other than 0");
+	assert.equal(countSecrets(img.bytes), 1);
+	withoutSecrets(img.bytes);
+	assert.equal(countSecrets(img.bytes), 0);
+	assert.deepEqual(decode(img).systems[0].trafficKeys, []);
 });
 
 test("AES: Generate fills a key from the CSPRNG", () => {

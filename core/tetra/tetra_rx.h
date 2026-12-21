@@ -28,7 +28,7 @@ typedef struct {
 	bool cell;			// mcc, mnc, cc known; sysinfo: la, main_hz, air_enc too
 	bool sysinfo;
 	bool air_enc;			// the cell offers air interface encryption
-	bool key;			// a key is in (tetra_rx_key)
+	uint8_t key;			// the cipher of the key put in (tetra_rx_key), 0 none
 	uint32_t decrypted;		// encrypted PDUs read with it
 	bool key_bad;			// what it decrypts makes no sense: not this cell's key
 	bool voice;			// the codebooks are there: calls are heard, not only shown

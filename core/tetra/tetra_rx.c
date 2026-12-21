@@ -176,8 +176,11 @@ bool tetra_rx_open(tetra_rx_t *m, uint32_t rate_hz, uint16_t counts_per_khz, con
 void tetra_rx_key(tetra_rx_t *m, tetra_tea_t alg, const uint8_t *ck)
 {
 	tetra_key_set(&m->key, alg, ck);
-	if (!m->direct)
+	if (!m->direct) {
 		m->dl.key = &m->key;
+		m->dl.key_bad = 0;		// judged again, as the first one was
+		m->dl.key_wrong = false;
+	}
 }
 
 static void start(tetra_rx_t *m, uint32_t now_ms)
@@ -374,7 +377,7 @@ static void view_network(const tetra_rx_t *m, tetra_view_t *v)
 	v->cell = d->valid;
 	v->sysinfo = d->sysinfo;
 	v->air_enc = (d->services & 2u) != 0;		// BS service details (18.5.2), air interface encryption
-	v->key = m->key.alg != TETRA_TEA_NONE;
+	v->key = (uint8_t)m->key.alg;
 	v->decrypted = d->decrypted;
 	v->key_bad = d->key_wrong;
 	v->follow = f->state == TETRA_FOLLOWING;

@@ -1003,7 +1003,17 @@ static void info_item(uint16_t i, ui_item_t *it)
 	case I_LEVEL: sb_i32(&b, v.rssi_dbm); sb_str(&b, " dBm"); break;
 	case I_QUALITY: sb_u32(&b, v.quality, 1); sb_chr(&b, '%'); break;
 	case I_OFFSET: sb_i32(&b, v.off_hz); sb_str(&b, " Hz"); break;
-	default: sb_str(&b, v.air_enc ? TR(TETRA_VALUE_OFFERED, "Offered") : TR(TETRA_VALUE_NONE, "None")); break;
+	default:
+		if (v.key && v.key_bad) {
+			sb_str(&b, TR(TETRA_VALUE_KEY_WRONG, "Wrong key"));
+		} else if (v.key) {
+			sb_str(&b, TR(TETRA_VALUE_KEY, "Key"));
+			sb_str(&b, " TEA");
+			sb_chr(&b, (char)('0' + v.key));
+		} else {
+			sb_str(&b, v.air_enc ? TR(TETRA_VALUE_OFFERED, "Offered") : TR(TETRA_VALUE_NONE, "None"));
+		}
+		break;
 	}
 }
 

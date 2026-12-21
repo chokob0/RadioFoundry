@@ -58,6 +58,8 @@ void radio_tetra_load(void);
 void radio_tetra_save(void);
 void radio_tetra_power_off(void);	// the save at power off: an open TETRA screen opens again at start-up
 void radio_tetra_stats(radio_tetra_stats_t *st);
+// ui_svc_tetra_view's picture, for another task than the UI's (the debug link)
+bool radio_tetra_view(tetra_view_t *v);
 // Roaming, for the debug link: the cell's reselection parameters (18.5.4), its neighbors, the last measurement of them
 typedef struct {
 	uint16_t resel, measures, moves;

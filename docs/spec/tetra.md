@@ -165,13 +165,13 @@ Frames with a wrong CRC carry the last good one on and fade. Work is a guess fro
 84 MHz one at worst. On the HR_C7000's CK803S a frame takes about 3.3 ms, a tenth.
 
 A timeslot of the call that brings no speech (its burst not seen, both halves signaling, an access assignment with
-errors) is filled in: two bad frames, over which the decoder carries the sound on, three timeslots in a row at most
+errors) is filled in: two bad frames, that keep the sound's timing, three timeslots in a row at most
 (`tetra_dl.c`, `fill`). An access assignment with errors on the call's own timeslot is taken as the call's; the speech's
 CRC decides. Without this the 60 ms are missing in the queue to the speaker, which runs dry later in the call. The queue
 starts two audio blocks after it has two timeslots, since frame 18 brings none. The debug link's `tetra` section counts
 frames made up (`voice_bad`), timeslots filled (`voice_fill`) and holes heard within a call (`voice_cut`), and
 `trail` has a character a timeslot (`tetra_rx.h`). Speech frames without their bits before a turn's first good one don't
-play, and past four in a row the sound fades out.
+play; after it one is carried over at half the level, and the rest of a run are silent.
 
 ## Screens
 

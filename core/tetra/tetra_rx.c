@@ -9,7 +9,6 @@
 #define UM_NONE		0xFFu		// no usage marker: they have 6 bits
 #define PLAY_GAP_MS	800u		// network: a call heard stays on the screen over a gap (the follower gave it 400 ms)
 #define VOICE_GAP_MS	250u		// silent this long, someone else talks or starts again: afresh
-#define BAD_CARRY	4u		// speech frames in a row the sound is carried on over, 30 ms each
 #define SHOWN_MS	2000u		// a network, or signaling encrypted whole, shows this long after it was last heard
 
 static tetra_heard_t *entry(tetra_rx_t *m, uint32_t ssi)
@@ -58,8 +57,9 @@ static void on_res(void *ctx, const tetra_res_t *r)
 static void trail(tetra_rx_t *m, char c) { m->trail[m->trail_n++ % TETRA_TRAIL] = c; }
 
 // The two speech frames of a traffic timeslot. Someone starting or ending to talk brings a few without speech. Before
-// the first good one nothing plays: sound carried on from the last to talk would be a scrap of it. And past BAD_CARRY
-// in a row the sound fades out within a frame instead of droning on
+// the first good one nothing plays: sound carried on from the last to talk would be a scrap of it. One bad frame is
+// carried over at half the level and the rest are silent: the network sends runs of them where nobody's speech reaches
+// it, and two carried over are heard as a stutter
 static void speak(tetra_rx_t *m, uint8_t um, const uint8_t slot[54], const uint8_t *sure, bool stolen, uint16_t *surv)
 {
 	uint8_t frame[2][TETRA_FRAME_BYTES];
@@ -83,9 +83,8 @@ static void speak(tetra_rx_t *m, uint8_t um, const uint8_t slot[54], const uint8
 			continue;
 		m->bad_run = !bad[i] ? 0 : m->bad_run < 0xFF ? m->bad_run + 1 : 0xFF;
 		tetra_acelp_decode(&m->acelp, frame[i], bad[i], m->pcm);
-		for (int k = 0; m->bad_run > BAD_CARRY && k < (int)TETRA_PCM_SAMPLES; k++)
-			m->pcm[k] = (int16_t)(m->bad_run > BAD_CARRY + 1u ? 0 :
-					      m->pcm[k] * ((int)TETRA_PCM_SAMPLES - k) / (int)TETRA_PCM_SAMPLES);
+		for (unsigned k = 0; m->bad_run && k < TETRA_PCM_SAMPLES; k++)
+			m->pcm[k] = (int16_t)(m->bad_run > 1 ? 0 : m->pcm[k] / 2);
 		m->on_pcm(m->pcm_ctx, m->pcm);
 	}
 }

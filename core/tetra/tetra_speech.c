@@ -3,6 +3,7 @@
 // protected classes (16 states, rate 1/3 mother code punctured), the CRC and the order of the speech frame's bits
 #include <string.h>
 #include "tetra_speech.h"
+#include "tetra_code.h"
 
 // The place in the speech frame (1 to 137) of each bit of the three classes of sensitivity
 static const uint8_t class0[51] = {
@@ -35,20 +36,14 @@ static void set(uint8_t *frame, unsigned place, unsigned v)	// place from 1
 }
 
 // The i-th coded bit in the order they were coded
-static unsigned coded(const uint8_t *slot, bool stolen, unsigned i)
-{
-	unsigned at = stolen ? 216 + 101 * (i + 1) % 216 : i % 18 * 24 + i / 18;
+static unsigned nth(bool stolen, unsigned i) { return stolen ? 216 + 101 * (i + 1) % 216 : i % 18 * 24 + i / 18; }
 
-	return (slot[at >> 3] >> (7u - (at & 7u))) & 1u;
-}
-
-void tetra_speech_decode(const uint8_t slot[TETRA_SLOT_BYTES], bool stolen, uint16_t surv[TETRA_SPEECH_SURV],
+void tetra_speech_decode(const uint8_t slot[TETRA_SLOT_BYTES], bool stolen, const uint8_t *sure, uint16_t surv[TETRA_SPEECH_SURV],
 			 uint8_t frame[2][TETRA_FRAME_BYTES], bool bad[2])
 {
 	// The mother code's three bits for a register (u_k .. u_k-4, u_k on top): generators 0x1F, 0x1B, 0x15
 	static const uint8_t branch[32] = { 0, 7, 3, 4, 5, 2, 6, 1, 3, 4, 0, 7, 6, 1, 5, 2,
 					    7, 0, 4, 3, 2, 5, 1, 6, 4, 3, 7, 0, 1, 6, 2, 5 };
-	static const uint8_t pop3[8] = { 0, 1, 1, 2, 1, 2, 2, 3 };
 	const unsigned frames = stolen ? 1 : 2, n1 = 56 * frames, n2 = 30 * frames, ncrc = stolen ? 4 : 8;
 	const unsigned steps = n1 + n2 + ncrc + 4;
 	uint8_t *f = frame[stolen ? 1 : 0];
@@ -58,24 +53,30 @@ void tetra_speech_decode(const uint8_t slot[TETRA_SLOT_BYTES], bool stolen, uint
 
 	memset(frame, 0, 2 * TETRA_FRAME_BYTES);
 	for (unsigned i = 0; i < 51 * frames; i++)		// class 0 is sent as it is
-		set(f + (i % frames) * TETRA_FRAME_BYTES, class0[i / frames], coded(slot, stolen, i));
+		set(f + (i % frames) * TETRA_FRAME_BYTES, class0[i / frames], tetra_get(slot, nth(stolen, i)));
 	for (unsigned i = 0; i < 16; i++)
 		metric[i] = i ? 0x3FFF : 0;
 	for (unsigned k = 0; k < steps; k++) {
-		unsigned p = k < n1 ? k & 7u : (k - n1) & 7u, rx = 0, mask;
+		unsigned p = k < n1 ? k & 7u : (k - n1) & 7u, bits;
+		uint8_t cost[8] = { 0 };	// by the code's bits; one not sent costs nothing
 		uint16_t sv = 0;
 
 		// Class 1 at 2/3: two bits, one, in turn. Class 2 at 8/18 (8/17 alone): two, and a third one now and then
 		if (k < n1)
-			mask = (p & 1u) ? 1u : 3u;
+			bits = (p & 1u) ? 1u : 2u;
 		else
-			mask = p == 0 || (p == 4 && !stolen) ? 7u : 3u;
-		for (unsigned j = 0; mask >> j; j++)
-			rx |= coded(slot, stolen, at++) << j;
+			bits = p == 0 || (p == 4 && !stolen) ? 3u : 2u;
+		for (unsigned j = 0; j < bits; j++) {
+			unsigned i = nth(stolen, at++);
+			uint8_t c0 = tetra_cost(slot, sure, i, 0), c1 = tetra_cost(slot, sure, i, 1);
+
+			for (unsigned v = 0; v < 8; v++)
+				cost[v] = (uint8_t)(cost[v] + ((v >> j) & 1u ? c1 : c0));
+		}
 		for (unsigned ns = 0; ns < 16; ns++) {
 			unsigned u = (ns >> 3) << 4, q = (ns << 1) & 0xEu;
-			uint16_t m0 = (uint16_t)(metric[q] + pop3[(branch[u | q] ^ rx) & mask]);
-			uint16_t m1 = (uint16_t)(metric[q | 1u] + pop3[(branch[u | q | 1u] ^ rx) & mask]);
+			uint16_t m0 = (uint16_t)(metric[q] + cost[branch[u | q]]);
+			uint16_t m1 = (uint16_t)(metric[q | 1u] + cost[branch[u | q | 1u]]);
 
 			if (m1 < m0)
 				sv |= (uint16_t)(1u << ns);

@@ -12,6 +12,7 @@
 #include <stdint.h>
 
 #define TETRA_NB_MAX	7		// neighbor cells in a D-NWRK-BROADCAST
+#define TETRA_AACH_SEEN	8
 #define TETRA_HIST_BITS	1024u		// a power of two, more than a burst and the next one's training
 
 // CMCE PDUs (14.7.1) a resource may carry
@@ -41,8 +42,9 @@ typedef struct {
 } tetra_nb_t;
 
 typedef void (*tetra_res_fn)(void *ctx, const tetra_res_t *r);
-// A traffic timeslot: 432 bits, descrambled, most significant first. stolen: its first half was signaling
-typedef void (*tetra_slot_fn)(void *ctx, uint8_t usage_marker, const uint8_t slot[54], bool stolen);
+// A traffic timeslot: 432 bits, descrambled, most significant first. stolen: its first half was signaling.
+// sure: how sure each bit is (tetra_code.h), or NULL
+typedef void (*tetra_slot_fn)(void *ctx, uint8_t usage_marker, const uint8_t slot[54], const uint8_t *sure, bool stolen);
 
 typedef struct {
 	tetra_res_fn on_res;
@@ -72,6 +74,10 @@ typedef struct {
 	uint8_t pend_type, pend_tn, pend_fn, missed, sb_count;
 	bool synced, have_pend, second_stolen, frag_on;
 	uint8_t hist[TETRA_HIST_BITS / 8];
+	uint8_t hist_sure[TETRA_HIST_BITS / 2];	// how sure each of them is, half a byte a bit
+	uint8_t sure[432];		// ... of the block being read; free as surv is
+	uint32_t aach[TETRA_AACH_SEEN];	// access assignments received without an error
+	uint8_t aach_at;
 	uint8_t seq[54];		// the cell's scrambling sequence
 	uint8_t bits[36];		// the block decoded
 	uint8_t frag[128];		// a fragmented TM-SDU so far

@@ -175,7 +175,7 @@ static struct {
 	uint32_t overs;
 } got;
 
-static void on_slot(void *ctx, uint8_t um, const uint8_t slot[54], bool half)
+static void on_slot(void *ctx, uint8_t um, const uint8_t slot[54], const uint8_t *sure, bool half)
 {
 	unsigned errs = 0;
 

@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "tetra/tetra_code.h"
 #include "tetra/tetra_dl.h"
 #include "tetra/tetra_fm.h"
 #include "tetraSignal.h"
@@ -234,6 +235,51 @@ static void testNoiseBlocks(void)
 	      dl.resources);
 }
 
+// Weak errors: with how sure each bit is, a block comes out that without it doesn't; and an access assignment too far gone
+// for its code, seen before
+static void testSure(void)
+{
+	static uint8_t bits[432], coded[54], sure[432], out[36];
+	static uint16_t surv[TETRA_CODE_SURV];
+	static tetra_dl_t dl;
+	unsigned hard = 0, soft = 0;
+
+	for (unsigned k = 0; k < 200; k++) {
+		uint8_t d[268];
+
+		for (unsigned i = 0; i < sizeof d; i++)
+			d[i] = rnd() & 1u;
+		encode(d, 432, 103, 0, bits);
+		for (unsigned i = 0; i < 432; i++) {
+			bool wrong = rnd() % 25u == 0;
+
+			sure[i] = wrong ? rnd() % 4u : 2u + rnd() % 6u;
+			tetra_put(coded, i, bits[i] ^ wrong);
+		}
+		hard += tetra_decode(coded, NULL, 432, surv, out);
+		if (tetra_decode(coded, sure, 432, surv, out)) {
+			soft++;
+			for (unsigned i = 0; i < sizeof d; i++)
+				CHECK(tetra_get(out, i) == d[i], "bit %u", i);
+		}
+	}
+	CHECK(soft > 170 && hard < 80, "of 200 blocks %u, without it %u", soft, hard);
+
+	tetra_dl_init(&dl, NULL, NULL);
+	ntx = 0;
+	sync_burst(1, 1, 1);
+	for (unsigned k = 0; k < 40; k++) {
+		uint8_t *b = tx + ntx;
+
+		normal_burst(NULL, NULL, NULL, 1u << 12 | MARKER << 6);
+		for (unsigned i = 0; k > 4 && i < 5; i++)
+			b[230 + (k * 7 + i * 3) % 14] ^= 1u;
+	}
+	for (unsigned i = 0; i < ntx / 2; i++)
+		tetra_dl_rx(&dl, (uint8_t)(tx[2 * i] * 2 + tx[2 * i + 1]));
+	CHECK(dl.traffic >= 39 && !dl.crc_bad, "%u traffic slots, %u bad blocks", dl.traffic, dl.crc_bad);
+}
+
 // Speech that looks like a training sequence, whole or a bit off: no burst, and the count of slots goes on
 static void testLookalikes(void)
 {
@@ -279,6 +325,7 @@ int main(void)
 	receive(500, 0, 60, false);	// mostly noise: nothing made up
 	testNoiseBlocks();
 	testLookalikes();
+	testSure();
 	printf("tetraTest: %d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

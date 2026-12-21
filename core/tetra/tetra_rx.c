@@ -54,7 +54,7 @@ static void on_res(void *ctx, const tetra_res_t *r)
 }
 
 // The two speech frames of a traffic timeslot
-static void speak(tetra_rx_t *m, uint8_t um, const uint8_t slot[54], bool stolen, uint16_t *surv)
+static void speak(tetra_rx_t *m, uint8_t um, const uint8_t slot[54], const uint8_t *sure, bool stolen, uint16_t *surv)
 {
 	uint8_t frame[2][TETRA_FRAME_BYTES];
 	bool bad[2];
@@ -63,7 +63,7 @@ static void speak(tetra_rx_t *m, uint8_t um, const uint8_t slot[54], bool stolen
 		tetra_acelp_reset(&m->acelp, m->acelp.tab);
 	m->voice_um = um;
 	m->voice_ms = m->now;
-	tetra_speech_decode(slot, stolen, surv, frame, bad);
+	tetra_speech_decode(slot, stolen, sure, surv, frame, bad);
 	for (unsigned i = 0; i < 2; i++) {
 		tetra_acelp_decode(&m->acelp, frame[i], bad[i], m->pcm);
 		m->on_pcm(m->pcm_ctx, m->pcm);
@@ -71,12 +71,12 @@ static void speak(tetra_rx_t *m, uint8_t um, const uint8_t slot[54], bool stolen
 }
 
 // A network's traffic timeslot
-static void on_slot(void *ctx, uint8_t um, const uint8_t slot[54], bool stolen)
+static void on_slot(void *ctx, uint8_t um, const uint8_t slot[54], const uint8_t *sure, bool stolen)
 {
 	tetra_rx_t *m = ctx;
 
 	if (m->follow.play_um && um == m->follow.play_um)
-		speak(m, um, slot, stolen, m->dl.surv);
+		speak(m, um, slot, sure, stolen, m->dl.surv);
 }
 
 // The direct mode call as one of a network's, for the filter
@@ -87,13 +87,13 @@ static tetra_call_t direct_call(const tetra_rx_t *m)
 	return (tetra_call_t){ .ssi = d->dst, .party = d->talker, .um = 1, .enc = d->enc, .individual = !d->group };
 }
 
-static void on_direct_slot(void *ctx, uint8_t um, const uint8_t slot[54], bool stolen)
+static void on_direct_slot(void *ctx, uint8_t um, const uint8_t slot[54], const uint8_t *sure, bool stolen)
 {
 	tetra_rx_t *m = ctx;
 	tetra_call_t c = direct_call(m);
 
 	if (m->on_pcm && tetra_follow_wants(&m->follow, &c))
-		speak(m, um, slot, stolen, m->d.dmo.surv);
+		speak(m, um, slot, sure, stolen, m->d.dmo.surv);
 }
 
 static void on_burst(void *ctx, const tetra_burst_t *b)

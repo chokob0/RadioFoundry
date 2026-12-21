@@ -175,13 +175,13 @@ static void testChannel(void)
 
 		frames(fr);
 		encode(fr, stolen, slot);
-		tetra_speech_decode(slot, stolen, surv, got, bad);
+		tetra_speech_decode(slot, stolen, NULL, surv, got, bad);
 		CHECK(!bad[1] && bad[0] == stolen, "run %u: bad %d %d", r, bad[0], bad[1]);
 		CHECK(!memcmp(got[1], fr[1], sizeof fr[1]) && (stolen || !memcmp(got[0], fr[0], sizeof fr[0])), "run %u", r);
 		// Noise instead: the CRC says so, but for one in 256 (16 when stolen)
 		for (unsigned i = 0; i < sizeof slot; i++)
 			slot[i] = (uint8_t)rnd();
-		tetra_speech_decode(slot, stolen, surv, got, bad);
+		tetra_speech_decode(slot, stolen, NULL, surv, got, bad);
 		caught += bad[1];
 	}
 	CHECK(caught > 180, "%u of 200 noise slots told", caught);
@@ -193,7 +193,7 @@ static void testChannel(void)
 
 		slot[at >> 3] ^= (uint8_t)(0x80u >> (at & 7u));
 	}
-	tetra_speech_decode(slot, false, surv, got, bad);
+	tetra_speech_decode(slot, false, NULL, surv, got, bad);
 	CHECK(!bad[0] && !bad[1] && !memcmp(got, fr, sizeof fr), "10 errors corrected");
 }
 
@@ -237,9 +237,9 @@ static void testReceiver(void)
 			m.dl.on_res(m.dl.res_ctx, &r);
 		tetra_rx_tick(&m, now += 20, -80);
 	}
-	m.dl.on_slot(m.dl.res_ctx, 21, slot, false);
+	m.dl.on_slot(m.dl.res_ctx, 21, slot, NULL, false);
 	CHECK(heard == 0, "another call's slot");
-	m.dl.on_slot(m.dl.res_ctx, 20, slot, false);
+	m.dl.on_slot(m.dl.res_ctx, 20, slot, NULL, false);
 	CHECK(heard == 2 && m.acelp.good_seen, "two frames a slot");
 	tetra_rx_view(&m, &v);
 	CHECK(v.voice && v.playing, "the view");

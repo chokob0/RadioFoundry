@@ -69,7 +69,7 @@ static void bits(const tetra_burst_t *b, unsigned pos, unsigned n, const uint8_t
 
 static bool decode(tetra_dmo_t *m, const uint8_t *coded, unsigned n)
 {
-	bool ok = tetra_decode(coded, n, m->surv, m->pdu);
+	bool ok = tetra_decode(coded, NULL, n, m->surv, m->pdu);
 
 	if (ok)
 		m->crc_good++;
@@ -323,7 +323,7 @@ static void normal(tetra_dmo_t *m, const tetra_burst_t *b, bool repeated)
 	m->traffic_fn = (uint8_t)fn(m);
 	m->traffic++;
 	if (m->on_slot)
-		m->on_slot(m->ctx, 1, c, stolen);
+		m->on_slot(m->ctx, 1, c, NULL, stolen);
 }
 
 void tetra_dmo_rx(tetra_dmo_t *m, const tetra_burst_t *b, int32_t slots)

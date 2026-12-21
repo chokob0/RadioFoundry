@@ -58,6 +58,7 @@ carriers of a real network) undoes both and leaves 1200 counts/kHz.
 | Measured on one radio | Result |
 |---|---|
 | A real network at about -60 dBm, 90 s | 3069 blocks with a right CRC, 1 wrong; no samples lost; moves to the main carrier by itself |
+| A recorded cell with noise added, through a model of the tap (on a computer), 12 and 10 dB | 98 and 84 % of the blocks with soft decisions (73 and 32 % before them), 95 and 92 % of the speech |
 | Direct mode at 433.5 MHz from a signal generator (an SDR), one call with two overs | 404 speech frames, as many as on a computer. Through a repeater, a gateway and both: 400, 404, 400 |
 | Processor | A third with no call, about half with one |
 | After leaving | FM receives, and the audio clock divider is back |

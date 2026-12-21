@@ -6,7 +6,7 @@
 
 #define DEG45		0x20000000
 #define SEARCH_SYMS	128		// symbols an instant is judged over
-#define LOST_DEG	19		// average distance that means no signal, or the wrong instant
+#define LOST_DEG	21		// average distance that means no signal (it gives 22) or the wrong instant
 #define LOST_SYMS	512
 #define EL_Q16(m)	((int32_t)((m)->step / 8))	// early and late: an eighth of a symbol
 
@@ -150,6 +150,17 @@ static void search(tetra_fm_t *m, uint32_t p)
 	m->tim = 0;
 }
 
+// The first bit changes at 0 and 180 degrees, the second one at +-90
+static uint8_t dibit(uint32_t d)
+{
+	static const uint8_t bits[4] = { 0, 1, 3, 2 };
+	unsigned q = d >> 30, from0 = (d >> 27) & 7u;	// eighths of a quadrant from where it begins
+
+	if (q & 1u)
+		return (uint8_t)(bits[q] | (7u - from0) << 2 | from0 << 5);
+	return (uint8_t)(bits[q] | from0 << 2 | (7u - from0) << 5);
+}
+
 uint16_t tetra_fm_rx(tetra_fm_t *m, const int16_t *x, uint16_t n, uint8_t *out)
 {
 	uint16_t no = 0;
@@ -179,7 +190,7 @@ uint16_t tetra_fm_rx(tetra_fm_t *m, const int16_t *x, uint16_t n, uint8_t *out)
 			m->err += (mag(e[1]) >> 8) - (m->err >> 8);
 			// The eye is as open a little early as a little late at the right instant
 			m->tim += ((int32_t)(mag(e[0]) >> 8) - (int32_t)(mag(e[2]) >> 8) - m->tim) / 32;
-			out[no++] = (uint8_t)((d >> 30) == 0 ? 0 : (d >> 30) == 1 ? 1 : (d >> 30) == 2 ? 3 : 2);
+			out[no++] = dibit(d);
 			m->next += (int32_t)m->step + m->tim / 4096;
 			if (m->n < LOST_SYMS) {
 				m->n++;

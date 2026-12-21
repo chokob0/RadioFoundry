@@ -4,6 +4,7 @@
 #include <string.h>
 #include "tetra_dl.h"
 #include "tetra_code.h"
+#include "tetra_fm.h"
 
 #define BURST_BITS	510u
 #define N_TRAIN		0x343A74u		// normal training sequence 1 (9.4.4.3.2)
@@ -17,6 +18,11 @@
 enum { BURST_NONE, BURST_FULL, BURST_HALVES, BURST_SYNC };
 
 static unsigned hist(const tetra_dl_t *m, uint32_t i) { return tetra_get(m->hist, i & (TETRA_HIST_BITS - 1u)); }
+
+static uint8_t hist_sure(const tetra_dl_t *m, uint32_t i)
+{
+	return (m->hist_sure[(i & (TETRA_HIST_BITS - 1u)) >> 1] >> (i & 1u ? 4 : 0)) & 15u;
+}
 
 // Reed-Muller (30,14) (8.2.3.2) by majority: each bit as received and from four sums of parity bits
 static uint16_t rm3014(uint32_t w)
@@ -39,6 +45,54 @@ static uint16_t rm3014(uint32_t w)
 		out = (uint16_t)((out << 1) | (votes >= 3));
 	}
 	return out;
+}
+
+// Its code word, as received
+static uint32_t rm3014_word(uint16_t v)
+{
+	static const uint16_t parity[14] = {
+		0x06D9, 0x07B4, 0x043F, 0x3C07, 0x5C19, 0x6C2A, 0x7434, 0xFBFF,
+		0x9CC1, 0xAD42, 0xB584, 0xCE48, 0xD690, 0xE720 };
+	uint32_t w = 0;
+
+	for (unsigned i = 0; i < 14; i++)
+		if ((v >> (13 - i)) & 1u)
+			w ^= 1u << i | (uint32_t)parity[i] << 14;
+	return w;
+}
+
+// What a slot is for: no CRC tells a wrong one, and the majority above gives in to a few errors. A cell says the same few
+// things over and over, so one of the last seen whole may be nearer to what came, by how sure each bit is
+static uint16_t access(tetra_dl_t *m, uint32_t w, const uint8_t sure[30])
+{
+	uint16_t best = rm3014(w);
+	uint32_t word = rm3014_word(best);
+	unsigned least = 0;
+
+	if (word == w) {
+		for (unsigned i = 0; i < TETRA_AACH_SEEN; i++)
+			if (m->aach[i] == w)
+				return best;
+		m->aach[m->aach_at] = w;
+		m->aach_at = (uint8_t)((m->aach_at + 1u) % TETRA_AACH_SEEN);
+		return best;
+	}
+	for (unsigned k = 0; k <= TETRA_AACH_SEEN; k++) {
+		uint32_t c = k ? m->aach[k - 1] : word;
+		unsigned cost = 0;
+
+		if (k && !c)
+			continue;
+		for (unsigned i = 0; i < 30; i++)
+			if (((c ^ w) >> i) & 1u)
+				cost += 1u + sure[i];
+		if (k && cost >= least)
+			continue;
+		least = cost;
+		if (k)
+			best = rm3014(c);
+	}
+	return best;
 }
 
 uint32_t tetra_dl_hz(const tetra_dl_t *m, uint16_t carrier, uint8_t band, uint8_t offset)
@@ -314,9 +368,13 @@ static void block(tetra_dl_t *m, uint32_t a, uint32_t b, unsigned n)
 	unsigned nbits = n * 2 / 3 - 20, p = 0;
 
 	m->second_stolen = false;
-	for (unsigned i = 0; i < n; i++)
-		tetra_put(c, i, hist(m, i < 216 ? a + i : b + i - 216) ^ tetra_get(m->seq, i));
-	if (!tetra_decode(c, n, m->surv, m->bits)) {
+	for (unsigned i = 0; i < n; i++) {
+		uint32_t at = i < 216 ? a + i : b + i - 216;
+
+		tetra_put(c, i, hist(m, at) ^ tetra_get(m->seq, i));
+		m->sure[i] = hist_sure(m, at);
+	}
+	if (!tetra_decode(c, m->sure, n, m->surv, m->bits)) {
 		m->crc_bad++;
 		return;
 	}
@@ -339,9 +397,11 @@ static void bsch(tetra_dl_t *m, uint32_t start)
 	uint32_t fn, mn;
 
 	tetra_scramble(seq, 120, 3);
-	for (unsigned i = 0; i < 120; i++)
+	for (unsigned i = 0; i < 120; i++) {
 		tetra_put(seq, i, hist(m, start + 94 + i) ^ tetra_get(seq, i));
-	if (!tetra_decode(seq, 120, m->surv, d))
+		m->sure[i] = hist_sure(m, start + 94 + i);
+	}
+	if (!tetra_decode(seq, m->sure, 120, m->surv, d))
 		return;
 	fn = tetra_val(d, 12, 5);
 	mn = tetra_val(d, 17, 6);
@@ -368,16 +428,21 @@ static void traffic(tetra_dl_t *m, uint32_t s, uint8_t um, bool stolen)
 	m->traffic++;
 	if (!m->on_slot)
 		return;
-	for (unsigned i = 0; i < 432; i++)
-		tetra_put(slot, i, hist(m, i < 216 ? s + 14 + i : s + 282 + i - 216));
+	for (unsigned i = 0; i < 432; i++) {
+		uint32_t at = i < 216 ? s + 14 + i : s + 282 + i - 216;
+
+		tetra_put(slot, i, hist(m, at));
+		m->sure[i] = hist_sure(m, at);
+	}
 	for (unsigned i = 0; i < sizeof slot; i++)
 		slot[i] ^= m->seq[i];
-	m->on_slot(m->res_ctx, um, slot, stolen);
+	m->on_slot(m->res_ctx, um, slot, m->sure, stolen);
 }
 
 static void burst(tetra_dl_t *m)
 {
 	uint32_t s = m->pending, w = 0;
+	uint8_t sure[30];
 	unsigned aach, f1;
 	bool control;
 
@@ -388,9 +453,13 @@ static void burst(tetra_dl_t *m)
 	}
 	if (!m->valid)
 		return;
-	for (unsigned i = 0; i < 30; i++)	// the broadcast block, around the training sequence
-		w |= (uint32_t)(hist(m, i < 14 ? s + 230 + i : s + 252 + i) ^ tetra_get(m->seq, i)) << i;
-	aach = rm3014(w);
+	for (unsigned i = 0; i < 30; i++) {	// the broadcast block, around the training sequence
+		uint32_t at = i < 14 ? s + 230 + i : s + 252 + i;
+
+		w |= (uint32_t)(hist(m, at) ^ tetra_get(m->seq, i)) << i;
+		sure[i] = hist_sure(m, at);
+	}
+	aach = access(m, w, sure);
 	f1 = (aach >> 6) & 0x3Fu;
 	control = m->pend_fn == 18 || (aach >> 12) == 0 || f1 < 4;	// frame 18 is control whatever it says
 	if (m->pend_tn && m->pend_fn != 18)
@@ -425,14 +494,17 @@ static void next_slot(tetra_dl_t *m)
 		m->mn = 1;
 }
 
-static void rx_bit(tetra_dl_t *m, unsigned bit)
+static void rx_bit(tetra_dl_t *m, unsigned bit, unsigned sure)
 {
 	uint32_t t22, end = 0;
 	unsigned en, ep, ey;
 	bool at_y, at_n, open;
 	uint8_t type = BURST_NONE;
 
+	uint8_t *h = &m->hist_sure[(m->w & (TETRA_HIST_BITS - 1u)) >> 1];
+
 	tetra_put(m->hist, m->w & (TETRA_HIST_BITS - 1u), bit);
+	*h = (uint8_t)(m->w & 1u ? (*h & 15u) | sure << 4 : (*h & 0xF0u) | sure);
 	m->w++;
 	m->since++;
 	m->sr = (m->sr << 1) | bit;
@@ -440,19 +512,19 @@ static void rx_bit(tetra_dl_t *m, unsigned bit)
 	en = tetra_pop32(t22 ^ N_TRAIN);
 	ep = tetra_pop32(t22 ^ P_TRAIN);
 	ey = tetra_pop32((uint32_t)(m->sr ^ Y_TRAIN)) + tetra_pop32((uint32_t)((m->sr ^ Y_TRAIN) >> 32) & 0x3Fu);
-	// since: bits since the last burst's start. A few errors are taken where a training sequence is due, hardly any near
+	// since: bits since the last burst's start. Errors are taken where a training sequence is due, hardly any near
 	// it (a sample lost moves the cadence). In between nothing is, until one didn't come: speech looks like one now and
 	// then, and a burst too many costs the next blocks and puts the slot count out
 	at_y = m->synced && m->since == BURST_BITS + Y_END;
 	at_n = m->synced && m->since == BURST_BITS + N_END;
 	open = !m->synced || m->missed || m->since >= BURST_BITS + Y_END - NEAR_BITS;
-	if (open && ey <= (at_y ? 5u : 2u)) {
+	if (open && ey <= (at_y ? 9u : 2u)) {
 		type = BURST_SYNC;
 		end = Y_END;
-	} else if (open && en <= (at_n ? 3u : 1u)) {
+	} else if (open && en <= ep && en <= (at_n ? 6u : 1u)) {
 		type = BURST_FULL;
 		end = N_END;
-	} else if (open && ep <= (at_n ? 3u : 1u)) {
+	} else if (open && ep <= (at_n ? 6u : 1u)) {
 		type = BURST_HALVES;
 		end = N_END;
 	}
@@ -484,8 +556,8 @@ static void rx_bit(tetra_dl_t *m, unsigned bit)
 
 void tetra_dl_rx(tetra_dl_t *m, uint8_t dibit)
 {
-	rx_bit(m, (dibit >> 1) & 1u);
-	rx_bit(m, dibit & 1u);
+	rx_bit(m, (dibit >> 1) & 1u, TETRA_SURE(dibit, true));
+	rx_bit(m, dibit & 1u, TETRA_SURE(dibit, false));
 }
 
 void tetra_dl_init(tetra_dl_t *m, tetra_res_fn fn, void *ctx)

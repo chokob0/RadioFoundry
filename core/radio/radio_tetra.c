@@ -397,9 +397,14 @@ void radio_tetra_level(int16_t rssi_dbm)
 
 static void defaults(void)
 {
+	uint32_t start = HZ_START;
+
+	for (unsigned i = 0; i < TETRA_BANDS && !board_in_band(start, false); i++)
+		if (band_ok((uint8_t)i))
+			start = tetra_bands[i].lo_hz;
 	for (unsigned i = 0; i < 2; i++)
-		if (keep.hz[i] == 0)
-			keep.hz[i] = HZ_START;
+		if (!board_in_band(keep.hz[i], false))	// none yet, or kept from before the bands changed
+			keep.hz[i] = start;
 }
 
 bool radio_tetra_begin(void)
@@ -474,7 +479,7 @@ void radio_tetra_end(void)
 	board.baseband->rx_stop();
 	stop = true;
 	xTaskNotifyGive(task);
-	for (int i = 0; i < 200 && !stopped; i++)
+	while (!stopped)			// its stack and state are in the borrowed memory: never given back under it
 		vTaskDelay(1);
 	xSemaphoreTake(lock, portMAX_DELAY);
 	mem = NULL;

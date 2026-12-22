@@ -871,7 +871,9 @@ def trunk_slot(radio, backup_dir, free=False):
     lo, hi = cps_client.SETTINGS_AREA
     if cps_client.area_state(probe[lo:hi]) != "valid":
         skip("state", "the codeplug settings area isn't valid: the restore couldn't take the system back")
-    core = radio.core()
+    number = pick_channel(radio, probe)
+    if number == 0:
+        skip("state", "the codeplug has no stored channel to make a trunked one")
     keys = set(area_keys(probe[lo:hi]))
     if free:
         if KEY_CH_TAG + number - 1 in keys:

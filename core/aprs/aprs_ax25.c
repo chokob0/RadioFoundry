@@ -13,12 +13,12 @@
 #include "board.h"
 #if CONFIG_APRS_RX
 #include "usbaudio/audio_mux.h"
+#include "radio/fm_rx_audio.h"
 #endif
 #include "settings/settings.h"
 
 #define TAIL_FLAGS	3
 #define MIN_FLAGS	8
-#define RX_SPAN		160u		// mux samples demodulated before they are released (20 ms at 8 kHz)
 #define RF_TRIES	3		// a frame given up after this many failed transmissions
 #define RF_RETRY_MS	15000u		// after a failed transmission
 // A heard station's position older than this is dropped: other packets keep the entry, and its age would wrap at
@@ -959,19 +959,6 @@ void aprs_rx_audio(const int16_t *s, size_t n, uint32_t now_ms)
 	afsk_demod(&aprs_s.demod, s, n);
 }
 
-// The receive audio: the board's own AFSK receive path, else FM receive audio on the shared PCM stream (boards whose
-// audio tap has AUDIO_TAP_FM_RX: 8 kHz, audio_mux.h)
-static bool rx_by_board(void)
-{
-	const hal_afsk_t *h = board.afsk;
-	return h != NULL && h->rx_start != NULL && h->rx_read != NULL;
-}
-
-static bool rx_by_stream(void)
-{
-	return board.audio != NULL && board.audio_tap != NULL && (board.audio_tap->caps & AUDIO_TAP_FM_RX) != 0;
-}
-
 // A start the board refused (no memory, its audio path busy) is tried again this much later, not on every tick: each
 // try routes the receiver and back
 #define RX_RETRY_MS	1000u
@@ -984,13 +971,7 @@ void aprs_rx_release(void)
 	if (!aprs_s.rx_running) {
 		return;
 	}
-	if (rx_by_board()) {
-		if (board.afsk->rx_stop != NULL) {
-			board.afsk->rx_stop();
-		}
-	} else {
-		audio_mux_aprs_rx(false);
-	}
+	fm_rx_audio_stop(FM_RX_AUDIO_APRS);
 	aprs_s.rx_running = false;
 }
 
@@ -1007,20 +988,14 @@ uint32_t aprs_mute_hz(void)
 // The receive path: on while receiving FM with the setting on (radio task, outside the lock)
 void aprs_ax25_rx_service(const aprs_radio_t *r, uint32_t now_ms)
 {
-	const hal_afsk_t *h = board.afsk;
-	bool own = rx_by_board();
 	bool want = aprs_s.cfg.rx_on && r->fm_rx && r->rx_hz != 0 && r->rx_hz == aprs_cfg_freq(&aprs_s.cfg) &&
-		    (own || rx_by_stream());
+		    fm_rx_audio_can();
 	// The wait only after a refusal: an old rx_retry_ms compared 24.8 days later would read as in the future
 	if (want && !aprs_s.rx_running && (!aprs_s.rx_retry_wait || (int32_t)(now_ms - aprs_s.rx_retry_ms) >= 0)) {
 		aprs_s.rx_peak = 0;
 		// A rate over AFSK_RATE_MAX fails the init: counted and retried later, as a refused start
-		bool ok = afsk_demod_init(&aprs_s.demod, own ? h->rx_rate_hz : 8000u, demod_frame, NULL);
-		if (ok && own) {
-			ok = h->rx_start();
-		} else if (ok) {
-			audio_mux_aprs_rx(true);
-		}
+		bool ok = afsk_demod_init(&aprs_s.demod, fm_rx_audio_rate(), demod_frame, NULL) &&
+			  fm_rx_audio_start(FM_RX_AUDIO_APRS);
 		aprs_s.rx_running = ok;
 		aprs_s.rx_retry_wait = !ok;
 		if (!ok) {
@@ -1033,19 +1008,11 @@ void aprs_ax25_rx_service(const aprs_radio_t *r, uint32_t now_ms)
 	if (!want) {
 		aprs_s.rx_retry_wait = false;	// a refusal's wait is for the try it followed, not a later one
 	}
-	if (aprs_s.rx_running && own) {
-		int16_t buf[64];	// 8 ms at 8 kHz; the mux's audio is read in place
-		uint16_t k;
-		while ((k = h->rx_read(buf, (uint16_t)(sizeof(buf) / sizeof(buf[0])))) != 0) {
+	if (aprs_s.rx_running) {
+		int16_t buf[64];	// 8 ms at 8 kHz
+		size_t k;
+		while ((k = fm_rx_audio_read(buf, sizeof(buf) / sizeof(buf[0]))) != 0) {
 			aprs_rx_audio(buf, k, now_ms);
-		}
-	} else if (aprs_s.rx_running) {
-		const int16_t *pcm;
-		uint32_t k;
-		while ((k = audio_mux_aprs_peek(&pcm)) != 0) {
-			k = k < RX_SPAN ? k : RX_SPAN;	// the writer gets the space back a span at a time, as before
-			aprs_rx_audio(pcm, k, now_ms);
-			audio_mux_aprs_consume(k);
 		}
 	}
 }
@@ -1054,7 +1021,7 @@ void aprs_ax25_rx_service(const aprs_radio_t *r, uint32_t now_ms)
 bool aprs_can_receive(void)
 {
 #if CONFIG_APRS_RX
-	return rx_by_board() || rx_by_stream();
+	return fm_rx_audio_can();
 #else
 	return false;
 #endif

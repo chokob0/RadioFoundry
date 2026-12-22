@@ -1,0 +1,6 @@
+P25 fase 2 (troncales) y P25 AES-256 con tu clave, solo recepción
+Perfiles en el instalador web (MD-UV380, DM-1701, MD-9600): voz digital radioaficionado o profesional/escáner
+Herramientas > Panorama: espectro y cascada alrededor del canal
+Herramientas > SSTV: imágenes en FM (Robot, Martin, Scottie, PD; también las de la ISS)
+DM-32UV: TETRA con banda «Todas», más bandas y mando para buscar mejor célula en llamada
+DM-32UV: recepción fuera de banda hasta 1000 MHz (P25 a 800 MHz, TETRA 870-921), sin medir

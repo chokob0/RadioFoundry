@@ -147,3 +147,6 @@ docs/spec/sfr.md#6-known-issues-by-radio the per-radio known issues of the exper
 # M17Forge's own release: the radios it builds images for and the notes of each release.
 .github/workflows/m17forge-release.yml M17Forge's release builds one image for each of its radios
 .github/release-notes/* M17Forge's release notes say which radios got what
+
+# Credits: GPL code taken from another firmware keeps its authors and project by name.
+core/sstv/sstv.c credits the firmware its frequency estimator came from, by its project name (GPL attribution)

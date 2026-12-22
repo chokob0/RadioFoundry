@@ -165,7 +165,7 @@ The bands are ETSI's pairs, where the radio tunes them, every 25 kHz (a carrier 
 base stations' (downlinks): 390-395, 395-400, 390-400, 420-430, 460-470 and 915-921 MHz. The terminals' (uplinks:
 direct mode channels and the terminals' side of a call, never a cell): 380-385, 385-390, 380-390, 410-420, 450-460 and
 870-876 MHz. The choice goes through them by frequency. The stored choice keeps the numbers of the first six (as
-portapack-tetra's); 870-876 and 915-921 MHz need the DM-32UV's receive past the rated bands. **All** (`TETRA_BAND_ALL`, after them; never the default) is every band the
+portapack-tetra's); 870-876 and 915-921 MHz need a radio that tunes them, or its receive past the rated bands. **All** (`TETRA_BAND_ALL`, after them; never the default) is every band the
 radio tunes except one inside another (390-395 and 395-400 inside 390-400), one after another
 (`tetra_scan_set_bands`): a network search and the list leave the uplinks out (unless only uplinks are left); a network search tries the cells used last whatever their band, then each band in turn
 until one answers, and the known cells again each time round; the list goes through every band; a direct mode scan goes

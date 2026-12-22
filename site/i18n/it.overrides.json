@@ -1,0 +1,9 @@
+{
+ "_about": "Traduzione propria di questa lingua dei testi che vengono dal repository (titoli e riassunti dei profili di config/variants): en.json non contiene queste chiavi.",
+ "variant.full.title": "Completa",
+ "variant.full.summary": "Tutte le funzioni supportate dalla radio.",
+ "variant.hamdv.title": "Voce digitale radioamatoriale",
+ "variant.hamdv.summary": "DMR, M17, D-STAR, YSF, FM e cercapersone. Toglie i modi professionali e di ascolto, lasciando più memoria al resto.",
+ "variant.scanner.title": "Professionale e ascolto",
+ "variant.scanner.summary": "DMR, P25 (trunking fase 1 e 2), NXDN, dPMR, cercapersone e FM. Toglie i modi di voce digitale radioamatoriale, lasciando più memoria al resto."
+}

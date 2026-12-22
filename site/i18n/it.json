@@ -2464,7 +2464,7 @@
  "editor.sig.no_audio": "Nessun audio qui",
  "editor.sig.empty": "Nessun passo: il suono standard",
  "flash.release.title": "Scegli il firmware",
- "flash.release.intro": "L'ultima versione di M17Forge per questa radio. L'immagine viene da questo sito ed è verificata con il suo manifesto prima di scrivere qualsiasi cosa.",
+ "flash.release.intro": "L'ultima versione di M17Forge per questa radio. Alcune radio hanno più di un'immagine: quella completa e profili che tolgono modi che forse non usi, per lasciare memoria libera al resto. L'immagine viene da questo sito ed è verificata con il suo manifesto prima di scrivere qualsiasi cosa.",
  "flash.release.loading": "Download e verifica dell'immagine…",
  "flash.release.failed": "Impossibile ottenere l'immagine: {error}",
  "screen.tetra_idle": "TETRA: in attesa di una chiamata",

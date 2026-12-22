@@ -72,7 +72,8 @@ jobs:
       - name: Host tests
         run: make -C tests/host -j"$(nproc)" run
 
-      # The images M17Forge releases: board and build options. A new image is a line here
+      # The images M17Forge releases: board, build options and profile (VARIANT=, config/variants). A new image is a
+      # line here
       - name: Build, stack-check and package
         env:
           V: ${{ steps.v.outputs.version }}
@@ -85,8 +86,14 @@ jobs:
             make BOARD="$board" $opts RELEASE="$V" -j"$(nproc)" > "build-$board.log" 2>&1 || { tail -40 "build-$board.log"; exit 1; }
             grep -E '^ +(FLASH|RAM|CCMRAM):' "build-$board.log" | sed "s/^/$board $opts: /"
             make BOARD="$board" $opts RELEASE="$V" stack-check | tail -1
+            # VARIANT=<profile> (config/variants) goes to release.py as --variant, any other NAME=value as a build option
             set --
-            for o in $opts; do set -- "$@" --build-option "$o"; done
+            for o in $opts; do
+              case $o in
+              VARIANT=*) set -- "$@" --variant "${o#VARIANT=}" ;;
+              *) set -- "$@" --build-option "$o" ;;
+              esac
+            done
             python tools/release.py --board "$board" "$@" --version "$V" --out "$D"
           done <<'EOF'
           mduv380

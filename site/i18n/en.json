@@ -2464,7 +2464,7 @@
  "editor.sig.no_audio": "No audio here",
  "editor.sig.empty": "No steps: the standard sound",
  "flash.release.title": "Choose the Firmware",
- "flash.release.intro": "M17Forge's latest release for this radio. The image comes from this site and is checked against its manifest before anything is written.",
+ "flash.release.intro": "M17Forge's latest release for this radio. Some radios have more than one image: the full one, and profiles that leave out modes you may not use to keep memory free for the rest. The image comes from this site and is checked against its manifest before anything is written.",
  "flash.release.loading": "Downloading and checking the image…",
  "flash.release.failed": "Couldn't get the image: {error}",
  "screen.tetra_idle": "TETRA: waiting for a call",

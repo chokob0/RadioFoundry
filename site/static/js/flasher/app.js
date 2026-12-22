@@ -1201,14 +1201,22 @@ function releaseView() {
 		return v ? [v.title, v.text].filter(Boolean).join(" · ") : null;
 	}).filter(Boolean);
 	const same = (r) => buildOptions().every((o) => !S.buildOptions?.[o.name] || S.buildOptions[o.name] === releaseOptions(r)[o.name]);
-	// the newest release that matches what the radio said it is (5 W or 10 W), else the newest
-	if (!S.release || !rels.includes(S.release)) S.release = rels.find(same) || rels[0] || null;
+	// A release's profile (a release variant, config/variants: the modes it leaves out to free memory) and what it
+	// leaves out, the full image first
+	const variantOf = (r) => S.data.variants.find((v) => v.id === (r.variant || "full")) || null;
+	const leftOut = (r) => (variantOf(r)?.off || []).map((o) => S.data.features.find((f) => f.name === o.name)?.title || o.name);
+	rels.sort((a, b) => (a.variant === "full" ? 0 : 1) - (b.variant === "full" ? 0 : 1));
+	// the newest release that matches what the radio said it is (5 W or 10 W, its profile), else the newest
+	const sameVariant = (r) => (r.variant || "full") === (S.current?.preset || "full");
+	if (!S.release || !rels.includes(S.release)) S.release = rels.find((r) => same(r) && sameVariant(r)) || rels.find(same) || rels[0] || null;
 	const draw = () => {
 		if (S.firmware && S.firmware.release !== S.release) S.firmware = null;
 		const cards = rels.map((r) => h("button", { class: "choice", type: "button", role: "radio",
 			"aria-checked": String(S.release === r), onclick: () => { S.release = r; draw(); } },
-			h("strong", {}, `M17Forge ${r.version}`),
+			h("strong", {}, `M17Forge ${r.version}` + (variantOf(r) && r.variant !== "full" ? ` · ${variantOf(r).title}` : "")),
 			...optionTexts(r).map((x) => h("span", { class: "small" }, x)),
+			variantOf(r)?.summary ? h("span", { class: "small" }, variantOf(r).summary) : null,
+			leftOut(r).length ? h("span", { class: "small muted" }, `${t("variant.leaves_out")}: ${leftOut(r).join(", ")}`) : null,
 			h("span", { class: "small muted" }, `${Math.round(r.size / 1024)} KB · ${r.git}`)));
 		const help = buildOptions().map((o) => o.help).filter(Boolean);
 		S.forward(button(t(`flash.nav.to_${stepsFor()[S.step + 1]}`), go, { primary: true, disabled: !S.release || !!S.loading }), null);

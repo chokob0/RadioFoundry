@@ -235,5 +235,9 @@
  "flash.bootloader.Turn the radio off and connect the programming cable.": "关闭电台，连接编程线。",
  "flash.bootloader.Hold PTT and SK1.": "按住 PTT 和 SK1。",
  "flash.bootloader.Turn the radio on while you hold both keys. The green LED lights.": "保持按住两个键的同时开机。绿色 LED 亮起。",
- "flash.bootloader.Release the keys.": "松开按键。"
+ "flash.bootloader.Release the keys.": "松开按键。",
+ "variant.hamdv.title": "业余数字语音",
+ "variant.hamdv.summary": "DMR、M17、D-STAR、YSF、FM 和寻呼。去掉专业和监听模式，为其余功能留出更多内存。",
+ "variant.scanner.title": "专业与监听",
+ "variant.scanner.summary": "DMR、P25（一期和二期集群）、NXDN、dPMR、寻呼和 FM。去掉业余数字语音模式，为其余功能留出更多内存。"
 }

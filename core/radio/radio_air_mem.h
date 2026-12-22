@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 The RadioFoundry Authors
+// The memory the air modes take turns in, one running at a time (radio_nxdn.c, radio_m17.c, radio_dstar.c,
+// radio_ysf.c). With P25 built it is P25's while P25 doesn't run (radio_p25_idle_mem, made large enough for each).
+// Without P25 it is one block as large as the largest of them (radio_air_mem.c): each mode in memory of its own would
+// take their sum.
+#ifndef RADIO_AIR_MEM_H
+#define RADIO_AIR_MEM_H
+
+#include <stddef.h>
+#include "config.h"
+
+#if CONFIG_P25
+#include "radio/radio_p25.h"
+static inline void *radio_air_idle_mem(size_t *len)
+{
+	return radio_p25_idle_mem(len);
+}
+#else
+// The block and its size; never NULL (nothing else runs in it)
+void *radio_air_idle_mem(size_t *len);
+#endif
+
+#endif

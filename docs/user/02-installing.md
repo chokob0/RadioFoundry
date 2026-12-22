@@ -123,7 +123,7 @@ release:
 | Professional and scanner | DMR, P25 (Phase 1 and 2 trunking), NXDN, dPMR, pagers, FM | M17, D-STAR, YSF |
 
 Each card lists what its image leaves out. The installer picks the profile the radio already runs. A profile frees
-memory, so later releases have room for new features on it. Channels of a mode the image leaves out stay in the
+memory (Professional and scanner the most), so later releases have room for new features on it. Channels of a mode the image leaves out stay in the
 codeplug; the radio can't use them until you install an image with that mode.
 
 ### Coming from another open firmware

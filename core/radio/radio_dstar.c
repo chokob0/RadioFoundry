@@ -14,13 +14,7 @@
 #include "hal_time.h"
 #include "dstar/dstar_codeplug.h"
 #include "radio/radio_bands.h"
-#if CONFIG_P25
-#include "radio/radio_p25.h"
-#define DSTAR_MEM_SHARED	1	// P25's memory is idle while D-STAR runs, and made large enough for it (radio_p25.c)
-#else
-#define DSTAR_MEM_SHARED	0
-static radio_dstar_mem_t own_mem;
-#endif
+#include "radio/radio_air_mem.h"	// the memory it runs in, taking turns with the other air modes
 
 // A simplex receiver needs time to settle on the carrier and find the bit clock before the frame sync: idle bits
 // first (lyra's SIMPLEX_ACQUIRE_MS)
@@ -118,16 +112,12 @@ static void header_load(dstar_header_t *header, const channel_t *ch, uint16_t nu
 
 static radio_dstar_mem_t *mem_get(void)
 {
-#if DSTAR_MEM_SHARED
 	size_t len = 0;
-	void *m = radio_p25_idle_mem(&len);
+	void *m = radio_air_idle_mem(&len);
 
 	if (m == NULL || len < sizeof(radio_dstar_mem_t) || ((uintptr_t)m & 7u) != 0)
 		return NULL;
 	return m;
-#else
-	return &own_mem;
-#endif
 }
 
 bool radio_dstar_begin(const channel_t *ch, uint16_t number)

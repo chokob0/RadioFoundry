@@ -16,13 +16,7 @@
 #include "codeplug/codeplug_modes.h"
 #include "dmr/ambe/ambeVoice.h"
 #include "dmr/call/dmr_call.h"
-#if CONFIG_P25
-#include "radio/radio_p25.h"
-#define YSF_MEM_SHARED	1	// P25's memory is idle while YSF runs, and made large enough for it (radio_p25.c)
-#else
-#define YSF_MEM_SHARED	0
-static radio_ysf_mem_t own_mem;
-#endif
+#include "radio/radio_air_mem.h"	// the memory it runs in, taking turns with the other air modes
 
 static radio_ysf_mem_t *mem;		// while running
 static ysf_engine_t *eng;		// &mem->eng while running
@@ -351,16 +345,12 @@ static void voice_tx(bool on)
 
 static radio_ysf_mem_t *mem_get(void)
 {
-#if YSF_MEM_SHARED
 	size_t len = 0;
-	void *m = radio_p25_idle_mem(&len);
+	void *m = radio_air_idle_mem(&len);
 
 	if (m == NULL || len < sizeof(radio_ysf_mem_t) || ((uintptr_t)m & 7u) != 0)
 		return NULL;
 	return m;
-#else
-	return &own_mem;
-#endif
 }
 
 bool radio_ysf_begin(const channel_t *ch, uint16_t number)

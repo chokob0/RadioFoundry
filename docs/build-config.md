@@ -78,9 +78,9 @@ make BOARD=<id> VARIANT=commercial       # build/<id>-commercial/
 | `scanner` | M17 (and Codec2), D-STAR, YSF |
 
 `hamdv` and `scanner` are M17Forge's release profiles: the release workflow builds them for the radios near their
-memory limits, and the web flasher offers them next to the full image. Removing P25 alone frees no RAM on a radio whose
-NXDN engine borrows P25's room (`radio_nxdn.c`, `NXDN_MEM_SHARED`): NXDN then takes its own, and the build may not
-link. Leave out both, as `hamdv` does. M17 is the largest single user of RAM (Codec2).
+memory limits, and the web flasher offers them next to the full image. The air modes take turns in one block of RAM
+(`core/radio/radio_air_mem.h`), so leaving out one of NXDN, D-STAR or YSF frees mostly flash; M17 (Codec2) is the
+largest user of RAM, and `scanner` frees the most.
 
 Each variant file starts with `## title:` and `## summary:` lines, and the comment above each switch says why it is
 left out; the site shows both. The lists are a draft for the project lead to settle.

@@ -174,8 +174,10 @@ incorrect key cannot be detected. Scrambled voice was checked on air against ano
 ## 6. The radio core (`core/radio/radio_nxdn.c`)
 
 `RADIO_MODE_NXDN` runs the engine on the board's air interface with the board in its digital mode and the DMR stack
-stopped, as P25 does ([p25.md](p25.md) 7). The engine's memory is its own, or with P25 built and no lending vocoder
-the memory P25 keeps for itself (one engine runs at a time).
+stopped, as P25 does ([p25.md](p25.md) 7). The engine runs in the memory the air modes take turns in
+(`radio_air_mem.h`, one engine at a time): the memory P25 keeps for itself when P25 is built, else one block as large
+as the largest of NXDN, M17, D-STAR and YSF (`radio_air_mem.c`). Where P25 runs in a lending vocoder's memory, the
+block it keeps for the others is sized for M17, D-STAR and YSF only, and NXDN has memory of its own.
 
 | State | Engine | PTT |
 |---|---|---|

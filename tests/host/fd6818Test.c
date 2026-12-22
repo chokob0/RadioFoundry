@@ -269,8 +269,15 @@ static void test_sequences(void)
 
 	// RX -> TX goes through idle; idle -> RX doesn't add an extra write
 	chip.n = 0;
-	fd6818_set_state(&dev, FD6818_STATE_RX);
-	CHECK(chip.n == 1 && chip.log[0].val == FD6818_STATE_RX);
+	fd6818_set_state(&dev, FD6818_STATE_RX);		// the band's receive gain, then RX
+	CHECK(chip.n == 2 && chip.log[0].reg == 0x13 && chip.log[0].val == 0x037E && chip.log[1].val == FD6818_STATE_RX);
+	{
+		uint16_t w = 0;
+		CHECK(fd6818_rx_gain_word(&fd6818_variant_default, 76099999u, &w) && w == 0x037E);
+		CHECK(fd6818_rx_gain_word(&fd6818_variant_default, 76100000u, &w) && w == 0x03FF);	// full from 761 MHz
+		CHECK(fd6818_rx_gain_word(&fd6818_variant_default, 85100000u, &w) && w == 0x03FF);
+		CHECK(!fd6818_rx_gain_word(&fd6818_variant_b, 85100000u, &w));		// set-up B: its tables' word
+	}
 	chip.n = 0;
 	fd6818_set_state(&dev, FD6818_STATE_TX);
 	CHECK(chip.n == 2 && chip.log[0].val == FD6818_STATE_IDLE && chip.log[1].val == FD6818_STATE_TX);

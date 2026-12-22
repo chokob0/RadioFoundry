@@ -49,6 +49,8 @@ typedef struct {
 	// Band words for a frequency in 10 Hz units: *r1a == 0 leaves 0x1A alone; false writes neither
 	bool (*band_words)(uint32_t freq_10hz, uint16_t *r1a, uint16_t *r40);
 	uint16_t r40_tx;			// FM transmit 0x40: this plus the band's calibration byte (fd6818_fm_tx_cal)
+	// FM and DMR receive's 0x13: gain_lo below gain_hi_mhz, gain_hi from it. gain_hi_mhz 0: the tables' own word
+	uint16_t gain_lo, gain_hi, gain_hi_mhz;
 } fd6818_variant_t;
 
 extern const fd6818_variant_t fd6818_variant_default;
@@ -195,6 +197,8 @@ void fd6818_set_mode(fd6818_t *dev, fd6818_mode_t mode);
 void fd6818_set_freq(fd6818_t *dev, uint32_t hz);
 void fd6818_set_bandwidth(fd6818_t *dev, uint16_t bw_reg);
 void fd6818_set_state(fd6818_t *dev, uint16_t state);
+// The variant's receive gain word at a frequency (10 Hz units); false where it has none. A pure function of the two
+bool fd6818_rx_gain_word(const fd6818_variant_t *v, uint32_t freq_10hz, uint16_t *word);
 // Polls 0x0C bit 9 for up to timeout_ms after a tune; true once the synthesizer is locked (FD6818_LOCK_READS reads
 // in a row, 1 ms apart)
 #define FD6818_LOCK_READS	3u

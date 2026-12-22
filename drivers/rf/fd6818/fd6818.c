@@ -101,7 +101,30 @@ const fd6818_variant_t fd6818_variant_default = {
 	.band_words = fd6818_band_words,
 	.park_10hz = 14400000u,
 	.r40_tx = 0x3400u,
+	// Full gain from 761 MHz, where the receiver's own noise rules: FM 12 dB SINAD 2.6 to 5.9 dB better there,
+	// measured by RadioFoundry through a cable (#1852). 0x03FF is the top of the chip's own AGC ladder, which still
+	// steps down on a strong signal; below, the tables' word
+	.gain_lo = 0x037Eu, .gain_hi = 0x03FFu, .gain_hi_mhz = 761u,
 };
+
+bool fd6818_rx_gain_word(const fd6818_variant_t *v, uint32_t freq_10hz, uint16_t *word)
+{
+	if (v->gain_hi_mhz == 0) {
+		return false;
+	}
+	*word = freq_10hz >= v->gain_hi_mhz * 100000u ? v->gain_hi : v->gain_lo;
+	return true;
+}
+
+// FM and DMR receive's 0x13 for the tuned frequency, at each entry to RX (every receive tune ends there; DMR bursts
+// don't). AM's gain loop owns it in AM
+static void rx_gain_apply(fd6818_t *dev)
+{
+	uint16_t w;
+	if (!fd6818_am_on(dev) && fd6818_rx_gain_word(dev->variant, dev->freq_10hz, &w)) {
+		fd6818_write(dev, FD6818_REG_GAIN, w);
+	}
+}
 
 #define RSSI_CAL_BAND_GAP_MHZ	100u
 
@@ -289,6 +312,7 @@ void fd6818_set_state(fd6818_t *dev, uint16_t state)
 			fd6818_write(dev, FD6818_REG_DEC_IN, dev->r24);	// the tone detector's input, cleared for FM transmit
 			dev->r24_held = false;
 		}
+		rx_gain_apply(dev);
 		write_table(dev, v->rx, v->rx_n);
 	} else if (state == FD6818_STATE_TX) {
 		write_table(dev, v->tx, v->tx_n);
@@ -450,7 +474,9 @@ void fd6818_set_am(fd6818_t *dev, bool am)
 		if (last_in(dev->variant->fm, dev->variant->fm_n, FD6818_REG_AFC, &afc) && (afc & FD6818_AFC_OFF) != 0) {
 			fd6818_write(dev, FD6818_REG_AFC, afc);
 		}
-		fd6818_write(dev, FD6818_REG_GAIN, dev->r13);
+		uint16_t w = dev->r13;
+		(void)fd6818_rx_gain_word(dev->variant, dev->freq_10hz, &w);
+		fd6818_write(dev, FD6818_REG_GAIN, w);
 		fd6818_write(dev, FD6818_REG_AF, FD6818_AF_FM);
 		fd6818_write(dev, FD6818_REG_AM_4A, dev->r4a);
 	}

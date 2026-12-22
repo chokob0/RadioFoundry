@@ -115,11 +115,32 @@ uint32_t tetra_dl_hz(const tetra_dl_t *m, uint16_t carrier, uint8_t band, uint8_
 	return (uint32_t)((int32_t)(band * 100000000u + carrier * 25000u) + off[offset & 3u]);
 }
 
+void tetra_dl_neighbors(tetra_dl_t *m, const tetra_nb_t *nb, unsigned n)
+{
+	tetra_nb_t keep[TETRA_NB_MAX];
+	unsigned kept = n < TETRA_NB_MAX ? n : TETRA_NB_MAX;
+
+	memcpy(keep, nb, kept * sizeof *nb);
+	// The neighbors named before and not now stay after these, the oldest dropped first: a cell with many neighbors
+	// names only some of them in each broadcast
+	for (unsigned i = 0; i < m->nb_n && kept < TETRA_NB_MAX; i++) {
+		bool named = false;
+
+		for (unsigned k = 0; k < n && !named; k++)
+			named = nb[k].carrier == m->nb[i].carrier && nb[k].band == m->nb[i].band &&
+				nb[k].offset == m->nb[i].offset;
+		if (!named)
+			keep[kept++] = m->nb[i];
+	}
+	memcpy(m->nb, keep, kept * sizeof *keep);
+	m->nb_n = (uint8_t)kept;
+}
+
 // D-NWRK-BROADCAST (18.4.1.4.1): the neighbor cells
 static void nwrk_broadcast(tetra_dl_t *m, const uint8_t *b, unsigned q, unsigned end)
 {
 	static const uint8_t width[10] = { 10, 10, 14, 14, 3, 4, 16, 12, 5, 6 };	// 18.5.17's optional elements
-	tetra_nb_t nb[TETRA_NB_MAX];
+	tetra_nb_t nb[TETRA_NB_PDU];
 	unsigned n = 0, resel;
 
 	memset(nb, 0, sizeof nb);
@@ -158,8 +179,7 @@ static void nwrk_broadcast(tetra_dl_t *m, const uint8_t *b, unsigned q, unsigned
 			}
 		}
 	}
-	memcpy(m->nb, nb, sizeof nb);
-	m->nb_n = (uint8_t)n;
+	tetra_dl_neighbors(m, nb, n);
 	m->resel = (uint16_t)resel;
 }
 

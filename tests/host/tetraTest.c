@@ -658,6 +658,36 @@ static void testFragments(void)
 	      len, same ? "the same" : "not the same");
 }
 
+// A cell names a few neighbors each broadcast: they add up, the latest first, until another cell
+static void neighbors_kept(void)
+{
+	static tetra_dl_t d;
+	tetra_nb_t nb[TETRA_NB_PDU] = { { .carrier = 10 }, { .carrier = 11 }, { .carrier = 12 } };
+	bool order = true;
+
+	tetra_dl_init(&d, NULL, NULL);
+	tetra_dl_neighbors(&d, nb, 3);
+	nb[0].carrier = 13;
+	nb[1].carrier = 11;
+	nb[1].la = 5;
+	tetra_dl_neighbors(&d, nb, 2);
+	CHECK(d.nb_n == 4 && d.nb[0].carrier == 13 && d.nb[1].carrier == 11 && d.nb[1].la == 5 && d.nb[2].carrier == 10 &&
+	      d.nb[3].carrier == 12, "named now first, then the others once: %u", d.nb_n);
+	for (unsigned k = 0; k < 4; k++) {
+		for (unsigned i = 0; i < TETRA_NB_PDU; i++)
+			nb[i].carrier = (uint16_t)(100 + k * TETRA_NB_PDU + i);
+		tetra_dl_neighbors(&d, nb, TETRA_NB_PDU);
+	}
+	for (unsigned i = 0; i < TETRA_NB_PDU; i++)
+		order = order && d.nb[i].carrier == 100 + 3 * TETRA_NB_PDU + i;
+	CHECK(d.nb_n == TETRA_NB_MAX && order && d.nb[TETRA_NB_PDU].carrier == 100 + 2 * TETRA_NB_PDU,
+	      "full: the oldest dropped: %u", d.nb_n);
+	tetra_dl_retune(&d, true);
+	CHECK(d.nb_n == TETRA_NB_MAX, "another carrier of the cell keeps them");
+	tetra_dl_retune(&d, false);
+	CHECK(d.nb_n == 0, "another cell starts again");
+}
+
 int main(void)
 {
 	static tetra_fm_t fm;
@@ -666,6 +696,7 @@ int main(void)
 	CHECK(!tetra_fm_open(&fm, 8000, 500, NULL, 0), "8 kHz can't carry 18000 symbols/s");
 	CHECK(!tetra_fm_open(&fm, 32000, 0, NULL, 0), "no scale");
 	CHECK(!tetra_fm_open(&fm, 32000, 500, eq, TETRA_FM_EQ_MAX + 1), "too many taps");
+	neighbors_kept();
 	build();
 	receive(500, 0, 0, true);
 	receive(500, 1500, 0, true);

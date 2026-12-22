@@ -13,7 +13,8 @@
 #include <stdint.h>
 #include "tetra_tea.h"
 
-#define TETRA_NB_MAX	7		// neighbor cells in a D-NWRK-BROADCAST
+#define TETRA_NB_PDU	7		// neighbor cells in one D-NWRK-BROADCAST
+#define TETRA_NB_MAX	12		// kept: a cell names a few at a time, more over several broadcasts
 #define TETRA_AACH_SEEN	8
 #define TETRA_KEY_BAD	12u
 #define TETRA_HIST_BITS	1024u		// a power of two, more than a burst and the next one's training
@@ -65,7 +66,7 @@ typedef struct {
 	uint8_t band, offset;
 	uint32_t main_hz;
 	uint8_t nb_n;
-	tetra_nb_t nb[TETRA_NB_MAX];
+	tetra_nb_t nb[TETRA_NB_MAX];	// the last broadcast's in its order, then those of the ones before; a new cell clears it
 	uint16_t resel;			// cell reselection parameters (18.5.4), 0 not sent
 	uint16_t main_cn;		// main carrier's number, with sysinfo
 	bool hyper_ok;			// hn known: SYSINFO sent it
@@ -118,6 +119,8 @@ typedef struct {
 void tetra_dl_init(tetra_dl_t *m, tetra_res_fn fn, void *ctx);
 // A new carrier. same_cell: another carrier of this cell, its scrambling code stays
 void tetra_dl_retune(tetra_dl_t *m, bool same_cell);
+// A D-NWRK-BROADCAST's n neighbors: first, in their order, then those named before and not now (the oldest dropped)
+void tetra_dl_neighbors(tetra_dl_t *m, const tetra_nb_t *nb, unsigned n);
 // One dibit as tetra_fm_rx gives it. Decodes a block when its burst ends: up to a 288-step Viterbi
 void tetra_dl_rx(tetra_dl_t *m, uint8_t dibit);
 // A carrier number as a frequency, with the band and offset given (band 0: the serving cell's); 0 not known

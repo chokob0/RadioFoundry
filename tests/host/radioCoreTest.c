@@ -2546,6 +2546,27 @@ static void test_split_dmr(void)
 	CHECK(sm.view.split == RADIO_SPLIT_OFF && d->rmo && hw.rx_hz == 438500000 && sm.view.ch.tx_hz == 433500000);
 }
 
+// A DMR channel stored with 25 kHz (an FM setting kept across a mode change, or a CPS that set it) receives and
+// transmits with the 12.5 kHz filter (RadioFoundry #2171)
+static void test_dmr_narrow_filter(void)
+{
+	setup_codeplug();
+	chans[4].bw = RADIO_BW_25K;
+	codec_present = true;
+	start();
+	req(RREQ_ZONE_POS, 3);		// channel 4: DMR
+	run(50);
+	CHECK(sm.view.ch.mode == RADIO_MODE_DMR && sm.view.ch.bw == RADIO_BW_25K && hw.rx_bw == RADIO_BW_12K5);
+	int calls = hw.tx_calls;
+	req(RREQ_PTT, 1);
+	run(100);
+	CHECK(hw.tx_calls > calls && hw.tx_bw == RADIO_BW_12K5);
+	req(RREQ_PTT, 0);
+	run(600);
+	CHECK(hw.rx_bw == RADIO_BW_12K5);
+	setup_codeplug();
+}
+
 #if !CONFIG_VFO_DMR
 // Without the DMR VFO (CONFIG_VFO_DMR=0) the VFO is analog and every DMR request in it is refused
 static void test_vfo_no_dmr(void)
@@ -12955,6 +12976,7 @@ int main(void)
 #else
 	test_vfo_no_dmr();
 #endif
+	test_dmr_narrow_filter();
 	test_vfo_copy();
 	test_vfo_copy_dmr();
 	test_dmr_denied();

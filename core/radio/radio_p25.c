@@ -8,6 +8,7 @@
 #include <string.h>
 #include "board.h"
 #include "radio/radio_p25.h"
+#include "radio/radio_air_mem.h"
 #if CONFIG_M17
 #include "radio/radio_m17.h"
 #endif
@@ -154,6 +155,9 @@ static union {
 #if CONFIG_YSF
 	radio_ysf_mem_t ysf;
 #endif
+#if RADIO_AIR_TOOL_BYTES
+	uint8_t tool[RADIO_AIR_TOOL_BYTES];	// radio_air_mem.h
+#endif
 } dv_mem_u __attribute__((aligned(8)))
 #ifdef RFOUNDRY_ABOVE_HEAP_SECTION
 	// M17's Codec2 stack is in it: above the task stacks (platform.mk)
@@ -162,9 +166,9 @@ static union {
 	;
 static bool dv_mem_cleared;
 #endif
-#elif CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF
-// M17, D-STAR and YSF run in this memory while P25 is idle (radio_m17.c, radio_dstar.c, radio_ysf.c): as large as
-// any needs
+#elif CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF || RADIO_AIR_TOOL_BYTES
+// M17, D-STAR and YSF run in this memory while P25 is idle (radio_m17.c, radio_dstar.c, radio_ysf.c), and a tool that
+// borrows it (radio_air_mem.h): as large as any needs
 static union {
 	p25_mem_t p25;
 #if CONFIG_M17
@@ -175,6 +179,9 @@ static union {
 #endif
 #if CONFIG_YSF
 	radio_ysf_mem_t ysf;
+#endif
+#if RADIO_AIR_TOOL_BYTES
+	uint8_t tool[RADIO_AIR_TOOL_BYTES];	// radio_air_mem.h
 #endif
 } own_mem_u;
 #define own_mem	own_mem_u.p25
@@ -1393,7 +1400,7 @@ void *radio_p25_idle_mem(size_t *len)
 #elif !defined(HAL_VOCODER_LEND_BYTES)
 void *radio_p25_idle_mem(size_t *len)
 {
-#if CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF
+#if CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF || RADIO_AIR_TOOL_BYTES
 	*len = sizeof(own_mem_u);
 #else
 	*len = sizeof(own_mem);

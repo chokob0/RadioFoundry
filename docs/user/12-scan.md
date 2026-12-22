@@ -223,3 +223,23 @@ Nothing is heard and PTT does nothing while it is open; Back returns to the chan
 Strong signals are yellow and red in the waterfall, the noise dark blue. The levels are relative: the colors start
 from the weakest frequency of each sweep.
 
+## SSTV pictures
+
+**Tools > SSTV** shows the slow-scan TV pictures sent on the FM channel or VFO you are on. Tune to the frequency
+first (for example a satellite or the space station sending pictures), then open it. The radio keeps receiving as
+usual; turn the volume down if the tones bother you.
+
+| Mode | |
+|---|---|
+| Robot 36, Robot 72 | |
+| Martin M1, M2 | |
+| Scottie S1, S2, DX | |
+| PD90, PD120, PD180 | the space station's usual modes |
+
+The title shows the mode, the line under it the lines received. OK drops the picture coming in and waits for the
+next. A picture is lost when you leave the screen or change to a digital channel.
+
+The status line says why nothing comes in: the channel isn't FM, a digital mode is using the memory the picture
+needs, or the radio has no receive audio for it. Which radios and images have it: [the feature
+matrix](../feature-matrix.md).
+

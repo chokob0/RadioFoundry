@@ -2988,6 +2988,25 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 		}
 	}
 #endif
+#if CONFIG_SSTV
+	// SSTV listens while its screen is on the stack; the picture is redrawn twice a second while it is on top
+	{
+		static bool sstv_on;
+		static uint32_t sstv_drawn;
+		bool on = false;
+
+		for (uint8_t i = 1; i <= sp; i++)
+			on = on || stack[i].scr == SCR_SSTV;
+		if (on != sstv_on) {
+			sstv_on = on;
+			ui_svc_sstv_run(on);
+		}
+		if (stack[sp].scr == SCR_SSTV && now - sstv_drawn >= 500u) {
+			sstv_drawn = now;
+			dirty = true;
+		}
+	}
+#endif
 #if CONFIG_TETRA
 	// The TETRA screens show a receiver with no radio view of its own: twice a second
 	static uint32_t tetra_drawn;

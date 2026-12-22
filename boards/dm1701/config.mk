@@ -63,6 +63,8 @@ BOARD_UNSUPPORTED += FAULT_TRACE	# needs a host UART: the host port is USB, and 
 #
 # board.toml's "chinese" ci extra builds exactly that. The web flasher offers Chinese to a browser that asks for it
 # (docs/user/02-installing.md); the build fits without dropping Spanish (docs/user/23-radios.md)
-# RF panorama (Tools > Panorama): in the release profiles only. The full image has no room left for it (about 1 KB
+# RF panorama and SSTV (Tools): in the release profiles only. The full image has no room left for it (about 1 KB
 # short); a profile leaves out modes and has
 CONFIG_PANORAMA ?= $(if $(VARIANT),y,n)
+# SSTV's picture needs a 16 KB block of RAM the hamdv profile has no room for
+CONFIG_SSTV ?= $(if $(filter scanner,$(VARIANT)),$(CONFIG_APRS_RX),n)

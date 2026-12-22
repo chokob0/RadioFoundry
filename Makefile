@@ -157,6 +157,9 @@ endif
 ifeq ($(CONFIG_PANORAMA),y)
 CORE_DIRS += core/pano
 endif
+ifeq ($(CONFIG_SSTV),y)
+CORE_DIRS += core/sstv
+endif
 ifeq ($(CONFIG_TETRA),y)
 CORE_DIRS += core/tetra
 endif

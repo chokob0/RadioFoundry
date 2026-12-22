@@ -377,6 +377,9 @@
 #ifndef CONFIG_PANORAMA
 #define CONFIG_PANORAMA			0
 #endif
+#ifndef CONFIG_SSTV
+#define CONFIG_SSTV			0
+#endif
 #ifndef CONFIG_OOK
 #define CONFIG_OOK			0
 #endif

@@ -125,7 +125,15 @@ static const flow_t flows[] = {
 	// Tools > Panorama: the last tool where there is no TETRA, the one before it where there is
 #if CONFIG_TETRA
 	{ "Panorama opens", "", "ok 6 up up ok", "screen=panorama shows=145.500 shows=+400k", 5, false },
+#if CONFIG_SSTV
+	{ "SSTV opens", "", "ok 6 up up up ok", "screen=sstv shows=Martin_M1 shows=128/256", 6, false },
+#endif
 #else
+#if CONFIG_SSTV
+	{ "SSTV opens", "", "ok 6 up up ok", "screen=sstv shows=Martin_M1 shows=128/256 shows=1900_Hz", 5, false },
+	{ "SSTV: OK listens again, the screen stays", "ok 6 up up ok", "ok", "screen=sstv", 1, false },
+	{ "SSTV: Back to the tools", "ok 6 up up ok", "back", "screen=tools", 1, false },
+#endif
 	{ "Panorama opens", "", "ok 6 up ok", "screen=panorama shows=145.500 shows=+400k", 4, false },
 	{ "Panorama: the cursor up a bin", "ok 6 up ok", "up", "screen=panorama shows=145.512 shows=-62_dBm", 1, false },
 	{ "Panorama: a wider span around the cursor", "ok 6 up ok up", "4", "screen=panorama shows=+800k shows=145.512", 1,

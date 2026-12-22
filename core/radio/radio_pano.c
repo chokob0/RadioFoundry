@@ -7,22 +7,10 @@
 #include "FreeRTOS.h"
 #include "semphr.h"
 #include "board.h"
-#include "radio/radio_p25.h"
-// The air modes' idle memory (radio_air_mem.h), or where the build has none a block of its own (fewer rows): no air
-// mode, or P25 alone in the vocoder's memory (radio_p25_idle_mem's condition)
-#if CONFIG_P25
-#if defined(HAL_VOCODER_LEND_BYTES) && !(CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF)
-#define OWN_MEM		1
-#else
-#define OWN_MEM		0
-#endif
-#else
-#define OWN_MEM		!(CONFIG_NXDN || CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF)
-#endif
-#include "radio/radio_pano.h"
-#if !OWN_MEM
 #include "radio/radio_air_mem.h"
-#endif
+#include "radio/radio_pano.h"
+// The air modes' idle memory, or where the build has none a block of its own (fewer rows)
+#define OWN_MEM		(!RADIO_AIR_MEM)
 
 #if OWN_MEM
 static uint8_t own_mem[PANO_BINS * 24u];

@@ -59,7 +59,8 @@ is `tools/bringup.py list --radio <id>`.
 | `nxdn_scrambler` | not recorded | not recorded | not recorded | not recorded | not written | not recorded | not recorded | not recorded |
 | `m17` | not recorded | not recorded | off | off | off | not recorded | not recorded | off |
 | `dpmr` | not recorded | not recorded | not recorded | not recorded | off | not recorded | not recorded | not recorded |
-| `panorama` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded |
+| `sstv` | not recorded | off | not recorded | off | off | off | not recorded | not recorded |
+| `panorama` | not recorded | off | not recorded | not recorded | not recorded | off | not recorded | not recorded |
 | `ook` | off | not recorded | off | off | off | not recorded | off | off |
 | `dstar` | not recorded | not recorded | off | off | off | not recorded | not recorded | off |
 | `ysf` | not recorded | not recorded | off | off | off | not recorded | not recorded | off |
@@ -327,7 +328,8 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `DSTAR` | ● | ● | ○ | ○ | ○ | ● | ● | ○ |
 | `YSF` | ● | ● | ○ | ○ | ○ | ● | ● | ○ |
 | `OOK` | ○ | ● | ○ | ○ | ○ | ● | ○ | ○ |
-| `PANORAMA` | ● | ● | ● | ● | ● | ● | ● | ● |
+| `PANORAMA` | ● | ○ | ● | ● | ● | ○ | ● | ● |
+| `SSTV` | ● | ○ | ● | ○ | ○ | ○ | ● | ● |
 | `TETRA` | ● | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `POCSAG` | ○ | ● | ○ | ○ | ○ | ● | ● | ○ |
 | `AIR_RAW` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |

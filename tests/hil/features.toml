@@ -123,6 +123,12 @@ source = ["core/nxdn/dpmr.h", "core/nxdn/dpmr_frame.c", "core/nxdn/dpmr_frame.h"
           "core/radio/radio_nxdn.c"]
 planned_tests = ["tests/hil/test_dpmr.py::test_dpmr_loopback"]
 
+[feature.sstv]
+switch = "SSTV"
+spec = "docs/spec/sstv.md"
+source = ["core/sstv", "core/radio/radio_sstv.c", "core/radio/fm_rx_audio.c", "core/ui/ui_sstv.c", "core/radio/radio_sm.c"]
+planned_tests = ["tests/hil/test_sstv.py::test_sstv_picture"]
+
 [feature.panorama]
 switch = "PANORAMA"
 spec = "docs/spec/panorama.md"

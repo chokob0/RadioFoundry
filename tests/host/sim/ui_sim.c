@@ -4416,3 +4416,39 @@ bool ui_svc_pano_row(uint8_t age, uint8_t out[PANO_BINS])
 }
 void ui_svc_pano_set(uint32_t center_hz, uint8_t span) { sim_pano_fill(center_hz, span); }
 #endif
+
+#if CONFIG_SSTV
+// Tools > SSTV: a Martin M1 picture of color bars, half received
+static bool sim_sstv_on;
+void ui_svc_sstv_run(bool on) { sim_sstv_on = on; }
+bool ui_svc_sstv_view(sstv_view_t *v)
+{
+	memset(v, 0, sizeof *v);
+	v->mode = "";
+	v->last_vis = 0xFFu;
+	if (!sim_sstv_on)
+		return false;
+	v->running = true;
+	v->state = SSTV_RX;
+	v->mode = "Martin M1";
+	v->lines_done = 128;
+	v->lines = 256;
+	v->w = 160;
+	v->h = 120;
+	v->hz = 1900;
+	v->pictures = 1;
+	v->rows = 128;
+	return true;
+}
+bool ui_svc_sstv_row(uint16_t y, uint8_t *out, uint16_t max)
+{
+	static const uint8_t bars[8] = { 0xFF, 0xFC, 0x1F, 0x1C, 0xE3, 0xE0, 0x03, 0x00 };
+
+	if (!sim_sstv_on || y >= 120u || max < 160u)
+		return false;
+	for (unsigned x = 0; x < 160u; x++)
+		out[x] = y < 60u ? bars[x / 20u] : 0;
+	return true;
+}
+void ui_svc_sstv_rearm(void) {}
+#endif

@@ -6077,6 +6077,36 @@ msgctxt "DIAG_HINT"
 msgid "* more  Back"
 msgstr "* altro  Indietro"
 
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_NEED_FM"
+msgid "Needs an FM channel"
+msgstr "Serve un canale FM"
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_NO_MEM"
+msgid "Busy: a digital mode runs"
+msgstr "Occupato: modo digitale attivo"
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_NO_AUDIO"
+msgid "No receive audio"
+msgstr "Nessun audio ricevuto"
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_STARTING"
+msgid "Starting..."
+msgstr "Avvio..."
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_LISTENING"
+msgid "Listening for a picture"
+msgstr "In attesa di un'immagine"
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_HINT"
+msgid "OK next picture"
+msgstr "OK immagine seguente"
+
 #: core/ui/ui_svc_storage.c
 msgctxt "STORE_ERR_CODEPLUG_WRITE"
 msgid "Couldn't write the codeplug: not saved"

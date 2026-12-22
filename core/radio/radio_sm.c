@@ -103,6 +103,9 @@ static void cw_cancel(radio_sm_t *sm);
 #if CONFIG_PANORAMA
 #include "radio/radio_pano.h"
 #endif
+#if CONFIG_SSTV
+#include "radio/radio_sstv.h"
+#endif
 #include "radio/radio_bands.h"	// the listen bands, never DMR
 #if CONFIG_M17 && CONFIG_CRASH_LOG
 #include "crash/crash.h"	// M17 at start-up (m17_restore_ok)
@@ -1163,6 +1166,11 @@ static void tune(radio_sm_t *sm, uint32_t now_ms)
 	// the next tune: the channel was left with no engine, and PTT refused ("NO TX") until a retune or power cycle
 	if (aprs_rx_listening() && !(sm->view.ch.mode == RADIO_MODE_FM && sm->view.ch.rx_hz == aprs_rx_freq())) {
 		aprs_rx_release();
+	}
+#endif
+#if CONFIG_SSTV
+	if (sm->view.ch.mode != RADIO_MODE_FM) {
+		radio_sstv_release();	// the same for SSTV, which also gives the air modes their memory back
 	}
 #endif
 	if (radio_listen_band(sm->view.ch.rx_hz)) {
@@ -6538,11 +6546,26 @@ static void aprs_poll(radio_sm_t *sm, uint32_t now_ms)
 		  sm->view.state != RS_TX;
 	r.rx_hz = sm->view.ch.rx_hz;
 #endif
+#if CONFIG_SSTV
+	// Tools > SSTV takes the FM receive audio while it is open: APRS receive gives it up first, in this tick
+	bool sstv_fm = sm->view.ch.mode == RADIO_MODE_FM && !sm->hotspot && sm->view.state != RS_TX && !sm->view.bcast &&
+		       !sm->view.am;
+#if CONFIG_APRS_AFSK
+	sstv_fm = sstv_fm && sm->aprs_phase == APRS_RF_OFF;
+	r.fm_rx = r.fm_rx && !radio_sstv_wanted();
+#endif
+#if AIR_HOLD
+	sstv_fm = sstv_fm && !sm->air_bench;
+#endif
+#endif
 #if CONFIG_DMR
 	r.on_dmr = sm->dmr_running && !sm->hotspot;
 	r.own_dmr_id = sm->own_id;
 #endif
 	aprs_tick(&r, now_ms);
+#if CONFIG_SSTV
+	radio_sstv_service(sstv_fm);
+#endif
 #if CONFIG_APRS_AFSK
 	if (r.can_rf && aprs_rf_pending()) {
 		aprs_rf_start(sm, now_ms);
@@ -10571,6 +10594,11 @@ static bool save_allowed(const radio_sm_t *sm, uint32_t now_ms)
 		return false;	// a sleeping receiver misses packets
 	}
 #endif
+#if CONFIG_SSTV
+	if (radio_sstv_listening()) {
+		return false;	// nor lines of a picture
+	}
+#endif
 #if CONFIG_SCAN
 	if (scan_on(&sm->scan)) {
 		return false;
@@ -10637,6 +10665,11 @@ static uint8_t close_polls(void)
 #if CONFIG_APRS_RX
 	if (aprs_rx_listening()) {
 		return RADIO_SQL_CLOSE_POLLS_APRS;
+	}
+#endif
+#if CONFIG_SSTV
+	if (radio_sstv_listening()) {
+		return RADIO_SQL_CLOSE_POLLS_APRS;	// a weak picture's line holds the squelch as a packet does
 	}
 #endif
 	return RADIO_SQL_CLOSE_POLLS;

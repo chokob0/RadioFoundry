@@ -6079,6 +6079,36 @@ msgctxt "DIAG_HINT"
 msgid "* more  Back"
 msgstr "* 更多  返回"
 
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_NEED_FM"
+msgid "Needs an FM channel"
+msgstr "仅限FM信道"
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_NO_MEM"
+msgid "Busy: a digital mode runs"
+msgstr "忙：数字模式运行中"
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_NO_AUDIO"
+msgid "No receive audio"
+msgstr "无接收音频"
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_STARTING"
+msgid "Starting..."
+msgstr "正在启动..."
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_LISTENING"
+msgid "Listening for a picture"
+msgstr "正在等待信号"
+
+#: core/ui/ui_sstv.c
+msgctxt "SSTV_HINT"
+msgid "OK next picture"
+msgstr "OK 下一个"
+
 #: core/ui/ui_svc_storage.c
 msgctxt "STORE_ERR_CODEPLUG_WRITE"
 msgid "Couldn't write the codeplug: not saved"

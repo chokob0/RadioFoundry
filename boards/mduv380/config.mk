@@ -52,6 +52,8 @@ BOARD_UNSUPPORTED += FAULT_TRACE	# needs a host UART: the host port is USB, and 
 # a wide language is in use (core/ui/ui_screens.c, docs/spec/ui.md 2.5), so a 16 px CJK glyph fits; Home then has no
 # zone line and a list shows 5 rows instead of 7. Off by default like on every radio. Its glyph table (about 27 KB,
 # docs/feature-matrix.md) is far smaller than the old GB2312 one: the `chinese` CI extra builds it beside the default build
-# RF panorama (Tools > Panorama): in the release profiles only. The full image has no room left for it (about 2.2 KB
+# RF panorama and SSTV (Tools): in the release profiles only. The full image has no room left for it (about 2.2 KB
 # short); a profile leaves out modes and has
 CONFIG_PANORAMA ?= $(if $(VARIANT),y,n)
+# SSTV's picture needs a 16 KB block of RAM the hamdv profile has no room for
+CONFIG_SSTV ?= $(if $(filter scanner,$(VARIANT)),$(CONFIG_APRS_RX),n)

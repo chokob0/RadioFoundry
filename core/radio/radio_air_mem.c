@@ -32,6 +32,9 @@ static union {
 #if CONFIG_YSF
 	radio_ysf_mem_t ysf;
 #endif
+#if RADIO_AIR_TOOL_BYTES
+	uint8_t tool[RADIO_AIR_TOOL_BYTES];	// radio_air_mem.h
+#endif
 } mem_u __attribute__((aligned(8)))
 #if CONFIG_M17 && defined(RFOUNDRY_ABOVE_HEAP_SECTION)
 	// M17's Codec2 stack is in it: above the task stacks (platform.mk), as in P25's block

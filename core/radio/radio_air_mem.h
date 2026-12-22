@@ -12,10 +12,14 @@
 
 #if CONFIG_P25
 #include "radio/radio_p25.h"
+// Where P25 runs in a lending vocoder's memory with none of M17, D-STAR and YSF built, P25 keeps no block for the
+// others and there is none to name (radio_p25.h): NXDN then has memory of its own
+#if !defined(HAL_VOCODER_LEND_BYTES) || CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF
 static inline void *radio_air_idle_mem(size_t *len)
 {
 	return radio_p25_idle_mem(len);
 }
+#endif
 #else
 // The block and its size; never NULL (nothing else runs in it)
 void *radio_air_idle_mem(size_t *len);

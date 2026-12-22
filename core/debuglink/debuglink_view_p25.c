@@ -50,6 +50,9 @@ void debuglink_view_p25(const radio_view_t *v, dl_text_t *t)
 	dl_text(t, "p25.begins=%u\np25.begin_fails=%u\np25.mem_lent=%u\np25.rx_calls=%u\np25.tx_calls=%u\n",
 		(unsigned)c.begins, (unsigned)c.begin_fails, (unsigned)c.mem_lent, (unsigned)c.rx_calls,
 		(unsigned)c.tx_calls);
+#if CONFIG_P25_AES
+	dl_text(t, "p25.aes_keys=%u\np25.aes_keys_dropped=%u\n", (unsigned)c.aes_keys, (unsigned)c.aes_keys_dropped);
+#endif
 	dl_text(t, "p25.tx_filler=%u\np25.units=%u\np25.voice=%u\np25.voice_bad=%u\np25.voice_bits=%u\n",
 		(unsigned)c.tx_filler, (unsigned)c.units, (unsigned)c.voice, (unsigned)c.voice_bad,
 		(unsigned)c.voice_bits);

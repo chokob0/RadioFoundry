@@ -10,6 +10,10 @@
 //   p25tool mod    IN.dibits OUT.raw [options]		a C4FM model: symbols to discriminator samples (for tests)
 //   p25tool cc     OUT.dibits EXPECT.json [options]	a trunked system's control channel: signaling blocks (TSDU)
 //
+// gen --aes-key HEX (32 octets) encrypts the voice with AES-256 (ALGID 0x84, core/p25/p25_aes.h): --kid N (default 1),
+// --mi HEX (the first superframe's message indicator, 8 octets; default 1234567890abcdef). The expect file keeps the
+// clear frames, as a receiver with the key gives them back. A test key only: the bench never holds a network's.
+//
 // decode and disc --trunk also take trunking signaling and multi-block trunking packets, and print their blocks.
 // Dibit files: four symbols to a byte, the first in bits 7-6; 01 = +3, 00 = +1, 10 = -1, 11 = -3 (hal/hal_air.h).
 // --unpacked: one symbol a byte, in its low two bits.
@@ -22,6 +26,7 @@
 #include "air/air_syms.h"
 #include "p25/p25.h"
 #include "p25/p25_tsbk.h"
+#include "p25/p25_aes.h"
 
 #define SYM_RATE	4800
 
@@ -264,6 +269,21 @@ static int cmd_gen(const char *out_path, const char *exp_path, const opts_t *o)
 	uint8_t unit_duid = 0xFF;
 	size_t unit_at = 0;
 
+	// --aes-key: the voice encrypted (a key made up for the test)
+	static p25_aes_t aes;
+	bool enc = opt(o, "--aes-key") != NULL;
+	uint16_t kid = (uint16_t)opt_long(o, "--kid", 1, 10);
+	uint64_t mi = opt(o, "--mi") ? strtoull(opt(o, "--mi"), NULL, 16) : 0x1234567890abcdefull;
+
+	p25_aes_clear(&aes);
+	if (enc) {
+		uint8_t key[AES256_KEY_BYTES];
+
+		parse_hex(opt(o, "--aes-key"), key, sizeof key, "--aes-key");
+		p25_aes_add(&aes, kid, key);
+		p25_aes_use(&aes, kid);
+		memset(key, 0, sizeof key);
+	}
 	if (!syms || !e)
 		die("can't write", exp_path);
 	if (nac > 0xFFF || pairs < 0 || pairs > 1000 || lead < 0 || tail < 0 || ber < 0 || ber > 0.5)
@@ -323,6 +343,18 @@ static int cmd_gen(const char *out_path, const char *exp_path, const opts_t *o)
 				uint16_t unac;
 
 				p25_nid_get(t.unit, &unac, &unit_duid);
+				if (enc && unit_duid == P25_DUID_HDU) {
+					uint8_t hdr[P25_HDR_BYTES] = { 0 };
+
+					for (int i = 0; i < 8; i++)
+						hdr[i] = (uint8_t)(mi >> (56 - 8 * i));
+					hdr[10] = P25_ALGID_AES256;
+					hdr[11] = (uint8_t)(kid >> 8);
+					hdr[12] = (uint8_t)kid;
+					hdr[13] = (uint8_t)(t.tgid >> 8);
+					hdr[14] = (uint8_t)t.tgid;
+					p25_hdu_put(t.unit, hdr);
+				}
 				unit_at = n;
 				fprintf(e, "%s{\"duid\":%u,\"name\":\"%s\",\"at\":%zu,\"nsyms\":%u", first_unit ? "" : ",",
 					unit_duid, duid_name(unit_duid), unit_at, t.nsyms);
@@ -361,7 +393,34 @@ static int cmd_gen(const char *out_path, const char *exp_path, const opts_t *o)
 			if (vq_n == sizeof vq / sizeof vq[0])
 				die("voice frames queued past their LDUs", NULL);
 			memcpy(vq[(vq_head + vq_n++) % (sizeof vq / sizeof vq[0])], frame, sizeof frame);
-			p25_call_tx_voice(&t, frame);
+			if (enc) {
+				// A superframe's key stream starts with its LDU1; its LDU2 carries the next one's MI
+				uint8_t air[P25_IMBE_BYTES];
+				uint16_t unac;
+				uint8_t d;
+
+				p25_nid_get(t.unit, &unac, &d);
+				if (t.nvoice == 0 && d == P25_DUID_LDU1) {
+					p25_aes_start(&aes, mi);
+				} else if (t.nvoice == 0 && d == P25_DUID_LDU2) {
+					uint8_t es[P25_ES_BYTES] = { 0 };
+					uint64_t next = p25_mi_next(mi);
+
+					for (int i = 0; i < 8; i++)
+						es[i] = (uint8_t)(next >> (56 - 8 * i));
+					es[9] = P25_ALGID_AES256;
+					es[10] = (uint8_t)(kid >> 8);
+					es[11] = (uint8_t)kid;
+					p25_ldu_es_put(t.unit, es);
+				}
+				memcpy(air, frame, sizeof air);
+				p25_aes_apply(&aes, p25_aes_ldu_offset(d == P25_DUID_LDU2, t.nvoice), air, sizeof air);
+				if (d == P25_DUID_LDU2 && t.nvoice == P25_VOICE_FRAMES - 1)
+					mi = p25_mi_next(mi);
+				p25_call_tx_voice(&t, air);
+			} else {
+				p25_call_tx_voice(&t, frame);
+			}
 			frames_left--;
 		} else if (!ended) {
 			p25_call_tx_end(&t, fixed);
@@ -857,16 +916,20 @@ static void call_json(const char *ev, const p25_call_t *c)
 	printf("{\"ev\":\"%s\",\"nac\":%u,\"late\":%s,\"have_lc\":%s,\"lc\":", ev, c->nac, c->late ? "true" : "false",
 	       c->have_lc ? "true" : "false");
 	lc_json(stdout, &c->lc);
-	printf(",\"have_alg\":%s,\"algid\":%u,\"kid\":%u}\n", c->have_alg ? "true" : "false", c->algid, c->kid);
+	printf(",\"have_alg\":%s,\"algid\":%u,\"kid\":%u,\"decrypted\":%s}\n", c->have_alg ? "true" : "false", c->algid,
+	       c->kid, c->decrypted ? "true" : "false");
 }
 
 static void on_start(const p25_call_t *c, void *ctx) { (void)ctx; call_json("call_start", c); }
 static void on_update(const p25_call_t *c, void *ctx) { (void)ctx; call_json("call_update", c); }
+static FILE *g_voice_out;	// --voice-out: every frame the call layer hands on, 11 bytes each
+
 static void on_voice(const uint8_t imbe[P25_IMBE_BYTES], uint8_t errs, void *ctx)
 {
-	(void)imbe;
 	(void)errs;
 	(void)ctx;
+	if (g_voice_out)
+		fwrite(imbe, 1, P25_IMBE_BYTES, g_voice_out);
 	g_voice_frames++;
 }
 static void on_end(void *ctx) { (void)ctx; printf("{\"ev\":\"call_end\"}\n"); }
@@ -882,6 +945,19 @@ static void rx_setup(const opts_t *o)
 	g_mode = p25_air_mode;
 	g_mode.rx_frame = frame_hook;
 	p25_call_rx_init(&g_call, nac, &sink, NULL);
+	// --aes-key HEX [--kid N]: a key held, as a system's in the codeplug; --voice-out FILE: the frames played
+	if (opt(o, "--aes-key")) {
+		static p25_aes_t aes;
+		uint8_t key[AES256_KEY_BYTES];
+
+		p25_aes_clear(&aes);
+		parse_hex(opt(o, "--aes-key"), key, sizeof key, "--aes-key");
+		p25_aes_add(&aes, (uint16_t)opt_long(o, "--kid", 1, 10), key);
+		memset(key, 0, sizeof key);
+		g_call.aes = &aes;
+	}
+	if (opt(o, "--voice-out") && !(g_voice_out = fopen(opt(o, "--voice-out"), "wb")))
+		die("can't write", opt(o, "--voice-out"));
 	g_call_unit = g_call.rx.unit;
 	g_call.rx.unit = unit_hook;
 	g_inbound = flag(o, "--inbound");
@@ -943,6 +1019,8 @@ static int cmd_decode(const char *in, const opts_t *o)
 	}
 	printf("{\"ev\":\"input\",\"syms\":%zu}\n", n);
 	rx_stats();
+	if (g_voice_out)
+		fclose(g_voice_out);
 	free(s);
 	free(soft);
 	return 0;
@@ -1067,6 +1145,8 @@ static int cmd_disc(const char *in, const opts_t *o)
 	printf("{\"ev\":\"softmodem\",\"syncs\":%u,\"chunks\":%u,\"gap_chunks\":%u,\"free_run_chunks\":%u}\n", g_sm_syncs,
 	       g_sm_chunks, g_sm_gaps, g_sm_free);
 	rx_stats();
+	if (g_voice_out)
+		fclose(g_voice_out);
 	free(x);
 	return 0;
 }

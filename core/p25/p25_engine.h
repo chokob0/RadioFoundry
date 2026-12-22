@@ -38,6 +38,9 @@ typedef struct {
 	p25_lc_t tx_lc;		// what we call: a talk group or a unit (src is set from unit_id)
 	bool talkaround;	// status symbols say direct (P25_SS_TALKAROUND); else unknown, as to a repeater
 	const uint8_t *silence;	// a voice frame of silence (P25_IMBE_BYTES), from the vocoder
+#if CONFIG_P25_AES
+	struct p25_aes *aes;	// the keys encrypted calls are decrypted with, the caller's (NULL: none)
+#endif
 #if CONFIG_P25_TRUNK
 	bool control_only;	// hunting or holding a control channel
 	bool trunk;		// trunking signaling is received too (a control channel, or a voice channel it granted)

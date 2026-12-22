@@ -936,7 +936,8 @@ void p25_follow_call(p25_follow_t *f, const p25_call_t *c, uint32_t now)
 		// Not the call granted (the channel was given to another one meanwhile)
 		count(&f->view.wrong_call);
 		leave(f, LEAVE_OTHER, now);
-	} else if (c->have_alg && c->algid != P25_ALGID_CLEAR) {
+	} else if (c->have_alg && c->algid != P25_ALGID_CLEAR && !c->decrypted) {
+		// (a call with its key held plays, as a clear one)
 		f->view.enc = true;
 		if (f->cfg->flags & P25_FOLLOW_SKIP_ENC) {
 			count(&f->view.enc_skip);

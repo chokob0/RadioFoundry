@@ -243,6 +243,10 @@ APP_SRC += core/dmr/dmrAes.c
 else
 APP_SRC := $(filter-out core/radio/radio_aes.c,$(APP_SRC))
 endif
+# The AES-256 core, for every feature that encrypts voice
+ifneq ($(filter y,$(CONFIG_DMR_AES) $(CONFIG_P25_AES)),)
+APP_SRC += core/crypto/aes256.c
+endif
 # DMR data (SMS, ARS, LRRP, CSBK signaling)
 ifeq ($(CONFIG_DMR_DATA_CORE),y)
 APP_SRC += core/dmr/dmrData.c core/dmr/dmrDataService.c core/dmr/dmrLrrp.c

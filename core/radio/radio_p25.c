@@ -35,6 +35,11 @@
 #if CONFIG_P25_PHASE2
 #define P25_P2_RX	1
 #include "p25/p25p2_rx.h"
+#if CONFIG_P25_AES
+#include "p25/p25_aes.h"
+#include "codeplug/codeplug_records.h"
+#include "codeplug/codeplug_tag.h"
+#endif
 #include "radio/voice_play.h"
 
 // The receiver on the slot followed, in the voice path's memory (the Phase 1 engine and voice path are stopped). Its
@@ -124,6 +129,9 @@ typedef struct {
 #if CONFIG_IMBE
 	p25_voice_mem_t voice;
 #endif
+#endif
+#if CONFIG_P25_AES
+	p25_aes_t aes;		// the channel's system's keys, wiped when P25 stops
 #endif
 } p25_mem_t;
 #if P25_P2_RX && defined(HAL_VOCODER_LEND_BYTES)
@@ -287,6 +295,27 @@ static void talk_lc(p25_lc_t *lc, bool unit, uint32_t dst)
 	else
 		lc->tgid = (uint16_t)dst;
 }
+
+#if CONFIG_P25_AES
+static bool key_each(uint16_t kid, const uint8_t *key, uint16_t len, void *ctx)
+{
+	if (len == AES256_KEY_BYTES && !p25_aes_add(ctx, kid, key)) {
+		stats.aes_keys_dropped++;
+		return false;	// all slots held
+	}
+	return true;
+}
+
+// The AES-256 traffic keys of the channel's system (docs/spec/p25-aes.md 3), by key ID
+static void keys_load(p25_aes_t *a, const channel_t *ch)
+{
+	p25_aes_clear(a);
+	if (ch->system != CODEPLUG_SYSTEM_NONE)
+		stats.aes_keys = (uint32_t)codeplug_traffic_keys(ch->system, P25_ALGID_AES256, key_each, a);
+	else
+		stats.aes_keys = 0;
+}
+#endif
 
 void radio_p25_params(const channel_t *ch, uint16_t number, uint32_t own_id, p25_engine_cfg_t *cfg)
 {
@@ -523,7 +552,7 @@ static void p2_fields(p25_p2_t *p, const p25p2_call_t *c)
 	p->src = c->have_src ? c->src : 0;
 	p->dst = c->have_dst ? c->dst : 0;
 	p->unit = c->have_dst && !c->group;
-	p->enc = p25p2_call_encrypted(c);
+	p->enc = p25p2_call_encrypted(c) && !c->keyed;	// with its key held it plays as a clear call
 	p->known = c->have_alg || c->have_svc;
 }
 
@@ -609,6 +638,9 @@ static void p2_open(p25_mem_t *m, uint8_t slot, const p25_engine_cfg_t *cfg, boo
 	p->cfg = *cfg;
 	p->hooks = hooks;
 	p25p2_rx_init(&p->rx, &p2_sink, p);
+#if CONFIG_P25_AES
+	p->rx.aes = cfg->aes;
+#endif
 	p->rx.stats = p2_total;
 	p->voice_seen = p2_total.voice;
 	p25p2_rx_open(&p->rx, slot, known ? &sys : NULL);
@@ -1015,7 +1047,14 @@ bool radio_p25_begin(const channel_t *ch, uint16_t number, uint32_t own_id)
 		p25_follow_begin(&t->f, &t->cfg, &follow_hooks, t, hal_millis());
 	}
 #endif
+#if CONFIG_P25_AES
+	keys_load(&mem->aes, ch);
+	cfg.aes = &mem->aes;
+#endif
 	if (!p25_engine_begin(&mem->eng, board.air, &cfg, hooks, NULL)) {
+#if CONFIG_P25_AES
+		p25_aes_wipe(&mem->aes);
+#endif
 #if CONFIG_P25_TRUNK
 		if (trunk)
 			p25_follow_end(&mem->trunk.f);
@@ -1095,6 +1134,9 @@ void radio_p25_end(void)
 #if CONFIG_IMBE
 	p25VoiceEnd();
 #endif
+#if CONFIG_P25_AES
+	p25_aes_wipe(&mem->aes);	// secrets: not left in memory another mode takes
+#endif
 	mem = NULL;			// the memory goes back (a lending vocoder rebuilds its state at its next call)
 }
 
@@ -1126,6 +1168,9 @@ void radio_p25_apply(const channel_t *ch, uint16_t number, uint32_t own_id)
 		return;		// (a trunked channel's parameters are its system's, and the follower sets the squelch)
 	}
 	radio_p25_params(ch, number, own_id, &cfg);
+#if CONFIG_P25_AES
+	cfg.aes = e->cfg.aes;
+#endif
 	p25_engine_set(e, &cfg);
 }
 

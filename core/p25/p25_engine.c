@@ -33,7 +33,7 @@ static bool wanted(const p25_engine_t *e, const p25_call_t *c)
 
 static void rx_fields(p25_engine_t *e, const p25_call_t *c, bool start)
 {
-	bool play = wanted(e, c) && c->algid == P25_ALGID_CLEAR;
+	bool play = wanted(e, c) && (c->algid == P25_ALGID_CLEAR || c->decrypted);
 
 #if CONFIG_P25_TRUNK
 	if (e->hooks.rx_call)
@@ -173,6 +173,9 @@ bool p25_engine_begin(p25_engine_t *e, const hal_air_t *air, const p25_engine_cf
 	e->hooks = *hooks;
 	e->ctx = ctx;
 	p25_call_rx_init(&e->rx, cfg->rx_nac, &sink, e);
+#if CONFIG_P25_AES
+	e->rx.aes = cfg->aes;
+#endif
 #if CONFIG_P25_TRUNK
 	e->rx.rx.trunk = cfg->trunk;
 	e->rx.control_only = cfg->control_only;
@@ -202,6 +205,9 @@ void p25_engine_set(p25_engine_t *e, const p25_engine_cfg_t *cfg)
 {
 	e->cfg = *cfg;
 	e->rx.rx.nac = cfg->rx_nac;
+#if CONFIG_P25_AES
+	e->rx.aes = cfg->aes;
+#endif
 #if CONFIG_P25_TRUNK
 	e->rx.rx.trunk = cfg->trunk;
 	e->rx.control_only = cfg->control_only;

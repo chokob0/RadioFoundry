@@ -21,6 +21,9 @@
 #include "dmr/ambe/ambeFec.h"
 #include "fec/rs63.h"
 #include "fec/gf64.h"
+#if CONFIG_P25_AES
+#include "p25/p25_aes.h"
+#endif
 
 static int failures, checks;
 #define CHECK(c, ...) do { checks++; if (!(c)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -440,6 +443,33 @@ static void ess_make(uint8_t algid, uint16_t kid)
 	fec_rs63_encode(FEC_RS_44_16_29, tx_ess);
 }
 
+#if CONFIG_P25_AES
+// AES-256 on the voice sent (T_PTT_AES and every 4V and 2V after it): the key stream of each group of four 4V bursts
+// and a 2V from tx_mi, whose encryption sync names the next group's
+static p25_aes_t tx_aes;
+static bool tx_enc;
+static uint64_t tx_mi;
+static uint8_t tx_ks_n;
+static const uint8_t test_key[32] = {	// made up for this test
+	0x0f, 0x13, 0xc5, 0xfe, 0x00, 0x08, 0x2e, 0x38, 0xff, 0xe8, 0xec, 0x3b, 0x5b, 0x1c, 0x4c, 0x6c,
+	0xf9, 0xfe, 0xf0, 0x0d, 0x5b, 0x0c, 0x3f, 0xbb, 0xa7, 0x8b, 0x59, 0x16, 0x80, 0xd9, 0x44, 0x36,
+};
+
+static void ess_make_mi(uint16_t kid, uint64_t mi)
+{
+	uint8_t info[12] = { P25_ALGID_AES256, (uint8_t)(kid >> 8), (uint8_t)kid };
+
+	for (int i = 0; i < 8; i++)
+		info[3 + i] = (uint8_t)(mi >> (56 - 8 * i));
+	for (int h = 0; h < 16; h++) {
+		tx_ess[h] = 0;
+		for (int b = 0; b < 6; b++)
+			tx_ess[h] = (uint8_t)(tx_ess[h] << 1 | ((info[(h * 6 + b) / 8] >> (7 - (h * 6 + b) % 8)) & 1));
+	}
+	fec_rs63_encode(FEC_RS_44_16_29, tx_ess);
+}
+#endif
+
 static void pdu_ptt(uint8_t *pdu, uint8_t algid, uint32_t src, uint16_t grp)
 {
 	memset(pdu, 0, P25P2_PDU_BYTES);
@@ -496,7 +526,7 @@ static void pdu_active(uint8_t *pdu, uint8_t svc, uint32_t src, uint16_t grp, bo
 	}
 }
 
-enum { T_IDLE, T_PTT, T_V4, T_V2, T_ACTIVE, T_ACTIVE_NSB, T_END, T_HANG, T_PTT_ENC, T_ACTIVE_ENC, T_PTT2 };
+enum { T_IDLE, T_PTT, T_V4, T_V2, T_ACTIVE, T_ACTIVE_NSB, T_END, T_HANG, T_PTT_ENC, T_ACTIVE_ENC, T_PTT2, T_PTT_AES };
 
 // One burst at position pos: its content (ISCH left for later)
 static void tx_burst(uint8_t *b, uint8_t pos, int type, bool scramble_sig)
@@ -510,16 +540,33 @@ static void tx_burst(uint8_t *b, uint8_t pos, int type, bool scramble_sig)
 	if (type == T_V4 || type == T_V2) {
 		int nf = type == T_V4 ? 4 : 2;
 
+#if CONFIG_P25_AES
+		if (tx_enc && tx_ks_n == 0) {
+			p25_aes_start(&tx_aes, tx_mi);
+			tx_mi = p25_mi_next(tx_mi);
+			ess_make_mi(0x1234, tx_mi);
+		}
+#endif
 		for (int n = 0; n < nf; n++) {
 			uint8_t bits[49], frame[9];
 
 			for (int i = 0; i < 49; i++)
 				bits[i] = (uint8_t)(rng() & 1);
 			ambeFecEncode(bits, frame);
-			p25p2_voice_put(b, (uint8_t)n, frame);
 			if (p25p2_lch_of(pos) == 0 && exp_n < VOICE_MAX)
-				memcpy(exp_voice[exp_n++], frame, 9);
+				memcpy(exp_voice[exp_n++], frame, 9);	// as a receiver with the key gives it back
+#if CONFIG_P25_AES
+			if (tx_enc) {
+				p25_aes_p2_frame(&tx_aes, tx_ks_n++, bits);
+				ambeFecEncode(bits, frame);
+			}
+#endif
+			p25p2_voice_put(b, (uint8_t)n, frame);
 		}
+#if CONFIG_P25_AES
+		if (type == T_V2)
+			tx_ks_n = 0;
+#endif
 		if (type == T_V4) {
 			p25p2_ess_b_put(b, tx_ess + 4 * (tx_ess_n & 3));
 			tx_ess_n++;
@@ -535,6 +582,15 @@ static void tx_burst(uint8_t *b, uint8_t pos, int type, bool scramble_sig)
 	case T_PTT: pdu_ptt(pdu, P25_ALGID_CLEAR, 1234567, 100); break;
 	case T_PTT_ENC: pdu_ptt(pdu, 0x84, 1234567, 100); break;
 	case T_PTT2: pdu_ptt(pdu, P25_ALGID_CLEAR, 7654321, 100); break;
+#if CONFIG_P25_AES
+	case T_PTT_AES:
+		pdu_ptt(pdu, P25_ALGID_AES256, 1234567, 100);
+		for (int i = 0; i < 8; i++)
+			pdu[1 + i] = (uint8_t)(tx_mi >> (56 - 8 * i));
+		pdu[9] = 0;
+		tx_enc = true;
+		break;
+#endif
 	case T_ACTIVE: pdu_active(pdu, 0, 1234567, 100, false, P25P2_MAC_ACTIVE); break;
 	case T_ACTIVE_ENC: pdu_active(pdu, P25_SVC_PROTECTED, 1234567, 100, false, P25P2_MAC_ACTIVE); break;
 	case T_ACTIVE_NSB: pdu_active(pdu, 0, 1234567, 100, true, P25P2_MAC_ACTIVE); break;
@@ -604,6 +660,7 @@ static struct {
 	int voice_wrong;
 	int voice_bits;		// bits off the frame each should be, the first one's closest sent frame its anchor
 	int voice_far;		// frames too far off any to be the one they should be
+	int voice_known;	// frames equal to one sent (wherever it is)
 	p25p2_why_t whys[64];
 	int nwhy;
 } got;
@@ -629,6 +686,11 @@ static void s_voice(const uint8_t frame[9], uint8_t errs, void *ctx)
 {
 	(void)ctx;
 	(void)errs;
+	for (int k = 0; k < exp_n; k++)
+		if (!memcmp(frame, exp_voice[k], 9)) {
+			got.voice_known++;
+			break;
+		}
 	if (!got.voice) {
 		int best = 9 * 8 + 1;
 
@@ -700,10 +762,17 @@ static void run(int from, int skip, int noise, int tail)
 	}
 }
 
+#if CONFIG_P25_AES
+static p25_aes_t *start_aes;	// the keys start_rx gives the receiver, before it opens (as the radio does)
+#endif
+
 static void start_rx(const p25p2_sys_t *sys)
 {
 	memset(&got, 0, sizeof got);
 	p25p2_rx_init(&rx, &sink, NULL);
+#if CONFIG_P25_AES
+	rx.aes = start_aes;
+#endif
 	air_framer_init(&fr, &p25p2_air_mode, &rx, fbuf, fsoft, P25P2_BURST_SYMS);
 	p25p2_rx_open(&rx, 0, sys);
 }
@@ -715,6 +784,10 @@ static void new_channel(uint64_t seed)
 	exp_n = 0;
 	tx_seed = seed;
 	tx_ess_n = 0;
+#if CONFIG_P25_AES
+	tx_enc = false;
+	tx_ks_n = 0;
+#endif
 }
 
 static const p25p2_sys_t sys = { 0xBEE00, 0x123, 0x293 };
@@ -856,6 +929,57 @@ static void testEncrypted(void)
 		      "encrypted by service options");
 	}
 }
+
+#if CONFIG_P25_AES
+// Encrypted with AES-256 and the key held: from the PTT, late entry (from the encryption sync), a key ID not held
+static void testDecrypted(void)
+{
+	static const int sf0[6] = { T_IDLE, T_IDLE, T_PTT_AES, T_PTT_AES, T_V4, T_ACTIVE };
+	static const int sfv[6] = { T_V4, T_V4, T_V4, T_V2, T_V4, T_ACTIVE };
+	static const int sfe[6] = { T_V4, T_V4, T_V2, T_END, T_END, T_IDLE };
+	static p25_aes_t rx_aes;
+
+	new_channel(p25p2_seed(sys.wacn, sys.sysid, sys.nac));
+	p25_aes_clear(&tx_aes);
+	p25_aes_add(&tx_aes, 0x1234, test_key);
+	p25_aes_use(&tx_aes, 0x1234);
+	tx_mi = 0x1234567890abcdefull;
+	ess_make(P25_ALGID_CLEAR, 0);	// (until the first 4V)
+	tx_superframe(sf0);
+	for (int i = 0; i < 5; i++)
+		tx_superframe(sfv);
+	tx_superframe(sfe);
+	tx_isch(0);
+
+	p25_aes_clear(&rx_aes);
+	p25_aes_add(&rx_aes, 0x1234, test_key);
+	start_aes = &rx_aes;
+	start_rx(&sys);
+	run(0, 0, 200, 0);
+	CHECK(got.starts == 1 && got.call.algid == P25_ALGID_AES256 && got.call.keyed, "keyed call start");
+	CHECK(got.voice == exp_n && !voice_first && !got.voice_wrong, "decrypted: %d of %d, %d wrong", got.voice, exp_n,
+	      got.voice_wrong);
+	CHECK(!saw_why(P25P2_WHY_ENCRYPTED) && got.end_why == P25P2_WHY_END_PTT, "never silent for encryption");
+
+	// Late entry: no PTT, so no MI until the first group's encryption sync; the groups after it play
+	start_aes = &rx_aes;
+	start_rx(&sys);
+	run(4, 0, 200, 0);
+	// (the first group's 4V frames, before its encryption sync says the call is encrypted, go out as clear ones do)
+	CHECK(got.voice_known >= exp_n - P25_AES_P2_FRAMES && got.voice - got.voice_known <= 16,
+	      "late entry: %d of %d decrypted, %d handed on", got.voice_known, exp_n, got.voice);
+
+	// A key ID not held: silent as without a key
+	p25_aes_clear(&rx_aes);
+	p25_aes_add(&rx_aes, 0x4321, test_key);
+	start_aes = &rx_aes;
+	start_rx(&sys);
+	run(0, 0, 200, 0);
+	CHECK(got.voice == 0 && !got.call.keyed && saw_why(P25P2_WHY_ENCRYPTED), "other key ID: silent (%d)", got.voice);
+	start_aes = NULL;
+	printf("  AES-256: %d frames decrypted\n", exp_n);
+}
+#endif
 
 // Garbled bursts, then the signal gone
 static void testWeakAndLost(void)
@@ -1093,6 +1217,9 @@ int main(void)
 	testTalker();
 	testSeed();
 	testEncrypted();
+#if CONFIG_P25_AES
+	testDecrypted();
+#endif
 	testWeakAndLost();
 	testSoftmodem(48000);
 	testSoftmodem(8000);

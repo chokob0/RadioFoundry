@@ -5,6 +5,9 @@
 // TIA-102.BAAA-A's.
 
 #include "p25.h"
+#if CONFIG_P25_AES
+#include "p25_aes.h"
+#endif
 #if CONFIG_P25_TRUNK
 #include "p25_tsbk.h"
 #endif
@@ -21,7 +24,28 @@ static void call_start(p25_call_rx_t *c, const p25_rx_unit_t *u, bool late)
 	c->call.rssi_dbm = u->rssi_dbm;
 	c->active = true;
 	c->stats.calls++;
+#if CONFIG_P25_AES
+	c->mi_ok = c->sf_ok = c->ldu1_seen = false;
+#endif
 }
+
+#if CONFIG_P25_AES
+// Whether the call's key is held: algid and kid are the air's
+static bool call_keyed(p25_call_rx_t *c)
+{
+	return c->aes && c->call.have_alg && c->call.algid == P25_ALGID_AES256 && p25_aes_use(c->aes, c->call.kid);
+}
+
+// A superframe's key stream starts: from the MI the header or the last encryption sync gave, else none
+static void sf_start(p25_call_rx_t *c)
+{
+	c->sf_ok = c->mi_ok && call_keyed(c);
+	if (c->sf_ok)
+		p25_aes_start(c->aes, c->mi);
+	if (c->mi_ok)
+		c->mi = p25_mi_next(c->mi);	// the next one's, until its encryption sync says
+}
+#endif
 
 static void call_end(p25_call_rx_t *c)
 {
@@ -37,6 +61,10 @@ static void on_unit(const p25_rx_unit_t *u, void *ctx)
 	p25_call_rx_t *c = ctx;
 	uint8_t buf[P25_HDR_BYTES];
 	bool fresh = false, changed = false;
+#if CONFIG_P25_AES
+	uint64_t es_mi = 0;
+	bool es_ok = false;
+#endif
 
 	c->stats.units++;
 	if (p25_unit_sys_no_tx(u))
@@ -61,6 +89,10 @@ static void on_unit(const p25_rx_unit_t *u, void *ctx)
 			c->call.have_alg = true;
 			c->call.algid = buf[10];
 			c->call.kid = (uint16_t)(buf[11] << 8 | buf[12]);
+#if CONFIG_P25_AES
+			c->mi = p25_mi_get(buf);
+			c->mi_ok = true;
+#endif
 			c->call.lc.mfid = buf[9];
 			c->call.lc.tgid = (uint16_t)(buf[13] << 8 | buf[14]);
 		}
@@ -71,6 +103,12 @@ static void on_unit(const p25_rx_unit_t *u, void *ctx)
 			call_start(c, u, true);
 			fresh = true;
 		}
+#if CONFIG_P25_AES
+		// The LDU1 starts a superframe; an LDU2 whose LDU1 was lost starts it as that one would have
+		if (u->duid == P25_DUID_LDU1 || !c->ldu1_seen)
+			sf_start(c);
+		c->ldu1_seen = u->duid == P25_DUID_LDU1;
+#endif
 		if (u->duid == P25_DUID_LDU1) {
 			uint8_t raw[P25_LC_BYTES];
 			p25_lc_t lc;
@@ -96,6 +134,10 @@ static void on_unit(const p25_rx_unit_t *u, void *ctx)
 				c->call.have_alg = true;
 				c->call.algid = es[9];
 				c->call.kid = kid;
+#if CONFIG_P25_AES
+				es_mi = p25_mi_get(es);
+				es_ok = true;
+#endif
 			}
 		}
 		break;
@@ -106,6 +148,15 @@ static void on_unit(const p25_rx_unit_t *u, void *ctx)
 	default:
 		return;
 	}
+#if CONFIG_P25_AES
+	{
+		bool k = c->call.algid != P25_ALGID_CLEAR && call_keyed(c);
+
+		if (k != c->call.decrypted)
+			changed = true;
+		c->call.decrypted = k;
+	}
+#endif
 	if (u->rssi_dbm)
 		c->call.rssi_dbm = u->rssi_dbm;
 	if (fresh) {
@@ -116,14 +167,28 @@ static void on_unit(const p25_rx_unit_t *u, void *ctx)
 	}
 	if (u->duid == P25_DUID_HDU)
 		return;
-	// Encrypted voice decodes to noise: it stays here. (A late entry learns the algorithm with its first LDU2;
-	// an LDU1 before that is taken as clear, as a call without encryption sync is)
-	if (c->call.algid != P25_ALGID_CLEAR)
+	// Encrypted voice decodes to noise: it stays here, but with its key held and its superframe's message indicator
+	// known. (A late entry learns the algorithm with its first LDU2; an LDU1 before that is taken as clear, as a call
+	// without encryption sync is)
+	bool dec = false;
+#if CONFIG_P25_AES
+	dec = c->call.algid != P25_ALGID_CLEAR && c->sf_ok;
+	// The encryption sync's MI, for the next superframe: after this LDU2's voice took its key stream
+	if (es_ok && c->call.algid != P25_ALGID_CLEAR) {
+		c->mi = es_mi;
+		c->mi_ok = true;
+	}
+#endif
+	if (c->call.algid != P25_ALGID_CLEAR && !dec)
 		return;
 	for (uint8_t n = 0; n < P25_VOICE_FRAMES; n++) {
 		uint8_t imbe[P25_IMBE_BYTES];
 		int errs = p25_ldu_voice_get(u->air, n, imbe);
 
+#if CONFIG_P25_AES
+		if (dec)
+			p25_aes_apply(c->aes, p25_aes_ldu_offset(u->duid == P25_DUID_LDU2, n), imbe, P25_IMBE_BYTES);
+#endif
 		c->stats.voice++;
 		c->stats.voice_bits += (uint32_t)P25_VOICE_ERRS_TOTAL(errs);
 		if (P25_VOICE_ERRS_BAD(errs))

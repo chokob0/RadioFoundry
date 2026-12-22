@@ -472,6 +472,35 @@ def cmd_selftest(a):
               and r["lc_wrong"] == 0 and talk, r)
         r = compare(run(["decode", p("unit.dibits"), "--unpacked", "--nac", "293"]), e2)
         check("another NAC is refused", r["units_got"] == 0, r)
+        # AES-256 (a key made up here): with the key every frame comes back clear, without it none plays; entered
+        # late, from the first LDU2 on
+        key = "0f13c5fe00082e38ffe8ec3b5b1c4c6cf9fef00d5b0c3fbba78b591680d94436"
+        ea = gen("aes", "--pairs", 4, "--random-voice", 3, "--aes-key", key, "--kid", 7, "--lead", 48)
+        clear = b"".join(bytes.fromhex(v) for u in ea["units"] for v in u.get("voice", []))
+        outs = {}
+        for name, opts in (("key", ["--aes-key", key, "--kid", 7]), ("other kid", ["--aes-key", key, "--kid", 8]),
+                           ("no key", [])):
+            run(["decode", p("aes.dibits"), "--voice-out", p("aes.out")] + opts)
+            with open(p("aes.out"), "rb") as f:
+                outs[name] = f.read()
+        ok = outs["key"] == clear and outs["other kid"] == b"" and outs["no key"] == b""
+        print(f"{'ok  ' if ok else 'FAIL'} AES-256: {len(outs['key']) // 11} of {len(clear) // 11} frames decrypted, "
+              f"{len(outs['other kid']) // 11} with another key ID, {len(outs['no key']) // 11} without a key")
+        if not ok:
+            fails.append("AES-256")
+        with open(p("aes.dibits"), "rb") as f:
+            whole = f.read()
+        ldu2 = next(u for u in ea["units"] if u["name"] == "LDU2")
+        with open(p("late.dibits"), "wb") as f:
+            f.write(whole[(ldu2["at"] - 40) // 4:])	# a few symbols before the first LDU2
+        run(["decode", p("late.dibits"), "--voice-out", p("late.out"), "--aes-key", key, "--kid", 7])
+        with open(p("late.out"), "rb") as f:
+            late = f.read()
+        # (that LDU2 has no MI before it: its voice stays silent, the next superframe's plays)
+        ok = len(late) > 0 and clear.endswith(late)
+        print(f"{'ok  ' if ok else 'FAIL'} AES-256 late entry: {len(late) // 11} frames, the call's last ones")
+        if not ok:
+            fails.append("AES-256 late entry")
         for ber in (0.002, 0.01, 0.03):
             e3 = gen(f"ber{ber}", "--pairs", 5, "--random-voice", 2, "--ber", ber, "--seed", 5)
             lines = run(["decode", p(f"ber{ber}.dibits")])
@@ -525,9 +554,15 @@ def cmd_selftest(a):
                   f"{r['blocks_expected']}, CRC failed {r['crc_failed']}, grants {grants}")
             if not ok or grants != 40:
                 fails.append(what)
-        r = compare_cc(run(["decode", p("cc.dibits")]), ec)
-        print(f"{'ok  ' if r['blocks_found'] == 0 else 'FAIL'} cc without --trunk: no blocks taken")
-        if r["blocks_found"]:
+        # A conventional channel takes a control channel's single-block units too (a blocked system's status
+        # broadcasts, core/p25/p25_rx.c), but no multi-block packet
+        lines = run(["decode", p("cc.dibits")])
+        r = compare_cc(lines, ec)
+        mbt = sum(1 for d in lines if d["ev"] == "unit" and d.get("duid") == 12)
+        ok = r["blocks_found"] == r["blocks_expected"] and mbt == 0
+        print(f"{'ok  ' if ok else 'FAIL'} cc without --trunk: blocks {r['blocks_found']} of {r['blocks_expected']}, "
+              f"no packets")
+        if not ok:
             fails.append("cc without --trunk")
         # A site answering unit 1234567: registration, affiliation to TG 201, a grant, a deny to another unit
         run(["cc", p("site.dibits"), p("site.json"), "--units", 40, "--tx-offset", -45000000, "--reg", 1234567,

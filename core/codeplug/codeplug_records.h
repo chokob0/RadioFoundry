@@ -99,6 +99,10 @@ int codeplug_target_list(codeplug_ref_t ref, uint8_t kind, codeplug_rec_head_t *
 // The traffic key of system with this algorithm and key id: its octets into key (at most cap); their length, -1 when
 // there is none
 int codeplug_traffic_key(uint8_t system, uint8_t alg, uint16_t key_id, uint8_t *key, uint16_t cap);
+// Each traffic key of system with this algorithm, in key order, to each (its key id, octets and their length) until
+// it returns false; how many it found. For a mode that picks the key per call by the key id the call carries
+typedef bool (*codeplug_key_each_t)(uint16_t key_id, const uint8_t *key, uint16_t len, void *ctx);
+int codeplug_traffic_keys(uint8_t system, uint8_t alg, codeplug_key_each_t each, void *ctx);
 // A reference from the 4 octets a record stores
 codeplug_ref_t codeplug_ref_at(const uint8_t *p);
 #endif

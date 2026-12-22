@@ -393,6 +393,13 @@
 #ifndef CONFIG_P25_PHASE2
 #define CONFIG_P25_PHASE2		0
 #endif
+// P25 AES-256 voice decryption (core/p25/p25_aes.c, docs/spec/p25-aes.md)
+#ifndef CONFIG_P25_AES
+#define CONFIG_P25_AES			0
+#endif
+#if CONFIG_P25_AES && !CONFIG_P25
+#error "CONFIG_P25_AES needs CONFIG_P25"
+#endif
 #ifndef CONFIG_AIR_RAW
 #define CONFIG_AIR_RAW			0
 #endif

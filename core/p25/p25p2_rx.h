@@ -40,9 +40,10 @@ typedef struct {
 	uint8_t algid;
 	uint16_t kid;
 	uint32_t src, dst;
+	bool keyed;		// encrypted with a key the receiver holds (CONFIG_P25_AES): its voice is handed on clear
 } p25p2_call_t;
 
-// Encrypted, by what is known of it so far
+// Encrypted, by what is known of it so far (decrypted or not: keyed says)
 bool p25p2_call_encrypted(const p25p2_call_t *c);
 
 typedef struct {
@@ -97,13 +98,20 @@ typedef struct {
 	p25p2_why_t why;
 	uint8_t win_n, win_bad;
 	p25p2_stats_t stats;
+#if CONFIG_P25_AES
+	struct p25_aes *aes;	// the keys to decrypt with, the caller's (NULL: none)
+	uint64_t mi;		// the message indicator of the next superframe to start
+	bool mi_ok;
+	bool sf_ok;		// the key stream in aes is this superframe's
+	uint8_t ks_n;		// voice frames since the last 2V: where the next one is in the key stream
+#endif
 } p25p2_rx_t;
 
 // The mode's table for the framer
 extern const air_mode_t p25p2_air_mode;
 
 void p25p2_rx_init(p25p2_rx_t *rx, const p25p2_sink_t *sink, void *ctx);
-// Follow logical channel `slot` (0 or 1). sys: the system's identity from the control channel; NULL when not known,
+// Follow logical channel `slot` (0 or 1). Its counters and its keys (aes, CONFIG_P25_AES) are kept. sys: the system's identity from the control channel; NULL when not known,
 // then the channel's own network status broadcast gives it. Reset the framer too (air_framer_rx_reset)
 void p25p2_rx_open(p25p2_rx_t *rx, uint8_t slot, const p25p2_sys_t *sys);
 // Stop: no more hooks, a call in hand ends silently (the caller is leaving the channel)

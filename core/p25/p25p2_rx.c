@@ -12,6 +12,9 @@
 #include "../dmr/ambe/ambeFec.h"
 #include "p25.h"
 #include "p25_tsbk.h"
+#if CONFIG_P25_AES
+#include "p25_aes.h"
+#endif
 
 bool p25p2_call_encrypted(const p25p2_call_t *c)
 {
@@ -37,7 +40,17 @@ static void call_end(p25p2_rx_t *rx, p25p2_why_t why)
 	}
 	memset(&rx->call, 0, sizeof rx->call);
 	rx->ess_n = 0;
+#if CONFIG_P25_AES
+	rx->mi_ok = rx->sf_ok = false;
+	rx->ks_n = 0;
+#endif
 	set_why(rx, why);
+}
+
+// Encrypted, and not with a key held
+static bool silent(const p25p2_rx_t *rx)
+{
+	return p25p2_call_encrypted(&rx->call) && !rx->call.keyed;
 }
 
 static void call_start(p25p2_rx_t *rx)
@@ -73,6 +86,9 @@ static void call_merge(p25p2_rx_t *rx, const p25p2_pdu_info_t *in)
 		c.algid = in->algid;
 		c.kid = in->kid;
 	}
+#if CONFIG_P25_AES
+	c.keyed = rx->aes && c.have_alg && c.algid == P25_ALGID_AES256 && p25_aes_use(rx->aes, c.kid);
+#endif
 	if (!memcmp(&c, &rx->call, sizeof c))
 		return;
 	rx->call = c;
@@ -138,12 +154,19 @@ static void signaling(p25p2_rx_t *rx, uint8_t *b, uint8_t pos, int duid)
 		if (rx->active && rx->call.have_src && in.src != rx->call.src)
 			call_end(rx, P25P2_WHY_NONE);	// another talker without an end between: a new call, the channel kept
 		call_merge(rx, &in);
+#if CONFIG_P25_AES
+		// The first superframe's message indicator (a repeated PTT says the same)
+		if (!rx->mi_ok && in.algid != P25_ALGID_CLEAR) {
+			rx->mi = in.mi;
+			rx->mi_ok = true;
+		}
+#endif
 		call_start(rx);
-		set_why(rx, p25p2_call_encrypted(&rx->call) ? P25P2_WHY_ENCRYPTED : P25P2_WHY_NONE);
+		set_why(rx, silent(rx) ? P25P2_WHY_ENCRYPTED : P25P2_WHY_NONE);
 		break;
 	case P25P2_MAC_ACTIVE:
 		call_merge(rx, &in);
-		if (rx->active && p25p2_call_encrypted(&rx->call))
+		if (rx->active && silent(rx))
 			set_why(rx, P25P2_WHY_ENCRYPTED);
 		break;
 	case P25P2_MAC_END_PTT:
@@ -178,6 +201,17 @@ static void ess_done(p25p2_rx_t *rx)
 	in.algid = (uint8_t)(cw[0] << 2 | cw[1] >> 4);	// ALGID 8, KID 16 bits, then the MI
 	in.kid = (uint16_t)((cw[1] & 15) << 12 | cw[2] << 6 | cw[3]);
 	call_merge(rx, &in);
+#if CONFIG_P25_AES
+	// The MI, bits 24 on: the next superframe's
+	if (in.algid != P25_ALGID_CLEAR) {
+		uint64_t mi = 0;
+
+		for (int b = 24; b < 88; b++)
+			mi = mi << 1 | ((cw[b / 6] >> (5 - b % 6)) & 1u);
+		rx->mi = mi;
+		rx->mi_ok = true;
+	}
+#endif
 }
 
 static void voice(p25p2_rx_t *rx, uint8_t *b, uint8_t pos, int duid)
@@ -202,23 +236,47 @@ static void voice(p25p2_rx_t *rx, uint8_t *b, uint8_t pos, int duid)
 		rx->ess_n = 0;
 	}
 	call_start(rx);
+	bool dec = false;
+#if CONFIG_P25_AES
+	// A superframe's key stream starts with its first voice frame after a 2V; its MI is the last one's (PTT or
+	// encryption sync) or, without them, the LFSR's next
+	if (rx->ks_n == 0 && p25p2_call_encrypted(&rx->call)) {
+		rx->sf_ok = rx->mi_ok && rx->call.keyed && p25_aes_use(rx->aes, rx->call.kid);
+		if (rx->sf_ok)
+			p25_aes_start(rx->aes, rx->mi);
+		if (rx->mi_ok)
+			rx->mi = p25_mi_next(rx->mi);
+	}
+	dec = rx->sf_ok && rx->call.keyed;
+#endif
 	for (uint8_t n = 0; n < (four ? 4 : 2); n++) {
 		uint8_t frame[P25P2_VOICE_BYTES], bits[AMBE_PARAM_BITS];
 		ambe_fec_result_t res;
 
 		p25p2_voice_get(b, n, frame);
 		ambeFecDecode(frame, bits, &res);
+#if CONFIG_P25_AES
+		if (dec) {
+			p25_aes_p2_frame(rx->aes, rx->ks_n, bits);
+			ambeFecEncode(bits, frame);
+		}
+		rx->ks_n++;
+#endif
 		rx->stats.voice++;
 		rx->stats.voice_bits = (uint16_t)(rx->stats.voice_bits + (res.c0_failed ? 0 : res.errors));
 		if (res.c0_failed) {
 			rx->stats.voice_bad++;
 			nbad++;
 		}
-		if (!p25p2_call_encrypted(&rx->call) && rx->sink->voice)
+		if ((dec || !p25p2_call_encrypted(&rx->call)) && rx->sink->voice)
 			rx->sink->voice(frame, res.errors, rx->ctx);
 	}
+#if CONFIG_P25_AES
+	if (!four)
+		rx->ks_n = 0;
+#endif
 	judge(rx, 2 * nbad >= (four ? 4 : 2));
-	if (p25p2_call_encrypted(&rx->call))
+	if (p25p2_call_encrypted(&rx->call) && !dec)
 		set_why(rx, P25P2_WHY_ENCRYPTED);
 	else if (2 * nbad < (four ? 4 : 2))
 		set_why(rx, P25P2_WHY_NONE);
@@ -350,9 +408,15 @@ void p25p2_rx_open(p25p2_rx_t *rx, uint8_t slot, const p25p2_sys_t *sys)
 	const p25p2_sink_t *sink = rx->sink;
 	void *ctx = rx->ctx;
 	p25p2_stats_t st = rx->stats;
+#if CONFIG_P25_AES
+	struct p25_aes *aes = rx->aes;	// the caller's keys stay with the receiver
+#endif
 
 	p25p2_rx_init(rx, sink, ctx);
 	rx->stats = st;
+#if CONFIG_P25_AES
+	rx->aes = aes;
+#endif
 	rx->open = true;
 	rx->slot = slot & 1;
 	if (sys) {

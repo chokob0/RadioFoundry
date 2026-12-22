@@ -145,6 +145,7 @@ typedef struct {
 	uint8_t svc;		// service options (P25_SVC_PROTECTED: encrypted)
 	uint8_t algid;		// P25_ALGID_CLEAR or encrypted
 	uint16_t kid;
+	uint64_t mi;		// a MAC_PTT's message indicator, its first 64 bits (the first superframe's)
 	uint32_t src, dst;
 	uint32_t wacn;		// network status broadcast
 	uint16_t sysid, cc;

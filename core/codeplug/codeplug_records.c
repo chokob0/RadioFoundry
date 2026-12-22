@@ -158,4 +158,25 @@ int codeplug_traffic_key(uint8_t system, uint8_t alg, uint16_t key_id, uint8_t *
 	}
 	return -1;
 }
+
+int codeplug_traffic_keys(uint8_t system, uint8_t alg, codeplug_key_each_t each, void *ctx)
+{
+	uint8_t v[CODEPLUG_TRAFFIC_HDR + 64u];
+	codeplug_kv_cursor_t c;
+	uint16_t k;
+	int len, n = 0;
+
+	codeplug_kv_begin(&c, CODEPLUG_KEY_TRAFFIC, (uint16_t)(CODEPLUG_KEY_TRAFFIC + TRAFFIC_MAX - 1u));
+	while ((len = codeplug_kv_next(&c, &k, v, sizeof v)) >= 0) {
+		if (len >= (int)CODEPLUG_TRAFFIC_HDR && v[0] == system && v[1] == alg) {
+			int fit = len < (int)sizeof v ? len : (int)sizeof v;
+
+			n++;
+			if (!each(rec_rd16(&v[2]), &v[CODEPLUG_TRAFFIC_HDR], (uint16_t)(fit - (int)CODEPLUG_TRAFFIC_HDR), ctx))
+				break;
+		}
+	}
+	memset(v, 0, sizeof v);		// a secret: not left on the stack
+	return n;
+}
 #endif

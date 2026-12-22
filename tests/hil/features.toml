@@ -93,6 +93,11 @@ spec = "docs/spec/p25-phase2.md"
 source = ["core/p25/p25p2.h", "core/p25/p25p2_burst.c", "core/p25/p25p2_mac.c", "core/p25/p25p2_rx.c",
           "core/p25/p25p2_rx.h", "core/p25/p25p2_scramble.c"]
 
+[feature.p25_aes]
+switch = "P25_AES"
+spec = "docs/spec/p25-aes.md"
+source = ["core/p25/p25_aes.c", "core/p25/p25_aes.h", "core/crypto/aes256.c", "core/crypto/aes256.h"]
+
 [feature.nxdn]
 switch = "NXDN"
 spec = "docs/spec/nxdn.md"

@@ -370,6 +370,22 @@ silent.
   FM?", "Save as DMR?", or "Unsaved Changes" for NXDN), and "No, keep editing" is the default. **Save as new channel** leaves the P25 channel as it is.
 - Scan stops on P25 channels and holds on a call you would hear there. Dual watch takes one as A or B.
 
+#### Encrypted P25 calls (AES-256)
+
+Calls encrypted with AES-256 play when the radio has their key, on radios whose firmware includes P25 AES
+([feature matrix](../feature-matrix.md)). This works on conventional and trunked channels, Phase 1 and Phase 2. It is
+receive only. In the editor, add a **P25 Conventional** system on the **Systems** tab, put each key in its **AES-256
+keys** table with the key ID the calls use, and pick that system on the channel. A trunked system has the same table.
+**Generate** makes a random key, for tests between your own radios.
+
+- Home shows such a call as a played one marked ENC. A call whose key ID the system doesn't hold says "Encrypted: not
+  played".
+- A key with the right ID but the wrong value plays noise: the radio can't tell.
+- Entered in the middle of a call, the voice starts with the next superframe, up to about 0.4 s later. The very first
+  frames may be noise.
+- A system can hold any number of keys; a channel uses up to 4 key IDs of its system at a time.
+- With **Skip encrypted** on, a trunked system still skips grants marked encrypted, so turn it off to hear them.
+
 ### P25 trunked channels
 
 On a radio that runs P25 trunking, a channel can belong to a P25 trunked system. The system

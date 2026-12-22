@@ -162,8 +162,9 @@ typedef struct {
 	bool have_lc;		// lc is from the air (the header alone gives only a talk group, in lc.tgid)
 	p25_lc_t lc;
 	bool have_alg;		// algid and kid are from the air
-	uint8_t algid;		// P25_ALGID_CLEAR, or the call is encrypted: its voice is not handed on
+	uint8_t algid;		// P25_ALGID_CLEAR, or the call is encrypted: its voice is not handed on (but decrypted)
 	uint16_t kid;
+	bool decrypted;		// encrypted with a key the receiver holds (CONFIG_P25_AES): its voice is handed on clear
 	int16_t rssi_dbm;
 } p25_call_t;
 
@@ -195,6 +196,13 @@ typedef struct {
 #endif
 	p25_call_t call;
 	p25_call_stats_t stats;
+#if CONFIG_P25_AES
+	struct p25_aes *aes;	// the keys to decrypt with, the caller's (NULL: none)
+	uint64_t mi;		// the message indicator of the next superframe to start
+	bool mi_ok;
+	bool sf_ok;		// the key stream in aes is this superframe's
+	bool ldu1_seen;		// this superframe's LDU1 came (its LDU2 continues its key stream)
+#endif
 } p25_call_rx_t;
 
 // nac as p25_rx_init. Hand &c->rx to air_framer_init as the mode's context

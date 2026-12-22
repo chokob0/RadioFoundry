@@ -11,7 +11,7 @@ runs a trunked channel (kind 3) the same way ([p25-trunking.md](p25-trunking.md)
 
 | Id | Kind | System type |
 |---|---|---|
-| 2 | P25 conventional | reserved: a conventional system that holds identity and keys, laid out with encryption |
+| 2 | P25 conventional | P25 conventional: holds a conventional channel's AES-256 keys (5), no record fields |
 | 3 | P25 trunked | P25 trunked system |
 
 ## 1. Radio-wide record (kind 2)
@@ -27,7 +27,8 @@ narrowest one set counts. The radio-wide one is also the VFO's.
 
 ## 2. Conventional channel (kind 2)
 
-The tag ([channel-modes.md](channel-modes.md) 2): no system, flag bit 0 transmit allowed. The parameter block:
+The tag ([channel-modes.md](channel-modes.md) 2): flag bit 0 transmit allowed; a system of type 2 (5) or none. The
+parameter block:
 
 | Offset | Size | Field |
 |---|---|---|
@@ -36,8 +37,8 @@ The tag ([channel-modes.md](channel-modes.md) 2): no system, flag bit 0 transmit
 | 3 | 2 | TX NAC: the same encoding; clear = the RX NAC, 0x293 when the RX NAC is any |
 
 A zeroed block, or none, is normal squelch on NAC 0x293 both ways; with the tag's flag bit 0 clear, receive only.
-0xF7F is refused as an RX NAC (read as 0x293), and 0xF7E and 0xF7F as a TX NAC (read as the default). Encryption
-fields (algorithm and key ID, selecting a traffic key of a system of type 2) are appended later.
+0xF7F is refused as an RX NAC (read as 0x293), and 0xF7E and 0xF7F as a TX NAC (read as the default). Receive needs
+no encryption field: an encrypted call names its key ID, looked up in the system's keys (5).
 
 The base record carries:
 
@@ -114,8 +115,26 @@ The type's block:
 | 8 | 1 | Hold time on the voice channel after a call in seconds, 0 = none (back to the control channel at once) |
 | 9 | 1 | Change site below this dBm (signed; 0 = the radio's roaming threshold) |
 
-Authentication and traffic keys are appended later; keys use the traffic key family
-([channel-modes.md](channel-modes.md) 5.4).
+Authentication is appended later. Its AES-256 keys are traffic keys (5).
+
+## 4. Trunked channel (kind 3)
+
+The tag names the system; flag bit 0 (transmit allowed) clear by default, and the transmit side needs it, the
+system's transmit side (3), a unit ID and a talk group; bit 2 with the fallback fields: the
+channel's own fallback, else the system's; kind bit 4: no fallback on this channel. The parameter block:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 1 | Bit 0: follow every group of the system; clear: the talk group and the RX group list only. Bits 1-7: 0 |
+
+The talk group is the record's contact, the groups followed its RX group list (group IDs 1-65535). Following every
+group is the channel's choice, so one system can have a channel that follows all and others that follow a few.
+
+## 5. AES-256 keys
+
+Traffic keys ([channel-modes.md](channel-modes.md) 5.4) of a system of type 2 or 3: algorithm 0x84, the key ID
+a call carries (16 bits), the 32 key octets. A type 2 system has an empty record and holds only these. The radio
+loads them when P25 starts on a channel of the system and decrypts the calls that name one ([p25-aes.md](p25-aes.md)).
 
 ### 3.1 Sites
 
@@ -142,16 +161,3 @@ control channel. Body:
 | 12 | 4 | Bandwidth Hz |
 | 16 | 1 | Channel type: 0 FDMA, 1 TDMA |
 | 17 | 1 | TDMA: slots per carrier (0 = 2) |
-
-## 4. Trunked channel (kind 3)
-
-The tag names the system; flag bit 0 (transmit allowed) clear by default, and the transmit side needs it, the
-system's transmit side (3), a unit ID and a talk group; bit 2 with the fallback fields: the
-channel's own fallback, else the system's; kind bit 4: no fallback on this channel. The parameter block:
-
-| Offset | Size | Field |
-|---|---|---|
-| 0 | 1 | Bit 0: follow every group of the system; clear: the talk group and the RX group list only. Bits 1-7: 0 |
-
-The talk group is the record's contact, the groups followed its RX group list (group IDs 1-65535). Following every
-group is the channel's choice, so one system can have a channel that follows all and others that follow a few.

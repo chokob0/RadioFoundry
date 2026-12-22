@@ -107,6 +107,11 @@ typedef struct {
 	uint32_t trunk_retunes, trunk_untuned, trunk_skips;
 	// Inbound bursts the follower asked: sent, and refused by the radio's transmit checks
 	uint32_t trunk_bursts, trunk_burst_refused;
+#if CONFIG_P25_AES
+	// AES-256 keys of the channel's system: found at the last start, and starts that held fewer (more key IDs than
+	// P25_AES_KEYS)
+	uint32_t aes_keys, aes_keys_dropped;
+#endif
 } radio_p25_stats_t;
 
 #if CONFIG_P25

@@ -143,6 +143,8 @@ void p25p2_pdu_parse(const uint8_t *pdu, bool facch, p25p2_pdu_info_t *info,
 	memset(info, 0, sizeof *info);
 	switch (P25P2_OPCODE(pdu)) {
 	case P25P2_MAC_PTT:	// MI 1..9, ALGID, KID, source, group (figures 8-5, 8-6)
+		for (int i = 0; i < 8; i++)
+			info->mi = info->mi << 8 | pdu[1 + i];
 		info->algid = pdu[10];
 		info->kid = get16(pdu + 11);
 		info->src = get24(pdu + 13);

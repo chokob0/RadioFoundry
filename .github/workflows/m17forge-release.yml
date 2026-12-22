@@ -97,9 +97,17 @@ jobs:
             python tools/release.py --board "$board" "$@" --version "$V" --out "$D"
           done <<'EOF'
           mduv380
+          mduv380 VARIANT=hamdv
+          mduv380 VARIANT=scanner
           mduv380 POWER=10w
+          mduv380 POWER=10w VARIANT=hamdv
+          mduv380 POWER=10w VARIANT=scanner
           dm1701
+          dm1701 VARIANT=hamdv
+          dm1701 VARIANT=scanner
           md9600
+          md9600 VARIANT=hamdv
+          md9600 VARIANT=scanner
           EOF
           ls -l "$D"
 

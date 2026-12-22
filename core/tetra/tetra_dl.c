@@ -702,6 +702,8 @@ static void rx_bit(tetra_dl_t *m, unsigned bit, unsigned sure)
 			m->time_ok = false;
 			memset(m->slot, 0xFF, sizeof m->slot);
 		}
+		m->train_err = (uint8_t)(type == BURST_SYNC ? ey : type == BURST_FULL ? en : ep);
+		m->slip = (int8_t)(!m->synced ? 0 : off > 99 ? 99 : off < -99 ? -99 : off);
 		m->guess = false;
 		m->synced = true;
 		m->missed = 0;
@@ -727,6 +729,8 @@ static void rx_bit(tetra_dl_t *m, unsigned bit, unsigned sure)
 			// Read anyway: errors in the training sequence leave the rest to the codes. The speech's and the blocks'
 			// CRCs say whether it was one, and a timeslot of the call that isn't comes out filled as before
 			m->guess = true;
+			m->train_err = m->at_en < m->at_ep ? m->at_en : m->at_ep;
+			m->slip = 0;
 			m->pending = m->w - m->since;
 			m->pend_type = m->at_en <= m->at_ep ? BURST_FULL : BURST_HALVES;
 			m->have_pend = true;

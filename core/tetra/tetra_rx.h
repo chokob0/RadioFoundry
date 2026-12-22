@@ -12,6 +12,18 @@
 
 #define TETRA_TRAIL	40u
 #define TETRA_HEARD_MAX	32
+#define TETRA_EV	8u		// speech timeslots not right, at a fair level, kept for the debug link
+#define TETRA_EV_QUALITY 80u		// ... from this quality on
+// One of them: what the burst and the tap looked like
+typedef struct {
+	uint32_t ms;
+	char c;				// as in the trail
+	uint8_t weak;			// coded bits hardly sure (0 or 1 of 7), of 432
+	uint8_t train;			// errors in its training sequence; 0x80 on: not seen, read where it was due
+	int8_t slip;			// bits off the count where it was found
+	uint8_t deg, quality;		// the tap's phase error; the reception then
+	int16_t off_hz, rssi;
+} tetra_ev_t;
 
 typedef struct {
 	uint32_t ssi;			// 0: a free entry
@@ -107,6 +119,9 @@ typedef struct {
 	uint32_t trail_n;		// f filled in, a space before a turn
 	uint32_t voice_bad;		// speech frames without their bits: stolen, lost or with errors
 	uint32_t voice_ms;
+	tetra_ev_t ev[TETRA_EV];	// the last ones, ev_n of them since the start
+	uint32_t ev_n;
+	uint8_t weak_avg;		// weak in the right ones, averaged, x4
 	tetra_acelp_t acelp;
 	int16_t pcm[TETRA_PCM_SAMPLES];
 } tetra_rx_t;

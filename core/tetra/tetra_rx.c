@@ -56,6 +56,28 @@ static void on_res(void *ctx, const tetra_res_t *r)
 
 static void trail(tetra_rx_t *m, char c) { m->trail[m->trail_n++ % TETRA_TRAIL] = c; }
 
+// A speech timeslot not right at a fair level, for the debug link: whether the burst was weak (noise), its training
+// sequence off or the count slipped (timing), or neither (a few sure bits wrong: interference)
+static void note(tetra_rx_t *m, char c, const uint8_t *sure)
+{
+	unsigned weak = 0;
+	tetra_ev_t *e;
+
+	for (unsigned i = 0; sure && i < 432; i++)
+		weak += sure[i] <= 1u;
+	if (c == '.' || c == 'h') {
+		if (sure)
+			m->weak_avg = (uint8_t)((m->weak_avg * 15u + (weak > 63u ? 63u : weak) * 4u + 8u) / 16u);
+		return;
+	}
+	if (m->quality == 0xFF || m->quality < TETRA_EV_QUALITY)
+		return;
+	e = &m->ev[m->ev_n++ % TETRA_EV];
+	*e = (tetra_ev_t){ .ms = m->now, .c = c, .weak = (uint8_t)(weak > 255u ? 255u : weak), .slip = m->dl.slip,
+			   .train = (uint8_t)(m->dl.train_err | (m->dl.guess ? 0x80u : 0u)), .deg = tetra_fm_err_deg(&m->fm),
+			   .quality = m->quality, .off_hz = tetra_fm_off_hz(&m->fm), .rssi = m->rssi };
+}
+
 // The two speech frames of a traffic timeslot. Someone starting or ending to talk brings a few without speech. Before
 // the first good one nothing plays: sound carried on from the last to talk would be a scrap of it. One bad frame is
 // carried over at half the level and the rest are silent: the network sends runs of them where nobody's speech reaches
@@ -82,6 +104,8 @@ static void speak(tetra_rx_t *m, uint8_t um, const uint8_t slot[54], const uint8
 		memset(frame, 0, sizeof frame);
 	alone = !stolen && !m->bad_run && m->acelp.good_seen;	// the timeslot before had speech
 	trail(m, !slot ? 'f' : stolen ? (bad[1] ? 'H' : 'h') : bad[0] && bad[1] ? 'x' : bad[0] ? 'a' : bad[1] ? 'b' : '.');
+	if (!m->direct)
+		note(m, m->trail[(m->trail_n - 1) % TETRA_TRAIL], slot ? sure : NULL);
 	for (unsigned i = 0; i < 2; i++) {
 		m->voice_bad += bad[i];
 		if (bad[i] && !m->acelp.good_seen)

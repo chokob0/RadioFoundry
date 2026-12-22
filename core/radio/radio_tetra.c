@@ -724,6 +724,22 @@ bool radio_tetra_roam(radio_tetra_roam_t *r)
 	return true;
 }
 
+bool radio_tetra_ev(radio_tetra_ev_t *e)
+{
+	tetra_rx_t *rx = take();
+
+	memset(e, 0, sizeof *e);
+	if (rx == NULL)
+		return false;
+	e->total = rx->ev_n;
+	e->n = (uint8_t)(rx->ev_n < TETRA_EV ? rx->ev_n : TETRA_EV);
+	for (unsigned i = 0; i < e->n; i++)
+		e->ev[i] = rx->ev[(rx->ev_n - e->n + i) % TETRA_EV];
+	e->weak_avg = rx->weak_avg;
+	xSemaphoreGive(lock);
+	return true;
+}
+
 bool ui_svc_tetra_group(uint8_t i, tetra_heard_t *g)
 {
 	tetra_rx_t *rx = take();

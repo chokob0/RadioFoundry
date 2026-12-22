@@ -91,6 +91,8 @@ typedef struct {
 	bool synced, have_pend, second_stolen, frag_on;
 	bool guess;			// the pending burst's training sequence wasn't seen: read where the cadence puts it
 	uint8_t at_en, at_ep;		// errors in the two training sequences where the last one was due
+	uint8_t train_err;		// the pending burst's: errors in its training sequence (guessed: where it was due)
+	int8_t slip;			// ... bits off the count where it was found (0 on it, guessed or the first)
 	uint8_t ks_state;		// the pending timeslot's key stream: 0 not made, 1 ks_len bytes of it made, 2 can't be
 	uint8_t ks_len;
 	uint16_t ks_base;		// the block's first in it: 216 a second half slot

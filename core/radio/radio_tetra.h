@@ -72,6 +72,14 @@ typedef struct {
 	uint32_t group, talker;			// the call played: its group, who talks (0 not known)
 } radio_tetra_roam_t;
 bool radio_tetra_roam(radio_tetra_roam_t *r);
+// The speech timeslots not right at a fair level (tetra_rx.h), for the debug link
+typedef struct {
+	tetra_ev_t ev[TETRA_EV];	// oldest first
+	uint8_t n;
+	uint32_t total;			// since the start
+	uint8_t weak_avg;		// in the right ones, x4
+} radio_tetra_ev_t;
+bool radio_tetra_ev(radio_tetra_ev_t *e);
 
 #endif	// CONFIG_TETRA
 #endif

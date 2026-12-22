@@ -663,6 +663,22 @@ static void __attribute__((noinline)) tetra_roam_section(dl_text_t *t)
 	dl_text(t, "tetra.slots=%u,%u,%u,%u\ntetra.failing=%u\ntetra.group=%u\ntetra.talker=%u\n", r.slots[0], r.slots[1],
 		r.slots[2], r.slots[3], r.failing, (unsigned)r.group, (unsigned)r.talker);
 }
+
+// Speech timeslots not right at a fair level: ms:char:weak:train:slip:deg:quality:off_hz:rssi, oldest first
+static void __attribute__((noinline)) tetra_ev_section(dl_text_t *t)
+{
+	radio_tetra_ev_t e;
+
+	if (!radio_tetra_ev(&e))
+		return;
+	dl_text(t, "tetra.ev_total=%u\ntetra.weak_avg=%u\n", (unsigned)e.total, e.weak_avg);
+	for (unsigned i = 0; i < e.n; i++) {
+		const tetra_ev_t *v = &e.ev[i];
+
+		dl_text(t, "tetra.ev%u=%u:%c:%u:%u:%d:%u:%u:%d:%d\n", i, (unsigned)v->ms, v->c, v->weak, v->train, v->slip,
+			v->deg, v->quality, v->off_hz, v->rssi);
+	}
+}
 #endif
 
 static const char *const section_names[DL_VIEW_COUNT] = { DL_VIEW_TABLE(DL_VIEW_NAME) };
@@ -820,6 +836,11 @@ void debuglink_view_section(uint8_t section, const radio_view_t *v, dl_text_t *t
 	case DL_VIEW_TETRA_ROAM:
 #if CONFIG_TETRA
 		tetra_roam_section(t);
+#endif
+		break;
+	case DL_VIEW_TETRA_EV:
+#if CONFIG_TETRA
+		tetra_ev_section(t);
 #endif
 		break;
 	case DL_VIEW_DMRIP:

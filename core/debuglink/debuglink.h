@@ -69,7 +69,8 @@ void debuglink_start(void);
 	X(M17, 41, "m17")		/* M17 on the channel: the call, settings, engine and voice counters (debuglink_view_m17.c) */ \
 	X(DSTAR, 42, "dstar")		/* D-STAR's voice path: the mic reaching the encoder, frames sent and heard (debuglink_view_m17.c) */ \
 	X(TETRA, 43, "tetra")		/* the TETRA receiver (radio_tetra.h): the cell, the call, the tap's and the task's counters */ \
-	X(TETRA_ROAM, 44, "tetra_roam")	/* its roaming, timeslots and the call's talker (its own section: tetra fills a reply) */
+	X(TETRA_ROAM, 44, "tetra_roam")	/* its roaming, timeslots and the call's talker (its own section: tetra fills a reply) */ \
+	X(TETRA_EV, 45, "tetra_ev")	/* its speech timeslots not right at a fair level: what the burst and the tap looked like */
 
 typedef enum {
 #define DL_VIEW_ID(id, n, name)	DL_VIEW_##id = (n),

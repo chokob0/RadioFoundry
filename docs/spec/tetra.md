@@ -130,10 +130,13 @@ repeater), about 200 traffic timeslots each, on a computer:
 - **Calls on another carrier**: the receiver goes to the carrier of a wanted call and comes back 3 s after its usage
   marker last shows. A call just left isn't followed again for 8 s.
 - **Main carrier**: started on another carrier of the cell, it moves to the main one, where calls are announced.
-- **Roaming**: it measures the neighbors the network lists when many blocks fail (at most every 20 s, 10 s when a
-  third fail), and every 3 minutes otherwise. During a call, its pauses between turns too (10 s after the last), only
-  when the cell is being lost: not a block good for 5 s in a row. It moves if the best one beats this
-  cell by the network's own hysteresis, or 6 dB when the network sends none.
+- **Neighbors**: those of each D-NWRK-BROADCAST (a cell names up to 7 at a time, some names more over several) are
+  kept, the last broadcast's first, up to 12 (`tetra_dl_neighbors`); another cell starts the list again.
+- **Roaming**: it measures the neighbors when many blocks fail (at most every 20 s, 10 s when a third fail), and
+  every 3 minutes otherwise. During a call, its pauses between turns too (10 s after the last), only when the cell is
+  being lost: not a block good for 2 s in a row (a few good ones, 13 % for 3 s indoors, come and go within a call).
+  While none is good it measures every 3 s, in a call too, with the fast reselection's margin. It moves if the best
+  one beats this cell by the network's own hysteresis, or 6 dB when the network sends none.
 - **In a call** (on its carrier or the main one), the neighbors are measured too when:
   - the user asks: the knob on the TETRA screen while a call plays (`tetra_follow_reselect`, debug link
     `tetra.asked`);
@@ -149,7 +152,8 @@ repeater), about 200 traffic timeslots each, on a computer:
 - **Measurements that find nothing better** double the wait, up to 3 minutes; the cell 10 dB weaker than at the
   last one (its level averaged over about 8 s: indoors it swings 15 dB second by second) starts it again. Indoors a
   weak cell was measured every 10 s, deaf a moment each time.
-- **Cell lost** for 6 s: the neighbors in turn, then the last cell, then `TETRA_LOST`: the owner searches the band.
+- **Cell lost**, no burst or no good block for 6 s: the neighbors in turn, the strongest at the last measurement
+  first, then the last cell, then `TETRA_LOST`: the owner searches the band.
 
 ## Searching
 
@@ -161,7 +165,8 @@ repeater), about 200 traffic timeslots each, on a computer:
 | The list | The same, the whole band, keeping each cell found: network, carrier, level |
 | Direct mode | Memories or the band, round and round. It holds on a direct mode burst until 4 s after the last; networks' carriers are left out. Up and Down go on |
 
-The bands are ETSI's pairs, where the radio tunes them, every 25 kHz (a carrier off that grid is tuned by hand). The
+The bands are ETSI's pairs, where the radio tunes them, every 25 kHz. Before a strong channel is tried, it is measured
+6.25 and 12.5 kHz either side (a cell's carrier offset) and tried on the strongest of the five. The
 base stations' (downlinks): 390-395, 395-400, 390-400, 420-430, 460-470 and 915-921 MHz. The terminals' (uplinks:
 direct mode channels and the terminals' side of a call, never a cell): 380-385, 385-390, 380-390, 410-420, 450-460 and
 870-876 MHz. The choice goes through them by frequency. The stored choice keeps the numbers of the first six (as

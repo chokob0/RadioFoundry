@@ -51,6 +51,7 @@ static uint32_t run(uint32_t ms, int until)
 		for (unsigned i = 0; i < sizeof air / sizeof *air; i++)
 			if (!m.direct && on && air[i].hz == tuned && air[i].main && s.phase != TETRA_SCAN_LEVELS) {
 				m.dl.bursts++;
+				m.dl.crc_good++;	// a cell that decodes: none good for 6 s is a cell lost (tetra_follow)
 				if (now - tuned_ms > 900) {
 					m.dl.valid = true;
 					m.dl.mcc = 213;

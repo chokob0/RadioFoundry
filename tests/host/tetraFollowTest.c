@@ -16,6 +16,7 @@ static tetra_follow_t f;
 static uint32_t now, tuned, tunes;
 static int16_t level[4000];		// by carrier number, 0: nothing there
 static unsigned bad_share;		// of the serving cell's blocks, percent
+static unsigned bad_only;		// the carrier bad_share is on (0: any)
 static uint64_t on_air[4000];		// usage markers on a carrier
 
 static void tune(void *ctx, uint32_t hz)
@@ -36,7 +37,7 @@ static void run(uint32_t ms)
 			dl.bursts++;
 			dl.um_seen[0] |= (uint32_t)on_air[c];
 			dl.um_seen[1] |= (uint32_t)(on_air[c] >> 32);
-			if (now / 20 * 37 % 100 < bad_share)	// spread evenly
+			if (now / 20 * 37 % 100 < bad_share && (!bad_only || c == bad_only))	// spread evenly
 				dl.crc_bad++;
 			else
 				dl.crc_good++;
@@ -68,7 +69,7 @@ static void start(void)
 {
 	memset(level, 0, sizeof level);
 	memset(on_air, 0, sizeof on_air);
-	bad_share = 0;
+	bad_share = bad_only = 0;
 	level[A] = -80;
 	level[A2] = -80;
 	tetra_follow_init(&f, &dl, tune, NULL);
@@ -325,6 +326,28 @@ static void testInCall(void)
 	CHECK(!tetra_follow_reselect(&f), "roaming off: refused");
 }
 
+// Interference in a call: the carrier still strong, nothing decoded. The neighbors are measured within seconds and,
+// the cell gone for good, the strongest of them tried first (the network names B first)
+static void testFailing(void)
+{
+	uint32_t t, m;
+
+	start();
+	level[B] = -95;
+	level[C] = -90;
+	call(100, 10, A, TETRA_D_SETUP, GROUP_VOICE, 9);
+	on_air[A] = 1ull << 10;
+	run(5000);
+	CHECK(f.play_um == 10 && f.cell_hz == HZ(A), "in a call on A");
+	m = f.measures;
+	bad_only = A;
+	bad_share = 100;
+	for (t = 0; t < 15000 && f.cell_hz == HZ(A); t += 100)
+		run(100);
+	CHECK(f.measures > m, "measured while it failed: %u", (unsigned)(f.measures - m));
+	CHECK(f.cell_hz == HZ(C) && t < 10000, "then the strongest neighbor, C, in %u ms", t);
+}
+
 static void testLost(void)
 {
 	start();
@@ -397,6 +420,7 @@ int main(void)
 	testGroups();
 	testFollow();
 	testRoam();
+	testFailing();
 	testInCall();
 	testLost();
 	printf("tetraFollowTest: %d checks, %d failed\n", checks, failures);

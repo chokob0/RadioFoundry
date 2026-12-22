@@ -26,8 +26,10 @@
 #define HANG_MS		10000u		// a call heard is still on this long after its last turn: no measurement in its pauses
 #define SPEECH_MIN	10u		// speech frames in a window to judge it (a call gives 36 a second)
 #define SPEECH_SCAN_MS	10000u		// bad speech in a call: between two measurements (doubled by futile ones)
-#define FAILING_MIN	5u		// during a call the neighbors are measured only when the cell is being lost: windows
-					// in a row without a good block (indoors 13 % good for 3 s came and went within a call)
+#define FAILING_MIN	2u		// during a call the neighbors are measured only when the cell is being lost: windows
+					// in a row without a good block (a few good ones, 13 % for 3 s indoors, come and go
+					// within a call; none at all for 2 s is the cell going)
+#define FAILING_SCAN_MS	3000u		// ... and then again this often, whatever the measurements before found
 
 static void go(tetra_follow_t *f, uint32_t hz, tetra_follow_state_t state, bool same_cell)
 {
@@ -45,6 +47,8 @@ static void go(tetra_follow_t *f, uint32_t hz, tetra_follow_state_t state, bool 
 	f->burst_ms = f->win_ms = f->now;
 	f->weak = 0;
 	f->poor = false;
+	if (!same_cell)
+		f->failing = 0;		// another cell's: counted anew (a measurement and its return keep it)
 	f->tune(f->ctx, hz);
 }
 
@@ -300,9 +304,28 @@ static void next_candidate(tetra_follow_t *f)
 	memset(f->call, 0, sizeof f->call);
 }
 
+// The level a neighbor had at the last measurement, or none
+static int16_t last_dbm(const tetra_follow_t *f, uint32_t hz)
+{
+	for (unsigned i = 0; i < f->meas_n; i++)
+		if (same_hz(f->meas_hz[i], hz))
+			return f->meas_dbm[i];
+	return INT16_MIN;
+}
+
 static void lost(tetra_follow_t *f)
 {
 	neighbors(f);
+	// The strongest at the last measurement first (the cell was likely going then), the rest in the network's order
+	for (unsigned i = 1; i < f->cand_n; i++) {
+		uint32_t hz = f->cand[i];
+		int16_t dbm = last_dbm(f, hz);
+		unsigned k = i;
+
+		for (; k > 0 && last_dbm(f, f->cand[k - 1]) < dbm; k--)
+			f->cand[k] = f->cand[k - 1];
+		f->cand[k] = hz;
+	}
 	f->cand[f->cand_n++] = f->cell_hz;	// it may be back
 	go(f, f->cand[0], TETRA_TRYING, false);
 }
@@ -361,7 +384,8 @@ static void camped(tetra_follow_t *f, int16_t rssi)
 		f->heard_ms = f->now;
 	busy = f->heard_ms && f->now - f->heard_ms < HANG_MS;
 
-	if (f->now - f->burst_ms > LOST_MS) {
+	// No bursts, or (the measurements every FAILING_SCAN_MS retune, which starts the burst timer again) no good block
+	if (f->now - f->burst_ms > LOST_MS || f->failing >= LOST_MS / WINDOW_MS) {
 		lost(f);
 		return;
 	}
@@ -396,10 +420,11 @@ static void camped(tetra_follow_t *f, int16_t rssi)
 		return;
 	if (f->futile && f->avg_dbm && f->avg_dbm < f->meas_cell_dbm - FUTILE_DB)
 		f->futile = 0;			// weaker than when it was measured: things changed
-	if (quiet > SCAN_GOOD_MS ||
+	if (quiet > SCAN_GOOD_MS || (f->failing >= FAILING_MIN && quiet > FAILING_SCAN_MS) ||
 	    (f->weak >= WEAK_MIN && quiet > ((f->poor ? SCAN_POOR_MS : SCAN_WEAK_MS) << f->futile))) {
 		uint8_t weak = f->weak;
 
+		f->urgent = f->failing >= FAILING_MIN;	// the fast reselection's hysteresis
 		f->scan_ms = f->now;
 		f->cell_dbm = f->avg_dbm ? f->avg_dbm : rssi;	// against the neighbors: not a dip of the moment
 		neighbors(f);

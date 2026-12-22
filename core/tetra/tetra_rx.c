@@ -59,11 +59,13 @@ static void trail(tetra_rx_t *m, char c) { m->trail[m->trail_n++ % TETRA_TRAIL] 
 // The two speech frames of a traffic timeslot. Someone starting or ending to talk brings a few without speech. Before
 // the first good one nothing plays: sound carried on from the last to talk would be a scrap of it. One bad frame is
 // carried over at half the level and the rest are silent: the network sends runs of them where nobody's speech reaches
-// it, and two carried over are heard as a stutter
+// it, and two carried over are heard as a stutter at the end of an over. But a timeslot lost alone in speech, not stolen
+// (an over ends with its signaling), is carried over whole, the decoder's own fading and then half the level: silencing
+// its second frame was a 30 ms hole, heard as a blink
 static void speak(tetra_rx_t *m, uint8_t um, const uint8_t slot[54], const uint8_t *sure, bool stolen, uint16_t *surv)
 {
 	uint8_t frame[2][TETRA_FRAME_BYTES];
-	bool bad[2] = { true, true };
+	bool bad[2] = { true, true }, alone;
 
 	if (um != m->voice_um || m->now - m->voice_ms > VOICE_GAP_MS) {
 		tetra_acelp_reset(&m->acelp, m->acelp.tab);
@@ -78,6 +80,7 @@ static void speak(tetra_rx_t *m, uint8_t um, const uint8_t slot[54], const uint8
 			tetra_speech_decrypt(frame, stolen, m->dl.slot_ks);
 	} else
 		memset(frame, 0, sizeof frame);
+	alone = !stolen && !m->bad_run && m->acelp.good_seen;	// the timeslot before had speech
 	trail(m, !slot ? 'f' : stolen ? (bad[1] ? 'H' : 'h') : bad[0] && bad[1] ? 'x' : bad[0] ? 'a' : bad[1] ? 'b' : '.');
 	for (unsigned i = 0; i < 2; i++) {
 		m->voice_bad += bad[i];
@@ -85,8 +88,8 @@ static void speak(tetra_rx_t *m, uint8_t um, const uint8_t slot[54], const uint8
 			continue;
 		m->bad_run = !bad[i] ? 0 : m->bad_run < 0xFF ? m->bad_run + 1 : 0xFF;
 		tetra_acelp_decode(&m->acelp, frame[i], bad[i], m->pcm);
-		for (unsigned k = 0; m->bad_run && k < TETRA_PCM_SAMPLES; k++)
-			m->pcm[k] = (int16_t)(m->bad_run > 1 ? 0 : m->pcm[k] / 2);
+		for (unsigned k = 0; m->bad_run && !(alone && m->bad_run == 1) && k < TETRA_PCM_SAMPLES; k++)
+			m->pcm[k] = (int16_t)(m->bad_run > (alone ? 2 : 1) ? 0 : m->pcm[k] / 2);
 		m->on_pcm(m->pcm_ctx, m->pcm);
 	}
 }

@@ -68,7 +68,7 @@ it moves between cells as the network says. Under **OK > Search**:
 | Search now | Looks again |
 | Automatic | On: searches when TETRA opens and when the network is lost |
 | From the VFO | Last cell: opening from the VFO goes to the last cell heard (or the last direct mode channel). VFO freq.: to the VFO's frequency. A frequency can be typed either way |
-| Band | The band to search, by frequency: the base stations' bands (where the networks are) and the terminals' (380-390, 410-420, 450-460 and 870-876 MHz: direct mode and the terminals' side of calls). 870-876 and 915-921 MHz need **RX past bands**. **All**, after the bands: every band the radio receives, one after another, until a network answers (the network search skips the terminals' bands) (a few minutes round them all, so pick the band where you know it) |
+| Band | The band to search, by frequency: the base stations' bands (where the networks are) and the terminals' (380-390, 410-420, 450-460 and 870-876 MHz: direct mode and the terminals' side of calls). 870-876 and 915-921 MHz need **RX past bands** on a radio whose receive reaches them ([feature matrix](../feature-matrix.md)). **All**, after the bands: every band the radio receives, one after another, until a network answers (the network search skips the terminals' bands) (a few minutes round them all, so pick the band where you know it) |
 | List the networks | Every network in the band (with All, in every band) with its level; OK on one goes to it |
 
 A frequency you type or recall is kept: it doesn't search by itself until a cell was received there. The search steps

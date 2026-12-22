@@ -36,7 +36,10 @@ static const band_t bands[] = {
 	// Receive only past the rated bands, while the user turns it on: the FD6818 band table (hardware-dm32.md 8.3). Keep these last
 	{ 16000000, 65000000, false },
 	{ 174000000, 400000000, false },
-	{ 480000000, 1000000000, false },	// past 740 MHz the table's top row: not measured here
+	// The synthesizer's gap (hardware-dm32.md 8.3): set-up A locks to 629.75 and from 759-760.3 MHz, set-up B to 585
+	// and from 738.25 (RadioFoundry #1879, 1 MHz inside); one table for both. Past 880 MHz nothing reaches 12 dB SINAD
+	{ 480000000, 584000000, false },
+	{ 761000000, 880000000, false },
 #endif
 };
 

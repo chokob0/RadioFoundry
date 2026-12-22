@@ -2969,6 +2969,25 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 		}
 	}
 #endif
+#if CONFIG_PANORAMA
+	// The panorama has the receiver while its screen is on the stack, and draws each new bin's progress
+	{
+		static bool pano_on;
+		static uint32_t pano_drawn;
+		bool on = false;
+
+		for (uint8_t i = 1; i <= sp; i++)
+			on = on || stack[i].scr == SCR_PANO;
+		if (on != pano_on) {
+			pano_on = on;
+			ui_svc_pano_run(on);
+		}
+		if (stack[sp].scr == SCR_PANO && now - pano_drawn >= 250u) {
+			pano_drawn = now;
+			dirty = true;
+		}
+	}
+#endif
 #if CONFIG_TETRA
 	// The TETRA screens show a receiver with no radio view of its own: twice a second
 	static uint32_t tetra_drawn;

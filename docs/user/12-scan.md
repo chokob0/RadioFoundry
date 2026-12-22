@@ -206,3 +206,20 @@ marked with an arrow.
 [Design and layouts for every display](../ux/dual-watch.md)
 
 The radio core can also scan a VFO range set by two frequencies. There is no menu item for that yet.
+
+## Panorama
+
+**Tools > Panorama** shows the band around the channel or VFO frequency: a spectrum of the last sweep on top, a
+waterfall of the ones before under it. The radio sweeps its one receiver over 64 frequencies, about 1.6 s a sweep.
+Nothing is heard and PTT does nothing while it is open; Back returns to the channel.
+
+| Key | Action |
+|---|---|
+| Up / Down, the knob | move the cursor; the top line shows its frequency and level |
+| 1 to 6 (or Left / Right) | the width, from 160 kHz to 6.4 MHz, around the cursor |
+| OK | center on the cursor |
+| Back | leave |
+
+Strong signals are yellow and red in the waterfall, the noise dark blue. The levels are relative: the colors start
+from the weakest frequency of each sweep.
+

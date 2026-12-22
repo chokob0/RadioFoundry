@@ -1037,7 +1037,7 @@ msgctxt "APRS_TITLE_HEARD"
 msgid "Heard"
 msgstr "Entendu"
 
-#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_screens.c
+#: core/ui/ui_aprs.c core/ui/ui_menus.c core/ui/ui_pano.c core/ui/ui_screens.c
 msgctxt "HINT_BACK"
 msgid "Back"
 msgstr "Retour"
@@ -3617,6 +3617,11 @@ msgctxt "OOK_TITLE"
 msgid "OOK remote"
 msgstr "Télécommande OOK"
 
+#: core/ui/ui_menus.c core/ui/ui_pano.c
+msgctxt "PANO_TITLE"
+msgid "Panorama"
+msgstr "Panorama"
+
 #: core/ui/ui_menus.c
 msgctxt "WORD_DUAL_WATCH"
 msgid "Dual watch"
@@ -4941,6 +4946,16 @@ msgstr "0 1 2=F  Haut/Bas  OK"
 msgctxt "OOK_HINT_BITS"
 msgid "0 1 set  Up/Dn move  OK"
 msgstr "0 1  Haut/Bas  OK"
+
+#: core/ui/ui_pano.c
+msgctxt "PANO_STARTING"
+msgid "Starting..."
+msgstr "Démarrage..."
+
+#: core/ui/ui_pano.c
+msgctxt "PANO_HINT"
+msgid "Up/Dn tune  1-6 span"
+msgstr "Haut/Bas fréq  1-6 largeur"
 
 #: core/ui/ui_position.c
 msgctxt "POS_LABEL_LATITUDE"

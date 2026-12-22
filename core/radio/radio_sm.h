@@ -26,7 +26,7 @@
 #endif
 
 #define RADIO_SM_CW		(CONFIG_HOTSPOT || CONFIG_SFR_CWID)	// the CW keyer (radio_sm.c)
-#define AIR_HOLD		(CONFIG_AIR_RAW || CONFIG_TETRA)	// something may take the modem and hold the channel
+#define AIR_HOLD		(CONFIG_AIR_RAW || CONFIG_TETRA || CONFIG_PANORAMA)	// something may take the modem and hold the channel
 #define RADIO_POLL_MS		25	// status poll and squelch period
 #define RADIO_RETUNE_SETTLE_MS	400	// RREQ_RETUNE: tune once the reference trim has held this long
 #define RADIO_TICK_MS		10	// DMR call stack poll (radio_sm_tick)
@@ -209,6 +209,7 @@ typedef enum {
 #if CONFIG_RADIO_DETOUR
 	RREQ_DETOUR,		// a detour: arg RADIO_DETOUR_MARK (arg2: backstop ms) or _RETURN
 #endif
+	RREQ_PANO,		// the RF panorama (CONFIG_PANORAMA, radio_pano.h): arg 1 take the receiver and sweep, 0 give it back
 	// New request types go above
 
 	RREQ_COUNT		// KEEP LAST: sizes req_flags[] (radio_sm.c)

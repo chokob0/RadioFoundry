@@ -374,6 +374,9 @@
 #ifndef CONFIG_TETRA
 #define CONFIG_TETRA			0
 #endif
+#ifndef CONFIG_PANORAMA
+#define CONFIG_PANORAMA			0
+#endif
 #ifndef CONFIG_OOK
 #define CONFIG_OOK			0
 #endif

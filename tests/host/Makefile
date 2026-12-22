@@ -122,6 +122,9 @@ p25Test: p25Test.c $(P25) $(CORE)/p25/p25.h $(CORE)/air/air_framer.c $(CORE)/air
 
 # P25 AES-256 voice decryption (core/p25/p25_aes.c)
 TESTS   += p25AesTest
+TESTS   += panoTest
+panoTest: panoTest.c $(CORE)/pano/pano.c $(CORE)/pano/pano.h
+	$(CC) $(CFLAGS) -Wshadow -o $@ panoTest.c $(CORE)/pano/pano.c
 p25AesTest: p25AesTest.c $(CORE)/p25/p25_aes.c $(CORE)/p25/p25_aes.h $(CORE)/crypto/aes256.c $(CORE)/crypto/aes256.h
 	$(CC) $(CFLAGS) -Wshadow -o $@ p25AesTest.c $(CORE)/p25/p25_aes.c $(CORE)/crypto/aes256.c
 
@@ -340,6 +343,7 @@ run: $(TESTS)
 	./airFramerTest
 	./p25Test
 	./p25AesTest
+	./panoTest
 	./fxpTest
 	./mbeTest | tail -1
 	./imbeEncTest | tail -1
@@ -891,11 +895,11 @@ i18nTestDefault: i18nTest.c $(I18N) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/
 UIAPP   := $(UI) $(CORE)/ui/ui_app.c $(CORE)/ui/ui_menus.c $(CORE)/ui/ui_find.c $(CORE)/ui/ui_aprs.c $(CORE)/ui/ui_position.c $(CORE)/ui/ui_gps.c $(CORE)/ui/ui_satellite.c $(CORE)/ui/ui_dual.c $(CORE)/radio/tones.c \
            $(CORE)/codeplug/codeplug_talk.c $(CORE)/codeplug/zone_edit.c $(CORE)/codeplug/zone_shift.c $(CORE)/radio/radio_am.c \
            $(CORE)/radio/radio_bcast.c $(CORE)/support/sha256.c $(CORE)/support/image_hash.c \
-           $(CORE)/support/support_info.c sim/ui_sim.c sim/ui_png.c
+           $(CORE)/support/support_info.c sim/ui_sim.c sim/ui_png.c $(CORE)/ui/ui_pano.c $(CORE)/pano/pano.c
 # The About page's data header, as the firmware build makes it (tools/gen_about.py; the STM32F4 list stands in)
 ABOUT_H := out/gen/rfoundry_about.h
 $(shell python3 $(ROOT)/tools/gen_about.py $(ROOT)/MAINTAINERS $(ROOT)/platform/stm32f4/THIRD_PARTY $(ABOUT_H) >/dev/null)
-UIFLAGS := -std=gnu99 -Wall -Wextra -Wno-unused-parameter -Wshadow -g $(COVFLAGS) $(SANFLAGS) -I$(CORE) -I$(ROOT)/hal -I. -Iout/gen \
+UIFLAGS := -std=gnu99 -Wall -Wextra -Wno-unused-parameter -Wshadow -g $(COVFLAGS) $(SANFLAGS) -I$(CORE) -I$(ROOT)/hal -I. -Iout/gen -DCONFIG_PANORAMA=1 \
            '-DGFX_FB_BYTES=(320u*320u*2u)' -DGFX_MAX_ROWS=320 -DCONFIG_FONT_XL=1 -DFONT_BOTH -DGFX_INDEXED=1 -DGFX_FIT_TRACE
 UIDEPS  := $(UIAPP) $(ABOUT_H) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/fonts/*.inc sim/ui_sim.h)
 TESTS   += uiFlowTest uiFlowTestNoColor uiSim

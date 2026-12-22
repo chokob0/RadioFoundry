@@ -154,6 +154,9 @@ endif
 ifeq ($(CONFIG_OOK),y)
 CORE_DIRS += core/ook
 endif
+ifeq ($(CONFIG_PANORAMA),y)
+CORE_DIRS += core/pano
+endif
 ifeq ($(CONFIG_TETRA),y)
 CORE_DIRS += core/tetra
 endif

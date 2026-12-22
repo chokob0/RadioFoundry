@@ -48,6 +48,12 @@ WEAK void ui_svc_tetra_search_stop(void) {}
 WEAK void ui_svc_tetra_search_skip(void) {}
 WEAK bool ui_svc_tetra_reselect(void) { return false; }
 WEAK void ui_svc_tetra_search_auto(bool on) { (void)on; }
+#if CONFIG_PANORAMA
+WEAK void ui_svc_pano_run(bool on) { (void)on; }
+WEAK bool ui_svc_pano_view(pano_view_t *v) { memset(v, 0, sizeof *v); return false; }
+WEAK bool ui_svc_pano_row(uint8_t age, uint8_t out[PANO_BINS]) { (void)age; (void)out; return false; }
+WEAK void ui_svc_pano_set(uint32_t center_hz, uint8_t span) { (void)center_hz; (void)span; }
+#endif
 WEAK void ui_svc_tetra_vfo_last(bool on) { (void)on; }
 WEAK bool ui_svc_tetra_band(uint8_t i) { (void)i; return false; }
 WEAK void ui_svc_tetra_band_set(uint8_t i) { (void)i; }

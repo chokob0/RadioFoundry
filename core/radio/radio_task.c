@@ -792,6 +792,10 @@ void radio_req_p25_settings(const radio_p25_settings_t *s)
 	post(RREQ_P25_SET, 0, pdMS_TO_TICKS(50));
 }
 #endif
+#if CONFIG_PANORAMA
+#include "radio/radio_pano.h"
+void radio_req_pano(bool on) { post(RREQ_PANO, on, pdMS_TO_TICKS(50)); }
+#endif
 #if CONFIG_TETRA
 #include "radio/radio_tetra.h"
 void radio_req_tetra(bool on) { post(RREQ_TETRA, on, pdMS_TO_TICKS(50)); }

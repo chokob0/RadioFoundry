@@ -52,6 +52,7 @@ typedef enum {
 					// memories, one memory, the network (CONFIG_TETRA)
 	SCR_YSF_WX,			// WIRES-X: the node's rooms (Quick tile 3 in YSF, CONFIG_YSF)
 	SCR_YSF_WX_ROOMS,		// WIRES-X > Rooms: a page of the node's rooms, OK links one (CONFIG_YSF)
+	SCR_PANO,			// Tools > Panorama: the receiver swept around the channel (CONFIG_PANORAMA)
 #if CONFIG_BACKLIGHT_TEST
 	SCR_BL_TEST,			// Settings > Advanced > Backlight tests
 #endif

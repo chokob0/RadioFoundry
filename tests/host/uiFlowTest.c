@@ -121,6 +121,18 @@ static const flow_t flows_ysf[] = {
 #endif
 
 static const flow_t flows[] = {
+#if CONFIG_PANORAMA
+	// Tools > Panorama: the last tool where there is no TETRA, the one before it where there is
+#if CONFIG_TETRA
+	{ "Panorama opens", "", "ok 6 up up ok", "screen=panorama shows=145.500 shows=+400k", 5, false },
+#else
+	{ "Panorama opens", "", "ok 6 up ok", "screen=panorama shows=145.500 shows=+400k", 4, false },
+	{ "Panorama: the cursor up a bin", "ok 6 up ok", "up", "screen=panorama shows=145.512 shows=-62_dBm", 1, false },
+	{ "Panorama: a wider span around the cursor", "ok 6 up ok up", "4", "screen=panorama shows=+800k shows=145.512", 1,
+	  false },
+	{ "Panorama: Back to the tools", "ok 6 up ok", "back", "screen=tools", 1, false },
+#endif
+#endif
 #if CONFIG_TETRA
 	{ "TETRA opens", "tetra:idle", "ok 6 up ok", "screen=tetra hides=No_sound", 4, false },
 	{ "TETRA channel: the home shows the receiver", "tetra:call chkind:3,tmo,Network_A dlpos:3", "", "shows=Network_A shows=10201 shows=1002003 hides=TS1", 1, false },

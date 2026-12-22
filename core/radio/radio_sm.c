@@ -100,6 +100,9 @@ static void cw_cancel(radio_sm_t *sm);
 #if CONFIG_TETRA
 #include "radio/radio_tetra.h"
 #endif
+#if CONFIG_PANORAMA
+#include "radio/radio_pano.h"
+#endif
 #include "radio/radio_bands.h"	// the listen bands, never DMR
 #if CONFIG_M17 && CONFIG_CRASH_LOG
 #include "crash/crash.h"	// M17 at start-up (m17_restore_ok)
@@ -8291,10 +8294,30 @@ static void bench_leave(radio_sm_t *sm, uint32_t now_ms)
 #if CONFIG_TETRA
 	radio_tetra_end();
 #endif
+#if CONFIG_PANORAMA
+	radio_pano_end();
+#endif
 	bench_unkey(sm);
 	sm->air_bench = false;
 	tune(sm, now_ms);	// the channel again: DMR or P25 take the modem back
 }
+
+#if CONFIG_PANORAMA
+// The RF panorama (radio_pano.h) holds the receiver as the bench does, around the channel's RX frequency
+static void pano_request(radio_sm_t *sm, int32_t arg, uint32_t now_ms)
+{
+	if (arg == 0) {
+		if (radio_pano_running())
+			bench_leave(sm, now_ms);
+		return;
+	}
+	if (sm->air_bench)
+		return;			// already, or TETRA or the debug link has it
+	bench_enter(sm, now_ms);
+	if (sm->air_bench && !radio_pano_begin(sm->view.ch.rx_hz))
+		bench_leave(sm, now_ms);
+}
+#endif
 
 #if CONFIG_TETRA
 // The TETRA receiver (radio_tetra.h) holds the modem as the bench does: PTT is refused, the channel comes back after
@@ -9540,6 +9563,7 @@ static const uint8_t req_flags[RREQ_COUNT] = {
 	[RREQ_VOLUME_OVERRIDE] = RQ_ALERT,
 	[RREQ_VOLUME_HOLD] = RQ_ALERT,
 	[RREQ_TETRA] = RQ_ALERT,
+	[RREQ_PANO] = RQ_ALERT,
 	[RREQ_DMR_FOCUS] = RQ_KEEP_APRS | RQ_KEEP_ROAM,
 	[RREQ_SETTINGS] = RQ_KEEP_APRS | RQ_KEEP_ROAM,
 	[RREQ_RETUNE] = RQ_KEEP_APRS,
@@ -10349,6 +10373,9 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 #if CONFIG_TETRA
 	case RREQ_TETRA: tetra_request(sm, req->arg, now_ms); break;
 #endif
+#if CONFIG_PANORAMA
+	case RREQ_PANO: pano_request(sm, req->arg, now_ms); break;
+#endif
 	case RREQ_AIR_BENCH:
 	case RREQ_AIR_TX: bench_request(sm, req, now_ms); break;
 #endif
@@ -10818,6 +10845,17 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 		if (radio_tetra_running()) {	// the receiver's roaming goes by the level
 			board.radio->status(&st);
 			radio_tetra_level(st.rssi_dbm);
+		}
+#endif
+#if CONFIG_PANORAMA
+		if (radio_pano_running()) {	// a bin a poll: the level of the last one, then the next
+			static const subtone_t none = { TONE_NONE, 0 };
+			uint32_t hz;
+
+			board.radio->status(&st);
+			hz = radio_pano_tick(st.rssi_dbm);
+			if (hz)
+				board.radio->rx(hz, RADIO_BW_12K5, &none);
 		}
 #endif
 		outputs(sm);

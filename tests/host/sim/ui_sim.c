@@ -4370,3 +4370,49 @@ bool sim_run(const char *script, char *err, size_t err_len)
 	(void)cur_map;
 	return true;
 }
+
+#if CONFIG_PANORAMA
+// Tools > Panorama: a sweep of made-up levels, a carrier 12.5 kHz over the center and the noise under it
+static pano_t sim_pano;
+static uint8_t sim_pano_mem[PANO_BINS * 40];
+static bool sim_pano_on;
+
+static void sim_pano_fill(uint32_t hz, uint8_t span)
+{
+	pano_set(&sim_pano, hz, span);
+	for (unsigned i = 0; i < PANO_BINS * 20u + 1u; i++) {
+		uint32_t at = pano_bin_hz(&sim_pano, sim_pano.bin);
+
+		(void)pano_tick(&sim_pano, at == 145512500u ? -62 : (int16_t)(-118 + (int)(i % 5u)), NULL);
+	}
+}
+void ui_svc_pano_run(bool on)
+{
+	sim_pano_on = on;
+	if (on && pano_init(&sim_pano, sim_pano_mem, sizeof sim_pano_mem))
+		sim_pano_fill(145500000u, 2);
+}
+bool ui_svc_pano_view(pano_view_t *v)
+{
+	memset(v, 0, sizeof *v);
+	if (!sim_pano_on)
+		return false;
+	v->running = true;
+	v->center_hz = sim_pano.center_hz;
+	v->span = sim_pano.span;
+	v->step_hz = pano_steps[sim_pano.span];
+	v->seq = sim_pano.seq;
+	v->rows = sim_pano.count;
+	v->bin = sim_pano.bin;
+	return true;
+}
+bool ui_svc_pano_row(uint8_t age, uint8_t out[PANO_BINS])
+{
+	const uint8_t *r = sim_pano_on ? pano_row(&sim_pano, age) : NULL;
+
+	if (r != NULL)
+		memcpy(out, r, PANO_BINS);
+	return r != NULL;
+}
+void ui_svc_pano_set(uint32_t center_hz, uint8_t span) { sim_pano_fill(center_hz, span); }
+#endif

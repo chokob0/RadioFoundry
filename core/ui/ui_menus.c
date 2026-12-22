@@ -62,6 +62,9 @@ extern const ui_scr_def_t ui_aprs_screen, ui_aprs_heard_screen, ui_aprs_station_
 #if CONFIG_OOK
 extern const ui_scr_def_t ui_ook_screen, ui_ook_edit_screen, ui_ook_code_screen;	// ui_ook.c
 #endif
+#if CONFIG_PANORAMA
+extern const ui_scr_def_t ui_pano_screen;	// ui_pano.c
+#endif
 #if CONFIG_TETRA
 extern const ui_scr_def_t ui_tetra_screen, ui_tetra_groups_screen, ui_tetra_voice_screen,
 	ui_tetra_info_screen, ui_tetra_search_screen, ui_tetra_mems_screen, ui_tetra_mem_screen;	// ui_tetra.c
@@ -6612,7 +6615,7 @@ void ui_crash_tick(uint32_t now_ms)
 
 // Every tool keeps its number on every radio and build, so a key path (OK 6 7: Diagnostics; tests/hil/test_ui.py and the
 // user guide) is the same everywhere. A build without diagnostics skips 7, and one without satellite skips 9.
-enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_SATELLITE, T_ZONE_OFFER, T_OOK, T_TETRA, T_COUNT };
+enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_SATELLITE, T_ZONE_OFFER, T_OOK, T_PANO, T_TETRA, T_COUNT };
 
 // A tool this build doesn't have is left out of the list
 static bool tool_shown(uint16_t i)
@@ -6622,7 +6625,8 @@ static bool tool_shown(uint16_t i)
 		return offer_waiting();	// 0 on the keypad: only while another radio's zone waits
 #endif
 	return (i != T_DIAG || CONFIG_DIAG) && i != T_ZONE_OFFER && (i != T_SATELLITE || CONFIG_SATELLITE_TLE) &&
-	       (i != T_OOK || CONFIG_OOK) && (i != T_TETRA || CONFIG_TETRA);
+	       (i != T_OOK || CONFIG_OOK) && (i != T_TETRA || CONFIG_TETRA) &&
+	       (i != T_PANO || CONFIG_PANORAMA);
 }
 
 static uint16_t tools_last;	// the highest tool's number, found on each count (the list counts before the hint)
@@ -6669,7 +6673,8 @@ static void tools_item(uint16_t row, ui_item_t *it)
 					 TRN(TOOLS_ROW_USB_NETWORK, "USB network"), TRN(TOOLS_ROW_SFR, "Single-freq repeater"),
 					 TRN(TITLE_ROAMING, "Roaming"), TRN(TITLE_DIAGNOSTICS, "Diagnostics"), TRX(WORD_APRS, "APRS"),
 					 TRN(SATELLITE_2, "Satellite"), TRN(TOOLS_ROW_SHARES_RECEIVED, "Zones/Chs Received"),
-					 TRN(OOK_TITLE, "OOK remote"), TRX(WORD_TETRA, "TETRA") };	// after the offer: no key (0 is its)
+					 TRN(OOK_TITLE, "OOK remote"), TRN(PANO_TITLE, "Panorama"),
+					 TRX(WORD_TETRA, "TETRA") };	// TETRA last: Up from the top opens it	// after the offer: no key (0 is its)
 	uint16_t i = tools_row(row);
 	if (i >= T_COUNT)
 		return;
@@ -6765,6 +6770,9 @@ static void tools_select(uint16_t row, bool hold)
 #endif
 #if CONFIG_TETRA
 	case T_TETRA: ui_tetra_open(); break;
+#endif
+#if CONFIG_PANORAMA
+	case T_PANO: ui_push(SCR_PANO, 0); break;
 #endif
 	default: break;
 	}
@@ -8833,6 +8841,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 #endif
 #if CONFIG_BACKLIGHT_TEST
 	[SCR_BL_TEST] = &bl_test_screen,
+#endif
+#if CONFIG_PANORAMA
+	[SCR_PANO] = &ui_pano_screen,
 #endif
 #if CONFIG_TETRA
 	[SCR_TETRA] = &ui_tetra_screen, [SCR_TETRA_GROUPS] = &ui_tetra_groups_screen,

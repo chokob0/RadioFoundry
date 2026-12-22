@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// The P25 mode modules of the Codeplug Editor (docs/spec/p25-codeplug.md): kind 2 (conventional), kind 3 (trunked)
-// and system type 3 on the channel-mode layer (channelmodes.js). Bytes to fields and back, and the fields the pages
+// The P25 mode modules of the Codeplug Editor (docs/spec/p25-codeplug.md): kind 2 (conventional), kind 3 (trunked),
+// system types 2 (conventional, its AES-256 keys) and 3 on the channel-mode layer (channelmodes.js). Bytes to fields and back, and the fields the pages
 // show, as data. Talk targets are the contact list's: a group contact is a talk group, a private one a unit.
 
-import { u8, u16, u24, u32, s8, put16, put24, put32, grow } from "./modebytes.js";
+import { u8, u16, u24, u32, s8, put16, put24, put32, grow, hex as hexBytes, unhex } from "./modebytes.js";
+import { randomAesKey } from "./mode_aes.js";
 
 export const NAC_DEFAULT = 0x293, NAC_ANY = 0xF7E, NAC_REPEAT_ANY = 0xF7F, NAC_SET = 0x8000;
 export const UNIT_MAX = 0xFFFFFE;
@@ -65,10 +66,59 @@ export function decodeUnit(b) {
 const nacText = (v) => v.toString(16).toUpperCase().padStart(3, "0");
 const nacFieldDef = (key, label) => ({ key, label, type: "hex", min: 0, max: 0xFFF, digits: 3, format: nacText });
 
+// AES-256 traffic keys (docs/spec/p25-aes.md): algorithm 0x84, the key ID the call carries (16 bits), the 32 key bytes.
+// A system's: a trunked system's, or a conventional system's that the channels name
+export const P25_AES_ALG = 0x84, P25_AES_KEY_BYTES = 32;
+const P25_KEY_LEN = 5 + P25_AES_KEY_BYTES;
+export const p25Traffic = {
+	max: 16,
+	labels: { title: "editor.p25.keys", add: "editor.p25.add_key", show: "editor.p25.show_keys" },
+	columns: [
+		{ key: "id", label: "editor.p25.key_id", type: "int", min: 0, max: 0xFFFF },
+		{ key: "key", label: "editor.p25.key", type: "hexbytes", bytes: P25_AES_KEY_BYTES, secret: true,
+			generate: () => randomAesKey() },
+	],
+	decode(v) {
+		if (v.length !== P25_KEY_LEN || v[1] !== P25_AES_ALG) return null;
+		return { id: u16(v, 2), key: hexBytes(v.subarray(5)), flags: v[4] };
+	},
+	encode(system, { id, key, flags = 0 }) {
+		const bytes = unhex(key);
+		if (bytes?.length !== P25_AES_KEY_BYTES || !Number.isInteger(id) || id < 0 || id > 0xFFFF)
+			throw new Error("Invalid P25 AES key");
+		const v = new Uint8Array(P25_KEY_LEN);
+		v.set([system, P25_AES_ALG, 0, 0, flags]);
+		put16(v, 2, id);
+		v.set(bytes, 5);
+		return v;
+	},
+};
+
+// System type 2: a conventional system, only to hold the keys its channels decrypt with
+export const p25ConvSystem = {
+	id: 2,
+	feature: "P25_AES",
+	label: "editor.p25.conv_system_type",
+	idLen: 0,
+	conventional: true,
+	defaultTx: false,
+	classes: [],
+	newFields: () => ({}),
+	decode: () => ({}),
+	encode: (_, prev) => grow(prev, 0),
+	fields: () => [],
+	identity: () => "",
+	ownedKeys: () => [],
+	validate() {},
+	traffic: p25Traffic,
+};
+
 export const p25Kind = {
 	id: 2,
 	feature: "P25",
-	systemType: null,
+	// a system of type 2 only for its AES-256 keys: encrypted calls with one of them play
+	systemType: 2,
+	optionalSystem: true,
 	contacts: true,
 	ownFreqs: true,
 	defaultTx: true,
@@ -157,6 +207,7 @@ export const p25System = {
 	newFields: () => ({ wacn: null, sysid: null, ccNac: null, skipEnc: false, planOnly: false, noReg: false, holdS: 0, roamDbm: 0 }),
 	decode: decodeTsys,
 	encode: encodeTsys,
+	traffic: p25Traffic,
 	identity: (s) => `WACN ${s.wacn == null ? "*" : s.wacn.toString(16).toUpperCase()} · SYS ${s.sysid == null ? "*" : s.sysid.toString(16).toUpperCase()}`,
 	sections: [
 		{ id: "identity", intro: "editor.p25.intro.identity" },

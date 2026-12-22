@@ -14,7 +14,7 @@ import { decode, encode, empty, newChannel, newContact, remove, validate, number
 import { MODE_KEY, decodeTag, encodeTag, newSystem, setKind, syncModes, decodeSystemRecord, identityKey, countSecrets, withoutSecrets } from "../static/js/codeplug/channelmodes.js";
 import { KINDS, SYSTEM_TYPES, offeredKinds, offeredTypes, kindName } from "../static/js/codeplug/modes.js";
 import { nameCheck } from "../static/js/codeplug/modebytes.js";
-import { decodeConv, encodeConv, decodeUnit, decodeTsys, p25System, NAC_ANY } from "../static/js/codeplug/mode_p25.js";
+import { decodeConv, encodeConv, decodeUnit, decodeTsys, p25System, p25Traffic, NAC_ANY } from "../static/js/codeplug/mode_p25.js";
 import { t3System, OPTS as T3_OPTS } from "../static/js/codeplug/mode_t3.js";
 import { aesSystem, randomAesKey } from "../static/js/codeplug/mode_aes.js";
 import { tetraSystem } from "../static/js/codeplug/mode_tetra.js";
@@ -610,6 +610,31 @@ test("TETRA: a network's keys by its MCC and MNC, one a cipher, secrets like the
 	withoutSecrets(img.bytes);
 	assert.equal(countSecrets(img.bytes), 0);
 	assert.deepEqual(decode(img).systems[0].trafficKeys, []);
+});
+
+test("P25 AES-256: keys of a conventional and a trunked system, by 16-bit key ID, secrets like the others", () => {
+	const m = empty();
+	const conv = newSystem(m, 2, "P25 cifrado");
+	conv.trafficKeys = [{ id: 1, key: "AB".repeat(32) }, { id: 0x1234, key: "CD".repeat(32) }];
+	const tr = newSystem(m, 3, "Troncal");
+	tr.trafficKeys = [{ id: 0xFFFF, key: "EF".repeat(32) }];
+	m.systems.push(conv, tr);
+	numberAll(m);
+	const img = encode(m), again = decode(img);
+	// system, algorithm 0x84, key ID little endian, flags, the 32 key bytes
+	assert.equal(hexOf(getValue(area(img), MODE_KEY.traffic)), "0084010000" + "AB".repeat(32));
+	const keys = (x) => x.systems.map((s) => s.trafficKeys.map(({ id, key }) => ({ id, key })));
+	assert.deepEqual(keys(again), [[{ id: 1, key: "AB".repeat(32) }, { id: 0x1234, key: "CD".repeat(32) }],
+		[{ id: 0xFFFF, key: "EF".repeat(32) }]]);
+	assert.deepEqual(again.systems.map((s) => s.type), [2, 3]);
+	assert.deepEqual(encode(again).bytes, img.bytes);
+	assert.throws(() => p25Traffic.encode(0, { id: 0x10000, key: "00".repeat(32) }));
+	assert.throws(() => p25Traffic.encode(0, { id: 1, key: "00".repeat(16) }));
+	assert.equal(p25Traffic.decode(Uint8Array.of(0, 0x25, 1, 0, 0, ...new Uint8Array(32))), null, "DMR's algorithm");
+	assert.ok(p25Traffic.columns.find((x) => x.key === "key").generate);
+	assert.equal(countSecrets(img.bytes), 3);
+	withoutSecrets(img.bytes);
+	assert.equal(countSecrets(img.bytes), 0);
 });
 
 test("AES: Generate fills a key from the CSPRNG", () => {

@@ -2555,7 +2555,7 @@ bool ui_svc_tetra_search(const uint32_t *hz, uint8_t n)
 {
 	if (sim_tetra_view.direct) {
 		sim_tetra_view.scan = TETRA_SCAN_ROUND;
-		sim_tetra_view.hz = n ? hz[0] : tetra_bands[sim_tetra_view.band].lo_hz;
+		sim_tetra_view.hz = n ? hz[0] : tetra_bands[sim_tetra_view.band < TETRA_BANDS ? sim_tetra_view.band : 0].lo_hz;
 	} else {
 		bool by_itself = sim_tetra_view.search;
 		sim_tetra_set("search");
@@ -2567,7 +2567,7 @@ void ui_svc_tetra_search_stop(void) { sim_tetra_view.scan = TETRA_SCAN_OFF; }
 void ui_svc_tetra_search_skip(void) { sim_tetra_view.scan = TETRA_SCAN_ROUND; }
 void ui_svc_tetra_search_auto(bool on) { sim_tetra_view.search = on; }
 void ui_svc_tetra_vfo_last(bool on) { sim_tetra_view.vfo_last = on; }
-bool ui_svc_tetra_band(uint8_t i) { return i < TETRA_BANDS; }
+bool ui_svc_tetra_band(uint8_t i) { return i <= TETRA_BAND_ALL; }
 void ui_svc_tetra_band_set(uint8_t i) { sim_tetra_view.band = i; }
 void ui_svc_tetra_cells(void) { sim_tetra_view.scan = TETRA_SCAN_DONE; }
 bool ui_svc_tetra_cell(uint8_t i, tetra_scan_cell_t *c)

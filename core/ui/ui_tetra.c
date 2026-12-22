@@ -859,6 +859,10 @@ static void search_item(uint16_t i, ui_item_t *it)
 			sb_chr(&b, '-');
 			break;
 		}
+		if (v.band >= TETRA_BANDS) {
+			sb_str(&b, TR(TETRA_VALUE_ALL, "All"));
+			break;
+		}
 		sb_u32(&b, tetra_bands[v.band].lo_hz / 1000000u, 1);
 		sb_chr(&b, '-');
 		sb_u32(&b, tetra_bands[v.band].hi_hz / 1000000u, 1);
@@ -914,9 +918,9 @@ static void search_select(uint16_t i, bool hold)
 			ui_toast(TR(TETRA_TOAST_NO_MEMS, "No direct mode memories"));
 		break;
 	default:
-		for (n = 1; n <= TETRA_BANDS; n++)
-			if (ui_svc_tetra_band((uint8_t)((v.band + n) % TETRA_BANDS))) {
-				ui_svc_tetra_band_set((uint8_t)((v.band + n) % TETRA_BANDS));
+		for (n = 1; n <= TETRA_BAND_ALL + 1u; n++)		// the bands, then all of them
+			if (ui_svc_tetra_band((uint8_t)((v.band + n) % (TETRA_BAND_ALL + 1u)))) {
+				ui_svc_tetra_band_set((uint8_t)((v.band + n) % (TETRA_BAND_ALL + 1u)));
 				break;
 			}
 		break;

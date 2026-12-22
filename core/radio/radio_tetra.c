@@ -70,7 +70,7 @@ static struct {
 	uint32_t hz[2];
 	uint32_t mark[TETRA_HEARD_MAX];
 	uint32_t known[TETRA_SCAN_KNOWN];	// cells used, the latest first
-	uint8_t band;			// tetra_bands[]
+	uint8_t band;			// tetra_bands[], or TETRA_BAND_ALL
 	bool by_hand;			// no search by itself
 	bool vfo_freq;			// from the VFO: on the VFO's frequency, not the last cell
 	uint8_t heard_n;
@@ -148,7 +148,7 @@ static void blob_parse(const uint8_t *p, uint16_t len, void *ctx)
 	keep.by_hand = (p[1] & 8u) != 0;
 	keep.vfo_freq = (p[1] & 16u) != 0;
 	keep.resume = (p[1] & 32u) != 0;
-	keep.band = p[3] < TETRA_BANDS ? p[3] : 0;
+	keep.band = p[3] <= TETRA_BAND_ALL ? p[3] : 0;
 	keep.hz[0] = get32(p + 4);
 	keep.hz[1] = get32(p + 8);
 	keep.n = keep.heard_n = 0;
@@ -327,14 +327,40 @@ bool radio_tetra_streaming(void) { return streaming; }
 
 static bool fixed;			// tuned before it opened: it starts there, with no search
 
-static bool band_ok(uint8_t i)
+static bool one_band_ok(unsigned i)
 {
 	return i < TETRA_BANDS && board_in_band(tetra_bands[i].lo_hz, false) && board_in_band(tetra_bands[i].hi_hz, false);
 }
 
+// Every band this radio receives, but none that lies inside another of them (390-395 MHz inside 390-400 MHz)
+static uint8_t all_bands(void)
+{
+	uint8_t mask = 0;
+
+	for (unsigned i = 0; i < TETRA_BANDS; i++) {
+		bool inside = false;
+
+		for (unsigned j = 0; j < TETRA_BANDS && !inside; j++)
+			inside = j != i && one_band_ok(j) && tetra_bands[j].lo_hz <= tetra_bands[i].lo_hz &&
+				 tetra_bands[i].hi_hz <= tetra_bands[j].hi_hz &&
+				 (tetra_bands[j].lo_hz != tetra_bands[i].lo_hz || tetra_bands[j].hi_hz != tetra_bands[i].hi_hz);
+		if (one_band_ok(i) && !inside)
+			mask |= (uint8_t)(1u << i);
+	}
+	return mask;
+}
+
+static bool band_ok(uint8_t i)
+{
+	return i == TETRA_BAND_ALL ? all_bands() != 0 : one_band_ok(i);
+}
+
 static void set_band(tetra_scan_t *s)
 {
-	if (!band_ok(keep.band) || !tetra_scan_set_band(s, tetra_bands[keep.band].lo_hz, tetra_bands[keep.band].hi_hz))
+	if (keep.band == TETRA_BAND_ALL && tetra_scan_set_bands(s, all_bands()))
+		return;
+	if (!band_ok(keep.band) || keep.band == TETRA_BAND_ALL ||
+	    !tetra_scan_set_band(s, tetra_bands[keep.band].lo_hz, tetra_bands[keep.band].hi_hz))
 		(void)tetra_scan_set_band(s, 0, 0);
 }
 
@@ -442,7 +468,7 @@ static void defaults(void)
 	uint32_t start = HZ_START;
 
 	for (unsigned i = 0; i < TETRA_BANDS && !board_in_band(start, false); i++)
-		if (band_ok((uint8_t)i))
+		if (one_band_ok(i))
 			start = tetra_bands[i].lo_hz;
 	for (unsigned i = 0; i < 2; i++)
 		if (!board_in_band(keep.hz[i], false))	// none yet, or kept from before the bands changed

@@ -21,6 +21,51 @@ const tetra_band_t tetra_bands[TETRA_BANDS] = {
 	{ 410000000u, 420000000u }, { 420000000u, 430000000u }, { 460000000u, 470000000u },
 };
 
+// Bands, one after another --------------------------------------------------------------------------------------------
+
+static void band_to(tetra_scan_t *s, uint8_t i)
+{
+	s->band_at = i;
+	s->lo = tetra_bands[i].lo_hz;
+	s->hi = tetra_bands[i].hi_hz;
+	s->n = (uint16_t)((s->hi - s->lo) / TETRA_SCAN_STEP_HZ + 1u);
+}
+
+// To the next band of the mask: false when that went round to the first again
+static bool band_next(tetra_scan_t *s)
+{
+	for (unsigned k = 1; k <= TETRA_BANDS; k++) {
+		uint8_t i = (uint8_t)((s->band_at + k) % TETRA_BANDS);
+
+		if (s->bands & 1u << i) {
+			bool round = i <= s->band_at;
+
+			band_to(s, i);
+			s->band_k = round ? 0 : (uint8_t)(s->band_k + 1u);
+			return !round;
+		}
+	}
+	return false;
+}
+
+// A band's fresh start: nothing measured
+static void band_fresh(tetra_scan_t *s, int8_t level)
+{
+	s->at = s->strong = s->tried = 0;
+	s->levels_done = false;
+	memset(s->level, level, sizeof s->level);
+}
+
+// How far, of every band this time round
+static uint8_t pct(const tetra_scan_t *s, unsigned p)
+{
+	unsigned n = 0;
+
+	for (unsigned i = 0; i < TETRA_BANDS; i++)
+		n += (s->bands >> i) & 1u;
+	return (uint8_t)(n > 1u ? (s->band_k * 100u + p) / n : p);
+}
+
 static void tuned(tetra_scan_t *s, uint32_t hz, uint32_t now)
 {
 	s->hz = hz;
@@ -69,7 +114,7 @@ static void levels(tetra_scan_t *s, tetra_rx_t *m, uint32_t now)
 {
 	s->phase = TETRA_SCAN_LEVELS;
 	s->levels_done = false;
-	s->percent = 0;
+	s->percent = pct(s, 0);
 	s->at = s->strong = s->tried = 0;
 	tetra_follow_stop(&m->follow);
 	measure(s, m, now);
@@ -82,8 +127,8 @@ static void next(tetra_scan_t *s, tetra_rx_t *m, uint32_t now)
 	while (!s->listing && s->known_at < TETRA_SCAN_KNOWN) {
 		uint32_t hz = s->known[s->known_at++];
 
-		// A cell of another band (one used before the band was changed) is not this search's
-		if (hz && (!s->lo || (hz >= s->lo && hz <= s->hi))) {
+		// A cell of another band (one used before the band was changed) is not this search's; with every band, any is
+		if (hz && (!s->lo || s->bands || (hz >= s->lo && hz <= s->hi))) {
 			try_on(s, m, hz, now);
 			return;
 		}
@@ -100,15 +145,26 @@ static void next(tetra_scan_t *s, tetra_rx_t *m, uint32_t now)
 	if (best != NOTHING) {
 		s->level[s->at] = NOTHING;
 		s->dbm = (int16_t)best;
-		s->percent = (uint8_t)(50u + s->tried * 50u / s->strong);
+		s->percent = pct(s, 50u + s->tried * 50u / s->strong);
 		s->tried++;
 		try_on(s, m, s->lo + s->at * TETRA_SCAN_STEP_HZ, now);
+		return;
+	}
+	if (s->listing && s->bands && band_next(s)) {
+		band_fresh(s, NOTHING);		// the next band's cells are listed too
+		levels(s, m, now);
 		return;
 	}
 	if (s->listing) {
 		tetra_follow_stop(&m->follow);
 		s->phase = TETRA_SCAN_DONE;
 		s->percent = 100;
+		return;
+	}
+	if (s->bands) {				// nothing in this band: the next, and the known ones again once round
+		s->known_at = band_next(s) ? TETRA_SCAN_KNOWN : 0;
+		band_fresh(s, NOTHING);
+		next(s, m, now);
 		return;
 	}
 	s->known_at = 0;			// nothing yet: again, from the known ones
@@ -168,7 +224,7 @@ static void tick_levels(tetra_scan_t *s, tetra_rx_t *m, uint32_t now, int16_t db
 		return;
 	s->level[s->at] = clip(dbm);
 	if (++s->at < s->n) {
-		s->percent = (uint8_t)(s->at * 50u / s->n);
+		s->percent = pct(s, s->at * 50u / s->n);
 		measure(s, m, now);
 		return;
 	}
@@ -247,7 +303,10 @@ static void step(tetra_scan_t *s, tetra_rx_t *m, uint32_t now)
 		return;
 	}
 	for (unsigned i = 0; i < s->n; i++) {
-		if (++s->at >= s->n) {
+		if (++s->at >= s->n && s->bands && s->levels_done) {
+			(void)band_next(s);	// this band twice round: the next, measured anew
+			band_fresh(s, -127);
+		} else if (s->at >= s->n) {
 			s->at = 0;
 			s->dbm = (int16_t)floor_of(s);
 			s->levels_done = true;
@@ -255,7 +314,7 @@ static void step(tetra_scan_t *s, tetra_rx_t *m, uint32_t now)
 		if (s->level[s->at] != NOTHING)
 			break;
 	}
-	s->percent = (uint8_t)(s->at * 100u / s->n);
+	s->percent = pct(s, s->at * 100u / s->n);
 	s->tried = 0;				// only measured so far
 	measure(s, m, now);
 }
@@ -306,11 +365,25 @@ bool tetra_scan_set_band(tetra_scan_t *s, uint32_t lo_hz, uint32_t hi_hz)
 
 	s->lo = ok ? lo_hz : 0;
 	s->hi = ok ? hi_hz : 0;
+	s->bands = 0;
 	return ok;
+}
+
+bool tetra_scan_set_bands(tetra_scan_t *s, uint8_t mask)
+{
+	s->bands = (uint8_t)(mask & ((1u << TETRA_BANDS) - 1u));
+	s->lo = s->hi = 0;
+	return s->bands != 0;		// begin puts it on the first
 }
 
 static void begin(tetra_scan_t *s)
 {
+	s->band_k = 0;
+	if (s->bands) {
+		s->band_at = TETRA_BANDS - 1u;	// the first of the mask, from the top
+		(void)band_next(s);
+		s->band_k = 0;
+	}
 	s->n = s->lo ? (uint16_t)((s->hi - s->lo) / TETRA_SCAN_STEP_HZ + 1u) : 0;
 	s->at = s->strong = s->tried = 0;
 	s->levels_done = s->listing = s->band = s->stay = false;

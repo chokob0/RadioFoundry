@@ -24,7 +24,7 @@ static void tune(void *ctx, uint32_t hz)
 // Carriers: level, the cell's main carrier (0: not TETRA)
 static const struct { uint32_t hz; int dbm; uint32_t main; uint16_t mnc; } air[] = {
 	{ 390525000, -57, 390725000, 112 }, { 390725000, -63, 390725000, 112 }, { 392100000, -80, 392100000, 112 },
-	{ 393000000, -50, 0, 0 }, { 394000000, -108, 394000000, 7 },
+	{ 393000000, -50, 0, 0 }, { 394000000, -108, 394000000, 7 }, { 461000000, -70, 461000000, 9 },
 };
 
 static int level(void)
@@ -143,6 +143,54 @@ static void test_search(void)
 	CHECK(s.phase == TETRA_SCAN_OFF, "no band, none known");
 }
 
+// Every band, one after another (Band: All)
+static void test_bands(void)
+{
+	uint32_t ms;
+	uint8_t last = 0;
+	bool ordered = true;
+
+	memset(&s, 0, sizeof s);
+	CHECK(!tetra_scan_set_bands(&s, 0), "no band");
+	CHECK(tetra_scan_set_bands(&s, 1u << 3 | 1u << 5), "410-420 and 460-470 MHz");
+	s.again = true;
+	tetra_scan_search(&s, &m, now);
+	CHECK(s.phase == TETRA_SCAN_LEVELS && s.lo == 410000000, "the first band first: %u", s.lo);
+	ms = 0;
+	while (ms < 120000 && s.phase != TETRA_SCAN_OFF) {
+		ms += run(500, TETRA_SCAN_OFF);
+		ordered = ordered && s.percent >= last;
+		last = s.percent;
+	}
+	CHECK(s.phase == TETRA_SCAN_OFF && tuned == 461000000 && s.lo == 460000000, "nothing in the first: the next: %u", tuned);
+	CHECK(ordered, "the percentage only goes up");
+	run(12000, -1);
+	CHECK(s.known[0] == 461000000, "kept: %u", s.known[0]);
+	// A cell known in a band of the mask other than the first is tried at once
+	s.known[1] = 0;
+	tetra_scan_search(&s, &m, now);
+	ms = run(5000, TETRA_SCAN_OFF);
+	CHECK(s.phase == TETRA_SCAN_OFF && tuned == 461000000 && ms < 1500, "known, of any band: %u ms", ms);
+	// The list goes through every band
+	CHECK(tetra_scan_set_bands(&s, 1u << 0 | 1u << 5), "390-395 and 460-470 MHz");
+	tetra_scan_cells(&s, &m, now);
+	ms = run(200000, TETRA_SCAN_DONE);
+	CHECK(s.phase == TETRA_SCAN_DONE && s.found_n == 3, "cells of both bands: %u, %u ms", s.found_n, ms);
+	CHECK(s.found_n == 3 && s.found[0].hz == 390725000 && s.found[1].hz == 461000000 && s.found[2].hz == 392100000,
+	      "the strongest first: %u %u", s.found[0].hz, s.found[1].hz);
+	// Out of cover everywhere: round and round, the known one again each time round
+	on = false;
+	CHECK(tetra_scan_set_bands(&s, 1u << 3 | 1u << 5), "two bands");
+	tetra_scan_search(&s, &m, now);
+	run(150000, -1);
+	CHECK(s.phase != TETRA_SCAN_OFF && s.phase != TETRA_SCAN_DONE, "goes on looking");
+	on = true;
+	run(150000, TETRA_SCAN_OFF);
+	CHECK(s.phase == TETRA_SCAN_OFF && tuned == 461000000, "and finds it back: %u", tuned);
+	tetra_scan_set_band(&s, 390000000, 395000000);
+	CHECK(s.bands == 0, "one band again");
+}
+
 static void test_direct(void)
 {
 	static const uint32_t hz[3] = { 433450000, 433500000, 433550000 };
@@ -191,6 +239,23 @@ static void test_direct(void)
 	CHECK(s.phase == TETRA_SCAN_HOLD && tuned == 393000000 && ms < 30000, "a call there: %u ms", ms);
 	tetra_scan_skip(&s, &m, now);
 	CHECK(s.phase == TETRA_SCAN_ROUND && tuned != 393000000, "goes on");
+	m.d.dmo.in_call = false;
+	// Every band: each twice round (the levels, then the strong channels), then the next
+	CHECK(tetra_scan_set_bands(&s, 1u << 0 | 1u << 3) && tetra_scan_direct(&s, &m, NULL, 0, now), "two bands");
+	CHECK(s.lo == 390000000, "the first");
+	for (ms = 0; ms < 200000 && s.phase != TETRA_SCAN_HOLD; ms += 20) {
+		if (s.tried && tuned == 393000000)
+			m.d.dmo.in_call = true;
+		run(20, -1);
+	}
+	CHECK(s.phase == TETRA_SCAN_HOLD && tuned == 393000000 && s.lo == 390000000, "a call in the first: %u ms", ms);
+	m.d.dmo.in_call = false;
+	for (ms = 0; ms < 200000 && s.lo != 410000000; ms += 20)
+		run(20, -1);
+	CHECK(s.lo == 410000000 && tuned >= 410000000 && tuned <= 420000000, "then the next: %u ms", ms);
+	for (ms = 0; ms < 200000 && s.lo != 390000000; ms += 20)
+		run(20, -1);
+	CHECK(s.lo == 390000000, "and round to the first: %u ms", ms);
 }
 
 static void test_mem(void)
@@ -218,6 +283,7 @@ int main(void)
 	CHECK(tetra_rx_open(&m, 32000, 349, NULL, 0, tune, NULL), "open");
 	test_cells();
 	test_search();
+	test_bands();
 	test_direct();
 	test_mem();
 	printf("tetraScanTest: %d checks, %d failed\n", checks, failures);

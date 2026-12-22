@@ -162,7 +162,11 @@ repeater), about 200 traffic timeslots each, on a computer:
 | Direct mode | Memories or the band, round and round. It holds on a direct mode burst until 4 s after the last; networks' carriers are left out. Up and Down go on |
 
 The bands are 390-395, 395-400, 390-400, 410-420, 420-430 and 460-470 MHz, where the radio tunes them, every 25 kHz: a
-carrier off that grid is tuned by hand. A frequency typed, recalled or taken from the VFO stops the search, and there is none by itself until a cell was kept there.
+carrier off that grid is tuned by hand. **All** (`TETRA_BAND_ALL`, after them; never the default) is every band the
+radio tunes except one inside another (390-395 and 395-400 inside 390-400), one after another
+(`tetra_scan_set_bands`): a network search tries the cells used last whatever their band, then each band in turn
+until one answers, and the known cells again each time round; the list goes through every band; a direct mode scan goes
+round each band twice (the levels, then the strong channels) before the next. A frequency typed, recalled or taken from the VFO stops the search, and there is none by itself until a cell was kept there.
 
 ## Memories
 

@@ -68,8 +68,8 @@ it moves between cells as the network says. Under **OK > Search**:
 | Search now | Looks again |
 | Automatic | On: searches when TETRA opens and when the network is lost |
 | From the VFO | Last cell: opening from the VFO goes to the last cell heard (or the last direct mode channel). VFO freq.: to the VFO's frequency. A frequency can be typed either way |
-| Band | The band to search |
-| List the networks | Every network in the band with its level; OK on one goes to it |
+| Band | The band to search. **All**, after the bands: every band the radio receives, one after another, until a network answers (a few minutes round them all, so pick the band where you know it) |
+| List the networks | Every network in the band (with All, in every band) with its level; OK on one goes to it |
 
 A frequency you type or recall is kept: it doesn't search by itself until a cell was received there. The search steps
 25 kHz; type a carrier between those.

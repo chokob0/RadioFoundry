@@ -220,9 +220,10 @@ CRC decides. Without this the 60 ms are missing in the queue to the speaker, whi
 starts two audio blocks after it has two timeslots, since frame 18 brings none. The debug link's `tetra` section counts
 frames made up (`voice_bad`), timeslots filled (`voice_fill`) and holes heard within a call (`voice_cut`), and
 `trail` has a character a timeslot (`tetra_rx.h`). Speech frames without their bits before a turn's first good one don't
-play; after it one is carried over at half the level, and the rest of a run are silent. A timeslot lost alone in speech,
-not stolen, is carried over whole (the decoder's fading, then half the level): its second frame silenced was a 30 ms
-hole, heard as a blink.
+play; after it one is carried over at half the level, and the rest of a run are silent. A run that begins in speech, not
+stolen, fades out instead: two frames whole (the decoder's own fading), then half and a quarter of the level, then
+silence. At a good level a wide tap (an FM discriminator) loses a timeslot or two now and then; silenced, they were holes of 30 to 90 ms,
+heard as blinks.
 
 ## Screens
 

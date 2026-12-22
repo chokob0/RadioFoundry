@@ -283,8 +283,16 @@ static void testReceiver(void)
 		CHECK(m.bad_run == 2 && sound, "a timeslot lost alone in speech: carried over whole");
 	}
 	m.dl.on_slot(m.dl.res_ctx, 20, NULL, NULL, false);
-	CHECK(m.bad_run == 4 && !m.pcm[0] && !m.pcm[TETRA_PCM_SAMPLES / 2], "the next one too: silence");
-	for (unsigned i = 0; i < 3; i++)
+	{
+		bool sound = false;
+
+		for (unsigned k = 0; k < TETRA_PCM_SAMPLES; k++)
+			sound = sound || m.pcm[k];
+		CHECK(m.bad_run == 4 && sound, "the next one fades: a quarter of the level");
+	}
+	m.dl.on_slot(m.dl.res_ctx, 20, NULL, NULL, false);
+	CHECK(m.bad_run == 6 && !m.pcm[0] && !m.pcm[TETRA_PCM_SAMPLES / 2], "then silence");
+	for (unsigned i = 0; i < 2; i++)
 		m.dl.on_slot(m.dl.res_ctx, 20, NULL, NULL, false);
 	CHECK(heard == 12 && !m.pcm[0] && !m.pcm[TETRA_PCM_SAMPLES - 1], "many in a row: silence, the queue goes on");
 	m.now += 300;

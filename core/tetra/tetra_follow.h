@@ -60,6 +60,7 @@ typedef struct {
 	uint8_t cand_n, cand_at, follow_um, weak;	// weak: two a bad window, less one a good one
 	uint8_t failing;		// windows in a row without a good block
 	uint8_t futile;			// measurements in a row that found no better cell: each doubles the wait
+	int16_t avg_dbm;		// the cell's level over about 8 s: indoors it swings 15 dB from one second to the next
 	bool poor;
 	uint32_t heard_ms;		// a call last played: its pauses between turns are the call's too
 	uint8_t member_at, setup_at;

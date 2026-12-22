@@ -208,9 +208,15 @@ static void testRoam(void)
 		run(600000);
 		CHECK(f.cell_hz == HZ(A) && f.measures - m0 >= 5 && f.measures - m0 <= 9,
 		      "%u measurements in 10 minutes, none useful", f.measures - m0);
-		level[A] = -110;		// much weaker now: at once again
 		m0 = f.measures;
-		run(25000);
+		for (unsigned i = 0; i < 300; i++) {	// swinging 12 dB second by second, as indoors
+			level[A] = i & 1u ? -107 : -95;
+			run(1000);
+		}
+		CHECK(f.measures - m0 <= 3, "%u measurements in 5 minutes of a swinging level", f.measures - m0);
+		level[A] = -115;		// much weaker now: at once again
+		m0 = f.measures;
+		run(45000);
 		CHECK(f.measures > m0, "the cell fell: measured again");
 	}
 	// A call in a cell that still decodes isn't interrupted

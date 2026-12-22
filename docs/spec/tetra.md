@@ -137,7 +137,8 @@ repeater), about 200 traffic timeslots each, on a computer:
 - **On another carrier of the cell** (a search can end on one: it sends the cell's SYSINFO but no call is announced
   there): to the main carrier, out of a call; one that didn't answer is tried again every minute.
 - **Measurements that find nothing better** double the wait, up to 3 minutes; the cell 10 dB weaker than at the
-  last one starts it again. Indoors a weak cell was measured every 10 s, deaf a moment each time.
+  last one (its level averaged over about 8 s: indoors it swings 15 dB second by second) starts it again. Indoors a
+  weak cell was measured every 10 s, deaf a moment each time.
 - **Cell lost** for 6 s: the neighbors in turn, then the last cell, then `TETRA_LOST`: the owner searches the band.
 
 ## Searching

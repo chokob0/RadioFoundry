@@ -66,6 +66,7 @@ void tetra_follow_stop(tetra_follow_t *f)
 void tetra_follow_start(tetra_follow_t *f, uint32_t hz, uint32_t now_ms)
 {
 	f->futile = 0;
+	f->avg_dbm = 0;
 	f->now = f->scan_ms = now_ms;
 	f->cell_hz = hz;
 	f->bad_main = f->left_ssi = 0;
@@ -369,6 +370,7 @@ static void camped(tetra_follow_t *f, int16_t rssi)
 		uint32_t g = d->crc_good - f->good, b = d->crc_bad - f->bad;
 
 		f->win_ms = f->now;
+		f->avg_dbm = f->avg_dbm ? (int16_t)((f->avg_dbm * 7 + rssi) / 8) : rssi;
 		f->good = d->crc_good;
 		f->bad = d->crc_bad;
 		f->poor = g + b == 0 || b * 3 > g + b;
@@ -381,14 +383,14 @@ static void camped(tetra_follow_t *f, int16_t rssi)
 	}
 	if (!f->roam || !d->nb_n || (busy && f->failing < FAILING_MIN))
 		return;
-	if (f->futile && rssi < f->meas_cell_dbm - FUTILE_DB)
+	if (f->futile && f->avg_dbm && f->avg_dbm < f->meas_cell_dbm - FUTILE_DB)
 		f->futile = 0;			// weaker than when it was measured: things changed
 	if (quiet > SCAN_GOOD_MS ||
 	    (f->weak >= WEAK_MIN && quiet > ((f->poor ? SCAN_POOR_MS : SCAN_WEAK_MS) << f->futile))) {
 		uint8_t weak = f->weak;
 
 		f->scan_ms = f->now;
-		f->cell_dbm = rssi;
+		f->cell_dbm = f->avg_dbm ? f->avg_dbm : rssi;	// against the neighbors: not a dip of the moment
 		neighbors(f);
 		if (f->cand_n) {
 			go(f, f->cand[0], TETRA_MEASURING, true);

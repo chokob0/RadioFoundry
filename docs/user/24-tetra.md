@@ -72,7 +72,7 @@ it moves between cells as the network says. Under **OK > Search**:
 | List the networks | Every network in the band (with All, in every band) with its level; OK on one goes to it |
 
 A frequency you type or recall is kept: it doesn't search by itself until a cell was received there. The search steps
-25 kHz; type a carrier between those.
+25 kHz and also tries 6.25 and 12.5 kHz either side of a strong channel, so carriers off the grid are found too.
 
 ## Direct mode
 

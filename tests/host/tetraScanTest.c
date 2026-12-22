@@ -25,13 +25,19 @@ static void tune(void *ctx, uint32_t hz)
 static const struct { uint32_t hz; int dbm; uint32_t main; uint16_t mnc; } air[] = {
 	{ 390525000, -57, 390725000, 112 }, { 390725000, -63, 390725000, 112 }, { 392100000, -80, 392100000, 112 },
 	{ 393000000, -50, 0, 0 }, { 394000000, -108, 394000000, 7 }, { 461000000, -70, 461000000, 9 },
+	{ 412512500, -60, 412512500, 21 },	// 12.5 kHz off the grid: heard weaker on the channels either side
 };
 
 static int level(void)
 {
-	for (unsigned i = 0; i < sizeof air / sizeof *air; i++)
+	for (unsigned i = 0; i < sizeof air / sizeof *air; i++) {
+		uint32_t off = tuned > air[i].hz ? tuned - air[i].hz : air[i].hz - tuned;
+
 		if (air[i].hz == tuned && (on || !air[i].main))
 			return air[i].dbm;
+		if (air[i].hz % 25000u && off <= 12500u && on)
+			return air[i].dbm - (int)(off / 6250u) * 4;	// the receiver's filter takes part of it
+	}
 	return -112 + (int)(tuned / 25000u % 5u);
 }
 
@@ -213,6 +219,22 @@ static void test_bands(void)
 	}
 }
 
+// A carrier off the 25 kHz grid: found on the offset the fine search measures
+static void test_offset(void)
+{
+	uint32_t ms;
+
+	memset(&s, 0, sizeof s);
+	tetra_scan_set_band(&s, 412000000, 413000000);
+	tetra_scan_search(&s, &m, now);
+	ms = run(60000, TETRA_SCAN_OFF);
+	CHECK(s.phase == TETRA_SCAN_OFF && tuned == 412512500, "on the carrier 12.5 kHz off: %u, %u ms", tuned, ms);
+	tetra_scan_cells(&s, &m, now);
+	run(60000, TETRA_SCAN_DONE);
+	CHECK(s.found_n == 1 && s.found[0].hz == 412512500 && s.found[0].dbm == -60, "listed once, its level: %u %d",
+	      s.found_n ? s.found[0].hz : 0, s.found_n ? s.found[0].dbm : 0);
+}
+
 static void test_direct(void)
 {
 	static const uint32_t hz[3] = { 433450000, 433500000, 433550000 };
@@ -306,6 +328,7 @@ int main(void)
 	test_cells();
 	test_search();
 	test_bands();
+	test_offset();
 	test_direct();
 	test_mem();
 	printf("tetraScanTest: %d checks, %d failed\n", checks, failures);

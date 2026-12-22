@@ -52,6 +52,8 @@ typedef struct {
 	uint16_t n, at, strong, tried;
 	uint8_t known_at, band_at, band_k;	// band_k: how many of the bands came before band_at this time round
 	uint16_t use;			// of bands, those this search goes through (a network's: no uplink)
+	uint8_t fine, fine_best;	// a strong channel's offsets measured, and the strongest (tetra_scan.c FINE)
+	int16_t fine_dbm;
 	int16_t dbm, peak;
 	int8_t level[TETRA_SCAN_CHANS];
 	uint32_t list[TETRA_SCAN_LIST];

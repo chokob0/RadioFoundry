@@ -16,6 +16,11 @@
 #define LOOK_MS		800u		// ... and says who it is every 340 ms
 #define HOLD_MS		4000u		// after the last of a call, for the answer
 
+// A carrier sits on the 25 kHz grid or 6.25 or 12.5 kHz off it (the cell's offset, 21.4.4.1): a strong channel is
+// measured there too, and the strongest is tried. Off by 6.25 kHz, the receiver may not lock
+static const int16_t FINE[] = { 0, 6250, -6250, 12500, -12500 };
+#define FINE_N		(sizeof FINE / sizeof FINE[0])
+
 const tetra_band_t tetra_bands[TETRA_BANDS] = {
 	{ 390000000u, 395000000u, false }, { 395000000u, 400000000u, false }, { 390000000u, 400000000u, false },
 	{ 410000000u, 420000000u, true }, { 420000000u, 430000000u, false }, { 460000000u, 470000000u, false },
@@ -165,7 +170,12 @@ static void next(tetra_scan_t *s, tetra_rx_t *m, uint32_t now)
 		s->dbm = (int16_t)best;
 		s->percent = pct(s, 50u + s->tried * 50u / s->strong);
 		s->tried++;
-		try_on(s, m, s->lo + s->at * TETRA_SCAN_STEP_HZ, now);
+		s->fine = 1;			// offset 0 is measured already
+		s->fine_best = 0;
+		s->fine_dbm = (int16_t)best;
+		tuned(s, s->lo + s->at * TETRA_SCAN_STEP_HZ + FINE[1], now);
+		m->follow.tune(m->follow.ctx, s->hz);
+		s->phase = TETRA_SCAN_LEVELS;
 		return;
 	}
 	if (s->listing && s->bands && band_next(s)) {
@@ -236,10 +246,33 @@ static void sift(tetra_scan_t *s)
 	s->levels_done = true;
 }
 
+// The offsets of the strong channel at s->at, one level each; then it is tried on the strongest
+static void tick_fine(tetra_scan_t *s, tetra_rx_t *m, uint32_t now, int16_t dbm)
+{
+	uint32_t hz = s->lo + s->at * TETRA_SCAN_STEP_HZ;
+
+	if (dbm > s->fine_dbm) {
+		s->fine_dbm = dbm;
+		s->fine_best = s->fine;
+	}
+	if (++s->fine < FINE_N) {
+		tuned(s, hz + FINE[s->fine], now);
+		m->follow.tune(m->follow.ctx, s->hz);
+		return;
+	}
+	s->fine = 0;
+	s->dbm = s->fine_dbm;
+	try_on(s, m, (uint32_t)((int32_t)hz + FINE[s->fine_best]), now);
+}
+
 static void tick_levels(tetra_scan_t *s, tetra_rx_t *m, uint32_t now, int16_t dbm)
 {
 	if (now - s->since < SETTLE_MS)
 		return;
+	if (s->fine) {
+		tick_fine(s, m, now, dbm);
+		return;
+	}
 	s->level[s->at] = clip(dbm);
 	if (++s->at < s->n) {
 		s->percent = pct(s, s->at * 50u / s->n);
@@ -411,6 +444,7 @@ static void begin(tetra_scan_t *s, bool direct)
 	s->n = s->lo ? (uint16_t)((s->hi - s->lo) / TETRA_SCAN_STEP_HZ + 1u) : 0;
 	s->at = s->strong = s->tried = 0;
 	s->levels_done = s->listing = s->band = s->stay = false;
+	s->fine = 0;
 	s->known_at = 0;
 	s->percent = 0;
 	memset(s->level, NOTHING, sizeof s->level);

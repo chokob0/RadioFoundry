@@ -111,6 +111,21 @@ On Windows the bootloader needs a driver once ([Windows: the bootloader driver](
 
 Then continue with [First boot](03-first-boot.md).
 
+### Profiles: leaving out modes you don't use
+
+Some radios have little memory to spare. For them, **Choose the firmware** offers more than one image of the same
+release:
+
+| Image | Has | Leaves out |
+|---|---|---|
+| Full | every mode the radio supports | nothing |
+| Amateur digital voice | DMR, M17, D-STAR, YSF, FM, pagers | P25, NXDN, dPMR |
+| Professional and scanner | DMR, P25 (Phase 1 and 2 trunking), NXDN, dPMR, pagers, FM | M17, D-STAR, YSF |
+
+Each card lists what its image leaves out. The installer picks the profile the radio already runs. A profile frees
+memory, so later releases have room for new features on it. Channels of a mode the image leaves out stay in the
+codeplug; the radio can't use them until you install an image with that mode.
+
 ### Coming from another open firmware
 
 On a radio that runs an OpenGD77-family firmware, the installer can back up the whole radio through that firmware

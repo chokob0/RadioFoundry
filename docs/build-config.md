@@ -74,6 +74,13 @@ make BOARD=<id> VARIANT=commercial       # build/<id>-commercial/
 | (none: full) | nothing |
 | `amateur` | basic privacy, AES voice encryption, NXDN Scrambler, Motorola TMS, ARS, LRRP, control station mode, SNMP |
 | `commercial` | the MMDVM hotspot (and split duplex), APRS (and KISS, APRS-IS), satellite tracking |
+| `hamdv` | P25 (with its trunking, both phases), NXDN, dPMR |
+| `scanner` | M17 (and Codec2), D-STAR, YSF |
+
+`hamdv` and `scanner` are M17Forge's release profiles: the release workflow builds them for the radios near their
+memory limits, and the web flasher offers them next to the full image. Removing P25 alone frees no RAM on a radio whose
+NXDN engine borrows P25's room (`radio_nxdn.c`, `NXDN_MEM_SHARED`): NXDN then takes its own, and the build may not
+link. Leave out both, as `hamdv` does. M17 is the largest single user of RAM (Codec2).
 
 Each variant file starts with `## title:` and `## summary:` lines, and the comment above each switch says why it is
 left out; the site shows both. The lists are a draft for the project lead to settle.

@@ -1062,6 +1062,7 @@ static void dmr_end(radio_sm_t *sm);
 // Not inlined: tune's frame is on the radio task's deepest path
 static void air_stop(radio_sm_t *sm) __attribute__((noinline));
 static void air_begin(radio_sm_t *sm) __attribute__((noinline));
+static void air_begin_retried(radio_sm_t *sm, uint32_t now_ms);
 static bool air_running(void);
 #if CONFIG_SCAN
 static uint8_t air_heard(const radio_sm_t *sm);
@@ -1237,7 +1238,7 @@ static void tune(radio_sm_t *sm, uint32_t now_ms)
 	}
 #if CONFIG_AIR
 	if (air) {
-		air_begin(sm);
+		air_begin_retried(sm, now_ms);
 	}
 #endif
 	outputs(sm);
@@ -7273,6 +7274,12 @@ static uint8_t air_heard(const radio_sm_t *sm)
 }
 #endif
 
+// A refused engine start (another user of the audio path, no memory) is tried again this often from the tick
+// (air_retry), so the channel isn't left without an engine, and PTT refused, until the next tune (RadioFoundry #2146);
+// never on a board that can't run the mode. 0: no retry
+#define AIR_BEGIN_RETRY_MS	1000u
+static uint32_t air_retry_ms;
+
 // On an air mode's channel, the board in its digital mode and tuned: the engine starts (dmr_end stopped any before)
 static void air_begin(radio_sm_t *sm)
 {
@@ -7340,10 +7347,46 @@ static void air_begin(radio_sm_t *sm)
 #endif
 }
 
+// The board can run mode at all (the provider carries it): only then is a refused start worth trying again
+static bool air_fits(uint8_t mode)
+{
+	switch (mode) {
+	case RADIO_MODE_P25: return p25_ok();
+	case RADIO_MODE_NXDN: return nxdn_ok();
+	case RADIO_MODE_M17: return m17_ok();
+	case RADIO_MODE_DSTAR: return dstar_ok();
+	case RADIO_MODE_YSF: return ysf_ok();
+	default: return false;	// TETRA and POCSAG start their own way
+	}
+}
+
+// air_begin, then the retry armed if the engine didn't start where it could
+static void air_begin_retried(radio_sm_t *sm, uint32_t now_ms)
+{
+	air_begin(sm);
+	air_retry_ms = air_running() || !air_fits(sm->view.ch.mode) ? 0 : (now_ms + AIR_BEGIN_RETRY_MS) | 1u;
+}
+
+// The tick, the engine not running: a start air_begin had refused is tried again, while the channel is still the
+// air mode's and nothing else has taken the modem since (air_stop clears the retry)
+static void air_retry(radio_sm_t *sm, uint32_t now_ms)
+{
+	if (air_retry_ms == 0 || (int32_t)(now_ms - air_retry_ms) < 0)
+		return;
+	if (!air_mode(sm->view.ch.mode) || sm->board_mode != RADIO_MODE_DMR || sm->hotspot || BENCH_HELD(sm)) {
+		air_retry_ms = 0;
+		return;
+	}
+	air_begin_retried(sm, now_ms);
+	if (air_retry_ms == 0)
+		changed(sm);	// started (or never will): no redraw for each refused try
+}
+
 // The air modes stop (leaving them, or something else takes the modem): the engine closes, which cuts a
 // transmission, and the transmitter goes off. Called from dmr_end, so every path that takes the modem stops them too
 static void air_stop(radio_sm_t *sm)
 {
+	air_retry_ms = 0;
 #if CONFIG_TETRA
 	if (radio_tetra_on_channel())
 		radio_tetra_end();
@@ -11222,6 +11265,8 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
 #if CONFIG_AIR
 	if (air_running()) {
 		air_tick(sm, now_ms);
+	} else {
+		air_retry(sm, now_ms);
 	}
 #endif
 #if AIR_HOLD

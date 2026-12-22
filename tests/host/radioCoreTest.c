@@ -7479,6 +7479,55 @@ static void p25_defaults(void)
 	radio_req_p25_settings(&s);
 }
 
+// A refused engine start (the provider's audio path in use) is tried again while the channel stays, not only at the
+// next tune: without that PTT stays refused until a retune (RadioFoundry #2146)
+static void test_p25_begin_retry(void)
+{
+	radio_p25_stats_t st;
+
+	setup_codeplug_p25();
+	start();
+	p25_defaults();
+	radio_p25_reset_stats();
+	air_open_fails = 1;
+	req(RREQ_ZONE_POS, 2);
+	CHECK(sm.view.ch.mode == RADIO_MODE_P25 && !radio_p25_running() && !fair[0].open);
+	run(500);
+	CHECK(!radio_p25_running());
+	run(700);
+	CHECK(radio_p25_running() && fair[0].open && air_open_fails == 0);
+	radio_p25_stats(&st);
+	CHECK(st.begins == 2 && st.begin_fails == 1);
+	run(2000);
+	radio_p25_stats(&st);
+	CHECK(st.begins == 2);		// running: no more starts
+
+	// Refused, then the channel left before the retry: nothing starts on the FM channel
+	req(RREQ_ZONE_POS, 1);
+	air_open_fails = 1;
+	req(RREQ_ZONE_POS, 2);
+	CHECK(!radio_p25_running());
+	req(RREQ_ZONE_POS, 1);
+	CHECK(sm.view.ch.mode != RADIO_MODE_P25);
+	radio_p25_stats(&st);
+	uint32_t begins = st.begins;
+	run(2500);
+	radio_p25_stats(&st);
+	CHECK(st.begins == begins && !radio_p25_running());
+
+	// A board that can't carry P25 at all: one refused start, no retries
+	air_nofit = true;
+	req(RREQ_ZONE_POS, 2);
+	radio_p25_stats(&st);
+	begins = st.begins;
+	CHECK(!radio_p25_running());
+	run(3000);
+	radio_p25_stats(&st);
+	CHECK(st.begins == begins);
+	air_nofit = false;
+	air_open_fails = 0;
+}
+
 static void test_p25_rx(void)
 {
 	static char buf[4096];
@@ -8703,7 +8752,12 @@ static void test_p25_trunk(void)
 	req(RREQ_PTT, 1);
 	CHECK(sm.view.tx_deny == TXDENY_RX_ONLY && hw.tx_calls == keyed);
 	req(RREQ_PTT, 0);
+	run(10000);		// tried again, once a second
+	radio_p25_stats(&st);
+	CHECK(!radio_p25_running() && st.begin_fails > 1 && st.begin_fails <= 11);
 	trunk_load_fails = false;
+	run(1100);		// ... and the system is found without a retune
+	CHECK(radio_p25_running() && radio_p25_trunked());
 	req(RREQ_ZONE_POS, 0);
 	far_stop();
 	site.on = false;
@@ -9424,6 +9478,7 @@ static void test_p25(void)
 	test_p25_block_scope();
 #endif
 	test_p25_rx();
+	test_p25_begin_retry();
 	test_p25_stored();
 #if CONFIG_SCAN
 	test_p25_scan();

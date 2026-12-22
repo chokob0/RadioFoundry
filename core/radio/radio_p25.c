@@ -24,6 +24,11 @@
 #if CONFIG_IMBE
 #include "p25/p25Voice.h"
 #endif
+#if CONFIG_P25_AES
+#include "p25/p25_aes.h"
+#include "codeplug/codeplug_records.h"
+#include "codeplug/codeplug_tag.h"
+#endif
 #if CONFIG_P25_TRUNK
 #include "hal_time.h"
 #include "p25/p25_follow.h"
@@ -36,11 +41,6 @@
 #if CONFIG_P25_PHASE2
 #define P25_P2_RX	1
 #include "p25/p25p2_rx.h"
-#if CONFIG_P25_AES
-#include "p25/p25_aes.h"
-#include "codeplug/codeplug_records.h"
-#include "codeplug/codeplug_tag.h"
-#endif
 #include "radio/voice_play.h"
 
 // The receiver on the slot followed, in the voice path's memory (the Phase 1 engine and voice path are stopped). Its

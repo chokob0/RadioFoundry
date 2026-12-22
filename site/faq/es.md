@@ -48,7 +48,7 @@ Se ha probado con repetidores Tier III reales de RadioFoundryGateway, hotspots d
 
 ## ¿RadioFoundry admitirá P25 Fase 2?
 
-No. Los componentes del transceptor de RF de estas radios no pueden emitir ni recibir la modulación de la Fase 2 (H-CPM y H-DQPSK). Lo mismo vale para TETRA. [Más](../../docs/user/07-channels-zones-vfo.md#p25-trunked-channels)
+No. Los componentes del transceptor de RF de estas radios no pueden emitir ni recibir la modulación de la Fase 2 (H-CPM y H-DQPSK). TETRA es otra cosa: la DM-32UV lo recibe ([Recepción TETRA](../../docs/user/24-tetra.md)). [Más](../../docs/user/07-channels-zones-vfo.md#p25-trunked-channels)
 
 ## ¿Puede una radio solo FM hacer DMR u otros modos digitales?
 

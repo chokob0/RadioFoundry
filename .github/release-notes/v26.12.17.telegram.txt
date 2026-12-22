@@ -1,0 +1,5 @@
+DM-32UV: redes TETRA cifradas (TEA1, TEA2, TEA3) con tu clave, desde el editor de codeplug web
+DM-32UV: canales TETRA (red o modo directo) en las zonas
+DM-32UV: mejor recepción TETRA y menos cortes en la voz
+DM-32UV: no mide celdas vecinas durante una llamada y vuelve a la portadora principal
+DM-32UV: la lista de grupos conserva los desmarcados y se puede añadir uno por número

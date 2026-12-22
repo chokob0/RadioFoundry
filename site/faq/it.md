@@ -48,7 +48,7 @@ Solo il cavo di programmazione della radio. Per collegarlo a un telefono o table
 
 ## RadioFoundry supporterà P25 Fase 2?
 
-No. I componenti del ricetrasmettitore RF di queste radio non possono trasmettere né ricevere la modulazione della Fase 2 (H-CPM e H-DQPSK). Lo stesso vale per TETRA. [Altro](../../docs/user/07-channels-zones-vfo.md#p25-trunked-channels)
+No. I componenti del ricetrasmettitore RF di queste radio non possono trasmettere né ricevere la modulazione della Fase 2 (H-CPM e H-DQPSK). TETRA è un'altra cosa: la DM-32UV lo riceve ([Ricezione TETRA](../../docs/user/24-tetra.md)). [Altro](../../docs/user/07-channels-zones-vfo.md#p25-trunked-channels)
 
 ## Una radio solo FM può fare DMR o gli altri modi digitali?
 

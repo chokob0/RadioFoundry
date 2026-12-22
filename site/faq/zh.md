@@ -48,7 +48,7 @@ RadioFoundry 使用电台的原厂频率校准，而热点对频率非常敏感�
 
 ## RadioFoundry 会支持 P25 第二阶段吗？
 
-不会。这些电台的射频收发器件无法发送或接收第二阶段的调制方式（H-CPM 和 H-DQPSK）。TETRA 也是如此。 [详情](../../docs/user/07-channels-zones-vfo.md#p25-trunked-channels)
+不会。这些电台的射频收发器件无法发送或接收第二阶段的调制方式（H-CPM 和 H-DQPSK）。TETRA 则不同：DM-32UV 可以接收它（[TETRA 接收](../../docs/user/24-tetra.md)）。 [详情](../../docs/user/07-channels-zones-vfo.md#p25-trunked-channels)
 
 ## 只有 FM 的电台能用 DMR 或其他数字模式吗？
 

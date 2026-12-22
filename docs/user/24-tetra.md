@@ -3,8 +3,9 @@
 
 # TETRA receive
 
-On radios with `CONFIG_TETRA` ([radios](23-radios.md)) the radio listens to unencrypted TETRA calls: networks (TMO) and
-radios that talk without one (direct mode, DMO). It only receives. Encrypted calls are shown and never played.
+On radios with `CONFIG_TETRA` ([radios](23-radios.md)) the radio listens to TETRA calls: networks (TMO) and radios that
+talk without one (direct mode, DMO). It only receives. Encrypted calls are shown and never played, unless you have the
+network's key ([below](#encrypted-networks)).
 
 Listening to networks that aren't yours may be restricted where you live.
 
@@ -26,6 +27,15 @@ The screen shows the network (country and network code), the carrier, how well i
 or why a call isn't heard. Digits type a frequency. The context key shows the cell. PTT does nothing there.
 
 Switched off with TETRA open, the radio starts in TETRA again, on the last cell. Back leads to the channel or VFO.
+
+## Encrypted networks
+
+A network that encrypts its air interface (TEA1, TEA2 or TEA3) is heard with its key, if you have it: nothing here finds
+one. In the web Codeplug Editor, **Systems**, add a **TETRA** system with the network's **MCC** and **MNC**, then **Add
+key**: the cipher (1, 2 or 3) and the 10-byte key (the cell's SCK or CCK). Write the codeplug to the radio. The radio
+picks the key by the network it receives; the cell's info page says **Key TEA2** (or 1, 3) while it decrypts, **Wrong
+key** when what it decrypts makes no sense. Direct mode encryption isn't there yet. Not tried on an encrypted network on
+the air yet.
 
 ## Channels
 

@@ -38,6 +38,8 @@ the computer or phone with its own window and icon. It updates itself when there
 4. Choose **Write to Radio**. The editor compares the codeplug with the radio's and writes only the bytes that
    changed. It shows how many bytes and about how long it takes, then writes and verifies them. The radio loads the
    new codeplug without restarting.
+   **Save this radio's codeplug first**, on unless you turn it off, first downloads what the radio holds as a dated
+   `radio-backup-….bin` file. **Open File** and **Write to Radio** with it go back.
 
 After a read, the editor says when a newer RadioFoundry release is out for the radio, and what it adds to reading and
 writing (faster transfers, the compact ID database). **Update Firmware** opens the [web installer's Update](02-installing.md#updating-radiofoundry)
@@ -237,6 +239,10 @@ doesn't use it yet and keeps hunting for a control channel. A trunked channel ha
 - the original firmware's codeplug, where the editor reads that radio's format: in an installer backup, a dump of the
   radio's data flash, or the manufacturer's CPS file. The [Radio reference](23-radios.md#codeplug-files-from-the-original-firmware)
   lists them.
+
+A link to the editor with `?abrir=` and the `https://` address of a codeplug file (as the M17Forge Telegram bot's
+shared codeplugs give) fetches that file and shows an **Open** button with its name. Read from Radio first, then
+Open: the file replaces the codeplug, and **Write to Radio** offers to keep the radio's own name and DMR ID.
 
 A backup made when RadioFoundry was installed still holds the original firmware's codeplug, because RadioFoundry keeps
 its own codeplug in a different layout. The editor recognizes that codeplug and converts it: channels, zones,

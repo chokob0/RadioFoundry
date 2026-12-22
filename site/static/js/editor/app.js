@@ -47,6 +47,7 @@ const S = {
 	areaSource: null,	// only a read/write on this connection establishes a settings merge baseline
 	iddbChanged: false,
 	sim: location.hash.startsWith("#sim"),		// #sim-foreign: a radio still holding stock data in its settings area
+	linked: null,		// {name, bytes}: a codeplug a link brought (fetchLinked), not opened yet
 	filter: {},
 };
 
@@ -184,7 +185,9 @@ function renderToolbar(errors) {
 		h("div", { class: "ed-group" },
 			button(t("editor.new"), newCodeplug),
 			button(t("editor.open"), () => input.click()), input,
-			save),
+			save,
+			// a codeplug a link brought (?abrir=): opened when the user says, after reading the radio
+			...(S.linked ? [button(t("editor.linked.open", { name: S.linked.name }), openLinked, { primary: true })] : [])),
 		h("div", { class: "ed-group" },
 			button(t("editor.read"), readRadio),
 			button(t("editor.write"), writeRadio, { primary: true })),
@@ -589,6 +592,40 @@ function problemsTab(p) {
 }
 
 // --- Files ---
+
+// A codeplug shared by link (?abrir=https://.../name.yaml, from the M17Forge Telegram bot's library): fetched at
+// start, held until the user opens it, so the radio can be read first and keep its own DMR ID and name
+const LINK_MAX = 1024 * 1024;
+async function fetchLinked() {
+	const src = new URLSearchParams(location.search).get("abrir");
+	if (!src) return;
+	let url;
+	try {
+		url = new URL(src);
+	} catch {
+		return;
+	}
+	if (url.protocol !== "https:" || !/\.(ya?ml|bin|zip|csv)$/i.test(url.pathname)) return say(t("editor.linked.bad"), "bad");
+	try {
+		const r = await fetch(url, { credentials: "omit" });
+		if (!r.ok) throw new Error(String(r.status));
+		const bytes = new Uint8Array(await r.arrayBuffer());
+		if (bytes.length > LINK_MAX) throw new Error("size");
+		S.linked = { name: decodeURIComponent(url.pathname.replace(/^.*\//, "")), bytes };
+		refresh();
+		say(t("editor.linked.ready", { name: S.linked.name, host: url.host }), "info");
+	} catch {
+		say(t("editor.linked.failed", { host: url.host }), "bad");
+	}
+}
+
+async function openLinked() {
+	const l = S.linked;
+	if (!l) return;
+	S.linked = null;
+	await openPicked(l.name, l.bytes);
+	refresh();
+}
 
 async function openPicked(name, bytes) {
 	try {
@@ -1066,8 +1103,13 @@ async function planWrite() {
 			body.push(h("label", {}, box, " ", t("editor.keep_identity")),
 				h("p", { class: "small muted" }, t("editor.keep_identity_help", { name: g.radioName || none, id: g.dmrId || none })));
 		}
+		// the radio's codeplug as read before this write, saved first: a way back from a file someone else made
+		const backupBox = h("input", { type: "checkbox", checked: backupPref(), onchange: () => backupPref(backupBox.checked) });
+		body.push(h("label", {}, backupBox, " ", t("editor.write_backup")),
+			h("p", { class: "small muted" }, t("editor.write_backup_help")));
 		dialog(t("editor.write"), body, t("editor.write"), (close) => {
 			close();
+			if (backupBox.checked) download(`${datedName(t("editor.write_backup_name"))}.bin`, saveBytes(c.image));
 			writeChosen(c, choice(), iddb, prepared);
 		});
 	} catch (e) {
@@ -1115,6 +1157,18 @@ function keepPref(v) {
 		// private mode: not remembered
 	}
 	return !!v;
+}
+
+// Whether a write saves the radio's codeplug first: on unless turned off, remembered in this browser
+function backupPref(v) {
+	const k = "rfoundry-editor-write-backup";
+	try {
+		if (v === undefined) return localStorage.getItem(k) !== "0";
+		localStorage.setItem(k, v ? "1" : "0");
+	} catch {
+		// private mode: not remembered
+	}
+	return v === undefined ? true : !!v;
 }
 
 function writeChosen(c, { want }, iddb, prepared) {
@@ -1283,6 +1337,7 @@ async function start() {
 	} else load(empty(), "codeplug");
 	if (!serialSupported() && !S.sim) say(t("editor.no_serial"), "info");
 	if (S.sim) say(t("editor.sim"), "info");
+	await fetchLinked();
 }
 
 start();

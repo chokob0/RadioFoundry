@@ -1816,4 +1816,4 @@ calibration (modem-hrc7000.md 10.4).
 
 ## Receive past the rated bands
 
-16-65, 174-400 and 480-740 MHz: the FD6818 band table (8.3). The chip documents give no other range. Receive only, FM, off by default ([radio-features.md](radio-features.md) 6.2). Not measured on the radio.
+16-65, 174-400 and 480-1000 MHz: the FD6818 band table (8.3), whose top row starts at 740 MHz and names no end. Receive only, off by default ([radio-features.md](radio-features.md) 6.2). Not measured on the radio. Above 740 MHz the front end is past its design: users of other DM-32 firmware report P25 at 800 MHz heard well; the sensitivity there is unknown. 1000 MHz is where the frequency entry's three MHz digits end.

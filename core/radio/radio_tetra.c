@@ -333,9 +333,9 @@ static bool one_band_ok(unsigned i)
 }
 
 // Every band this radio receives, but none that lies inside another of them (390-395 MHz inside 390-400 MHz)
-static uint8_t all_bands(void)
+static uint16_t all_bands(void)
 {
-	uint8_t mask = 0;
+	uint16_t mask = 0;
 
 	for (unsigned i = 0; i < TETRA_BANDS; i++) {
 		bool inside = false;
@@ -345,7 +345,7 @@ static uint8_t all_bands(void)
 				 tetra_bands[i].hi_hz <= tetra_bands[j].hi_hz &&
 				 (tetra_bands[j].lo_hz != tetra_bands[i].lo_hz || tetra_bands[j].hi_hz != tetra_bands[i].hi_hz);
 		if (one_band_ok(i) && !inside)
-			mask |= (uint8_t)(1u << i);
+			mask |= (uint16_t)(1u << i);
 	}
 	return mask;
 }

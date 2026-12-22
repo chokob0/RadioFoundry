@@ -885,7 +885,7 @@ static void search_select(uint16_t i, bool hold)
 	uint32_t hz[TETRA_MEMS];
 	tetra_view_t v;
 	tetra_scan_cell_t c;
-	uint8_t n;
+	uint8_t n, bd;
 
 	(void)hold;
 	if (!ui_svc_tetra_view(&v))
@@ -918,11 +918,13 @@ static void search_select(uint16_t i, bool hold)
 			ui_toast(TR(TETRA_TOAST_NO_MEMS, "No direct mode memories"));
 		break;
 	default:
-		for (n = 1; n <= TETRA_BAND_ALL + 1u; n++)		// the bands, then all of them
-			if (ui_svc_tetra_band((uint8_t)((v.band + n) % (TETRA_BAND_ALL + 1u)))) {
-				ui_svc_tetra_band_set((uint8_t)((v.band + n) % (TETRA_BAND_ALL + 1u)));
+		for (n = 0, bd = v.band; n <= TETRA_BAND_ALL; n++) {	// the bands by frequency, then all of them
+			bd = tetra_band_after(bd);
+			if (ui_svc_tetra_band(bd)) {
+				ui_svc_tetra_band_set(bd);
 				break;
 			}
+		}
 		break;
 	}
 }

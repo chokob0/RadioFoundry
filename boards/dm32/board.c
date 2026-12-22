@@ -36,7 +36,7 @@ static const band_t bands[] = {
 	// Receive only past the rated bands, while the user turns it on: the FD6818 band table (hardware-dm32.md 8.3). Keep these last
 	{ 16000000, 65000000, false },
 	{ 174000000, 400000000, false },
-	{ 480000000, 740000000, false },
+	{ 480000000, 1000000000, false },	// past 740 MHz the table's top row: not measured here
 #endif
 };
 

@@ -17,9 +17,27 @@
 #define HOLD_MS		4000u		// after the last of a call, for the answer
 
 const tetra_band_t tetra_bands[TETRA_BANDS] = {
-	{ 390000000u, 395000000u }, { 395000000u, 400000000u }, { 390000000u, 400000000u },
-	{ 410000000u, 420000000u }, { 420000000u, 430000000u }, { 460000000u, 470000000u },
+	{ 390000000u, 395000000u, false }, { 395000000u, 400000000u, false }, { 390000000u, 400000000u, false },
+	{ 410000000u, 420000000u, true }, { 420000000u, 430000000u, false }, { 460000000u, 470000000u, false },
+	{ 380000000u, 385000000u, true }, { 385000000u, 390000000u, true }, { 380000000u, 390000000u, true },
+	{ 450000000u, 460000000u, true }, { 870000000u, 876000000u, true }, { 915000000u, 921000000u, false },
 };
+
+uint8_t tetra_band_after(uint8_t i)
+{
+	uint8_t best = TETRA_BAND_ALL;
+
+	for (uint8_t k = 0; k < TETRA_BANDS; k++) {
+		const tetra_band_t *b = &tetra_bands[k];
+		bool later = i >= TETRA_BANDS || b->lo_hz > tetra_bands[i].lo_hz ||
+			     (b->lo_hz == tetra_bands[i].lo_hz && b->hi_hz > tetra_bands[i].hi_hz);
+
+		if (later && (best == TETRA_BAND_ALL || b->lo_hz < tetra_bands[best].lo_hz ||
+			      (b->lo_hz == tetra_bands[best].lo_hz && b->hi_hz < tetra_bands[best].hi_hz)))
+			best = k;
+	}
+	return best;		// after All (i past the bands): the first
+}
 
 // Bands, one after another --------------------------------------------------------------------------------------------
 
@@ -37,7 +55,7 @@ static bool band_next(tetra_scan_t *s)
 	for (unsigned k = 1; k <= TETRA_BANDS; k++) {
 		uint8_t i = (uint8_t)((s->band_at + k) % TETRA_BANDS);
 
-		if (s->bands & 1u << i) {
+		if (s->use & 1u << i) {
 			bool round = i <= s->band_at;
 
 			band_to(s, i);
@@ -62,7 +80,7 @@ static uint8_t pct(const tetra_scan_t *s, unsigned p)
 	unsigned n = 0;
 
 	for (unsigned i = 0; i < TETRA_BANDS; i++)
-		n += (s->bands >> i) & 1u;
+		n += (s->use >> i) & 1u;
 	return (uint8_t)(n > 1u ? (s->band_k * 100u + p) / n : p);
 }
 
@@ -369,17 +387,23 @@ bool tetra_scan_set_band(tetra_scan_t *s, uint32_t lo_hz, uint32_t hi_hz)
 	return ok;
 }
 
-bool tetra_scan_set_bands(tetra_scan_t *s, uint8_t mask)
+bool tetra_scan_set_bands(tetra_scan_t *s, uint16_t mask)
 {
-	s->bands = (uint8_t)(mask & ((1u << TETRA_BANDS) - 1u));
+	s->bands = (uint16_t)(mask & ((1u << TETRA_BANDS) - 1u));
 	s->lo = s->hi = 0;
 	return s->bands != 0;		// begin puts it on the first
 }
 
-static void begin(tetra_scan_t *s)
+static void begin(tetra_scan_t *s, bool direct)
 {
+	uint16_t net = 0;
+
+	for (unsigned i = 0; i < TETRA_BANDS; i++)
+		if (!tetra_bands[i].up)
+			net |= (uint16_t)(1u << i);
+	s->use = direct || !(s->bands & net) ? s->bands : (uint16_t)(s->bands & net);	// only uplinks: those
 	s->band_k = 0;
-	if (s->bands) {
+	if (s->use) {
 		s->band_at = TETRA_BANDS - 1u;	// the first of the mask, from the top
 		(void)band_next(s);
 		s->band_k = 0;
@@ -394,13 +418,13 @@ static void begin(tetra_scan_t *s)
 
 void tetra_scan_search(tetra_scan_t *s, tetra_rx_t *m, uint32_t now_ms)
 {
-	begin(s);
+	begin(s, false);
 	next(s, m, now_ms);
 }
 
 void tetra_scan_cells(tetra_scan_t *s, tetra_rx_t *m, uint32_t now_ms)
 {
-	begin(s);
+	begin(s, false);
 	s->listing = true;
 	s->found_n = 0;
 	tetra_rx_start(m, s->lo ? s->lo : m->follow.hz, now_ms);	// the network's side of the receiver
@@ -409,7 +433,7 @@ void tetra_scan_cells(tetra_scan_t *s, tetra_rx_t *m, uint32_t now_ms)
 
 bool tetra_scan_direct(tetra_scan_t *s, tetra_rx_t *m, const uint32_t *hz, uint8_t n, uint32_t now_ms)
 {
-	begin(s);
+	begin(s, true);
 	s->phase = TETRA_SCAN_OFF;
 	if (n > TETRA_SCAN_LIST || (n == 0 && s->lo == 0) ||
 	    !tetra_rx_start_direct(m, n ? hz[0] : s->lo, now_ms))

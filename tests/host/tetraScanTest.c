@@ -152,10 +152,10 @@ static void test_bands(void)
 
 	memset(&s, 0, sizeof s);
 	CHECK(!tetra_scan_set_bands(&s, 0), "no band");
-	CHECK(tetra_scan_set_bands(&s, 1u << 3 | 1u << 5), "410-420 and 460-470 MHz");
+	CHECK(tetra_scan_set_bands(&s, 1u << 6 | 1u << 4 | 1u << 5), "380-385 (an uplink), 420-430 and 460-470 MHz");
 	s.again = true;
 	tetra_scan_search(&s, &m, now);
-	CHECK(s.phase == TETRA_SCAN_LEVELS && s.lo == 410000000, "the first band first: %u", s.lo);
+	CHECK(s.phase == TETRA_SCAN_LEVELS && s.lo == 420000000, "the first band first, past the uplink: %u", s.lo);
 	ms = 0;
 	while (ms < 120000 && s.phase != TETRA_SCAN_OFF) {
 		ms += run(500, TETRA_SCAN_OFF);
@@ -180,7 +180,7 @@ static void test_bands(void)
 	      "the strongest first: %u %u", s.found[0].hz, s.found[1].hz);
 	// Out of cover everywhere: round and round, the known one again each time round
 	on = false;
-	CHECK(tetra_scan_set_bands(&s, 1u << 3 | 1u << 5), "two bands");
+	CHECK(tetra_scan_set_bands(&s, 1u << 4 | 1u << 5), "two bands");
 	tetra_scan_search(&s, &m, now);
 	run(150000, -1);
 	CHECK(s.phase != TETRA_SCAN_OFF && s.phase != TETRA_SCAN_DONE, "goes on looking");
@@ -189,6 +189,28 @@ static void test_bands(void)
 	CHECK(s.phase == TETRA_SCAN_OFF && tuned == 461000000, "and finds it back: %u", tuned);
 	tetra_scan_set_band(&s, 390000000, 395000000);
 	CHECK(s.bands == 0, "one band again");
+	// Uplinks only: a network search goes through them all the same
+	CHECK(tetra_scan_set_bands(&s, 1u << 6), "an uplink");
+	tetra_scan_search(&s, &m, now);
+	CHECK(s.lo == 380000000, "searched: %u", s.lo);
+	tetra_scan_stop(&s);
+	// The order the user goes through them: by frequency, All after the last, the first after All
+	{
+		uint8_t b = TETRA_BAND_ALL, seen = 0;
+		uint32_t lo = 0;
+		bool up = true;
+
+		for (unsigned k = 0; k <= TETRA_BANDS; k++) {
+			b = tetra_band_after(b);
+			if (b == TETRA_BAND_ALL)
+				break;
+			up = up && tetra_bands[b].lo_hz >= lo;
+			lo = tetra_bands[b].lo_hz;
+			seen++;
+		}
+		CHECK(seen == TETRA_BANDS && up && b == TETRA_BAND_ALL, "every band once, by frequency: %u", seen);
+		CHECK(tetra_bands[tetra_band_after(TETRA_BAND_ALL)].lo_hz == 380000000, "the first after All");
+	}
 }
 
 static void test_direct(void)

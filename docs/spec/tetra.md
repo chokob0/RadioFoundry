@@ -132,7 +132,7 @@ repeater), about 200 traffic timeslots each, on a computer:
 - **Main carrier**: started on another carrier of the cell, it moves to the main one, where calls are announced.
 - **Roaming**: it measures the neighbors the network lists when many blocks fail (at most every 20 s, 10 s when a
   third fail), and every 3 minutes otherwise. During a call, its pauses between turns too (10 s after the last), only
-  when the cell is being lost: 70 % of the blocks failing, or none, 3 s in a row. It moves if the best one beats this
+  when the cell is being lost: not a block good for 5 s in a row. It moves if the best one beats this
   cell by the network's own hysteresis, or 6 dB when the network sends none.
 - **On another carrier of the cell** (a search can end on one: it sends the cell's SYSINFO but no call is announced
   there): to the main carrier, out of a call; one that didn't answer is tried again every minute.

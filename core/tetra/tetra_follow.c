@@ -21,8 +21,8 @@
 #define SCAN_GOOD_MS	180000u
 #define MAIN_RETRY_MS	60000u		// on another carrier of the cell, its main one (the calls are announced there) tried again
 #define HANG_MS		10000u		// a call heard is still on this long after its last turn: no measurement in its pauses
-#define FAILING_MIN	3u		// during a call the neighbors are measured only when the cell is being lost: windows
-					// in a row with 70 % of the blocks bad or none
+#define FAILING_MIN	5u		// during a call the neighbors are measured only when the cell is being lost: windows
+					// in a row without a good block (indoors 13 % good for 3 s came and went within a call)
 
 static void go(tetra_follow_t *f, uint32_t hz, tetra_follow_state_t state, bool same_cell)
 {
@@ -365,7 +365,7 @@ static void camped(tetra_follow_t *f, int16_t rssi)
 		f->good = d->crc_good;
 		f->bad = d->crc_bad;
 		f->poor = g + b == 0 || b * 3 > g + b;
-		f->failing = g + b == 0 || b * 10 > (g + b) * 7 ? (uint8_t)(f->failing < 0xFF ? f->failing + 1u : 0xFF) : 0;
+		f->failing = g == 0 ? (uint8_t)(f->failing < 0xFF ? f->failing + 1u : 0xFF) : 0;
 		// Fading comes and goes: a good window takes back one bad one, not all
 		if (f->poor || b * 10 > g + b)
 			f->weak = (uint8_t)(f->weak < WEAK_MAX ? f->weak + 2u : WEAK_MAX);

@@ -223,11 +223,15 @@ static void testRoam(void)
 	level[B] = -60;
 	on_air[A] = 1ull << 10;
 	call(100, 10, A, TETRA_D_SETUP, GROUP_VOICE, 9);
-	bad_share = 80;
+	bad_share = 87;
 	t = tunes;
 	run(15000);
+	CHECK(tunes == t, "13 %% of the blocks good: the call goes on");
+	bad_share = 100;
+	run(15000);
 	CHECK(tunes > t, "a call in a cell being lost: measured");
-	on_air[A] = 1ull << 10;
+	start();
+	level[B] = -60;
 	bad_share = 20;
 	run(1000);
 	t = tunes;

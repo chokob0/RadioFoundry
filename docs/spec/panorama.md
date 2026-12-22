@@ -4,8 +4,9 @@
 
 **Tools > Panorama** (`CONFIG_PANORAMA`) shows the band around the channel's RX frequency: a spectrum of the
 last sweep and, under it, a waterfall of the sweeps before. The radio has one receiver, so the panorama sweeps it:
-one frequency at a time, its level read from the receiver's RSSI. Receive only. It follows the Signal Tools of lyra XE1POC's
-firmware by mjwgeek (GPL-3.0-or-later), whose RF waterfall sweeps the receiver the same way; the code here is new.
+one frequency at a time, its level read from the receiver's RSSI. Receive only. It follows the RF waterfall of the Signal
+Tools experiments in lyra's firmware (GPL-3.0-or-later), which sweeps the receiver the same way; the code
+here is new.
 
 ## 1. Sweep
 

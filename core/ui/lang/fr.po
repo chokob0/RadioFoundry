@@ -6293,6 +6293,16 @@ msgid "OK options  # info  Back"
 msgstr "OK options  # info  Retour"
 
 #: core/ui/ui_tetra.c
+msgctxt "TETRA_TOAST_RESELECT"
+msgid "Looking for a better cell"
+msgstr "Recherche d'une meilleure cellule"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TOAST_NO_NEIGHBORS"
+msgid "No neighbor cells to try"
+msgstr "Aucune cellule voisine"
+
+#: core/ui/ui_tetra.c
 msgctxt "TETRA_TITLE_VOICE"
 msgid "TETRA: no sound"
 msgstr "TETRA : pas de son"

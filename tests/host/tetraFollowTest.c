@@ -263,6 +263,68 @@ static void testRoam(void)
 	CHECK(tunes == t, "roaming off");
 }
 
+// Speech fed as tetra_rx would: frames a second, a share of them bad
+static void speak(uint32_t ms, unsigned bad_pct)
+{
+	for (uint32_t t = 0; t < ms; t += 100) {
+		tetra_follow_speech(&f, 4, bad_pct >= 75 ? 4 : bad_pct >= 50 ? 2 : bad_pct >= 25 ? 1 : 0);
+		run(100);
+	}
+}
+
+static void testInCall(void)
+{
+	uint32_t t;
+
+	// The knob in a call on a traffic carrier: measured, back on the call when no neighbor is better
+	start();
+	level[B] = -90;
+	level[C] = -95;
+	on_air[A2] = 1ull << 20;
+	call(100, 20, A2, TETRA_D_SETUP, GROUP_VOICE, 9);
+	run(400);
+	CHECK(f.state == TETRA_FOLLOWING && f.play_um == 20, "following the call");
+	t = tunes;
+	CHECK(tetra_follow_reselect(&f), "neighbors to measure");
+	run(600);
+	CHECK(tunes - t >= 3 && f.asked == 1, "measured: %u tunes", (unsigned)(tunes - t));
+	CHECK(f.state == TETRA_FOLLOWING && tuned == HZ(A2) && f.cell_hz == HZ(A), "back on the call's carrier");
+	run(400);
+	CHECK(f.play_um == 20, "the call plays on");
+	// A neighbor better by the fast margin: moves, even in the call
+	level[B] = -70;
+	CHECK(tetra_follow_reselect(&f), "asked again");
+	run(2000);
+	CHECK(f.cell_hz == HZ(B) && f.state == TETRA_CAMPED, "moved to the better cell: %u", (unsigned)f.cell_hz);
+
+	// Bad speech in a call on the main carrier (its blocks still decode): measured after a few seconds
+	start();
+	level[B] = -60;
+	on_air[A] = 1ull << 10;
+	call(100, 10, A, TETRA_D_SETUP, GROUP_VOICE, 9);
+	run(200);
+	t = tunes;
+	speak(20000, 0);
+	CHECK(tunes == t && f.play_um == 10, "good speech: never measured");
+	speak(1500, 50);
+	CHECK(tunes == t, "a second and a half of bad speech: not yet");
+	speak(4000, 50);
+	CHECK(f.speech_asked == 1 && f.cell_hz == HZ(B), "seconds of bad speech: to the better cell (%u)",
+	      (unsigned)f.speech_asked);
+	// No better one: measured ever less often, the call heard meanwhile
+	start();
+	level[B] = -84;
+	on_air[A] = 1ull << 10;
+	call(100, 10, A, TETRA_D_SETUP, GROUP_VOICE, 9);
+	run(200);
+	speak(120000, 50);
+	CHECK(f.cell_hz == HZ(A) && f.speech_asked >= 3 && f.speech_asked <= 6 && f.play_um == 10,
+	      "%u measurements in 2 minutes of bad speech", (unsigned)f.speech_asked);
+	// Roaming off: the knob does nothing
+	f.roam = false;
+	CHECK(!tetra_follow_reselect(&f), "roaming off: refused");
+}
+
 static void testLost(void)
 {
 	start();
@@ -335,6 +397,7 @@ int main(void)
 	testGroups();
 	testFollow();
 	testRoam();
+	testInCall();
 	testLost();
 	printf("tetraFollowTest: %d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;

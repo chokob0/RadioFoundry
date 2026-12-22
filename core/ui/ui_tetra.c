@@ -305,6 +305,13 @@ static bool tetra_key(const input_event_t *ev)
 		ui_dirty();
 		return true;
 	}
+	// The knob in a call on a network: a better cell now, not after the call (a long one in a car leaves none). It
+	// steps nothing else here
+	if (ev->action == ACT_ENC_STEP && ui_svc_tetra_view(&v) && !v.direct && v.playing) {
+		ui_toast(ui_svc_tetra_reselect() ? TR(TETRA_TOAST_RESELECT, "Looking for a better cell")
+						 : TR(TETRA_TOAST_NO_NEIGHBORS, "No neighbor cells to try"));
+		return true;
+	}
 	if (!press || (ev->action != ACT_SELECT && ev->action != ACT_CONTEXT))
 		return false;
 	ui_push(ev->action == ACT_SELECT ? SCR_TETRA_GROUPS : SCR_TETRA_INFO, 0);

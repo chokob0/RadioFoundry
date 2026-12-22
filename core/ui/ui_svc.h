@@ -278,6 +278,7 @@ void ui_svc_tetra_tune(uint32_t hz);	// in the mode it is in
 bool ui_svc_tetra_search(const uint32_t *hz, uint8_t n);
 void ui_svc_tetra_search_stop(void);
 void ui_svc_tetra_search_skip(void);	// direct mode: leave the call it stays on
+bool ui_svc_tetra_reselect(void);	// network: measure the neighbors now, a call too (false: none to measure)
 void ui_svc_tetra_vfo_last(bool on);	// from the VFO: the last cell (on) or the VFO's frequency
 void ui_svc_tetra_search_auto(bool on);	// network: by itself, at the start and when the cell is lost
 bool ui_svc_tetra_band(uint8_t i);	// tetra_bands[i]: false where this radio doesn't receive

@@ -45,6 +45,7 @@ typedef struct {
 	uint8_t play_um;		// the call to hear: the traffic bursts with this usage marker; 0 none
 	// The neighbors' last measurement, for the debug link: their levels against this cell's and the margin wanted
 	uint16_t measures, moves;
+	uint16_t asked, speech_asked;	// measurements asked during a call: by hand (tetra_follow_reselect), by bad speech
 	int16_t meas_cell_dbm;
 	uint8_t meas_n, meas_db;
 	uint32_t meas_hz[TETRA_NB_MAX];
@@ -62,6 +63,13 @@ typedef struct {
 	uint8_t futile;			// measurements in a row that found no better cell: each doubles the wait
 	int16_t avg_dbm;		// the cell's level over about 8 s: indoors it swings 15 dB from one second to the next
 	bool poor;
+	// A measurement in a call: where to come back to when no neighbor is better, and the speech heard meanwhile
+	bool ask, urgent;
+	tetra_follow_state_t back;
+	uint32_t back_hz, speech_win_ms;
+	uint16_t speech_n, speech_bad;
+	uint8_t speech_weak;		// as weak, for the speech of the call heard
+	int16_t call_dbm;		// the call's carrier's level over a few seconds
 	uint32_t heard_ms;		// a call last played: its pauses between turns are the call's too
 	uint8_t member_at, setup_at;
 	uint32_t member[TETRA_MEMBERS_MAX];	// radios heard talking in the groups; a private call names no group
@@ -83,6 +91,12 @@ void tetra_follow_private(tetra_follow_t *f, bool on);
 void tetra_follow_res(void *follow, const tetra_res_t *r);
 // Every 20 to 50 ms, from the task that feeds tetra_dl
 void tetra_follow_tick(tetra_follow_t *f, uint32_t now_ms, int16_t rssi_dbm);
+// Measure the neighbors now, even in a call, and move to the best one if it beats this cell by the network's fast
+// reselection margin. A moment of the call is lost (about 100 ms a neighbor). False: nothing to measure (no network
+// cell, roaming off, no neighbors)
+bool tetra_follow_reselect(tetra_follow_t *f);
+// Speech frames of the call heard, bad ones among them: a call heard badly for a few seconds measures the neighbors
+void tetra_follow_speech(tetra_follow_t *f, unsigned frames, unsigned bad);
 // Nothing tuned: the state is TETRA_LOST until tetra_follow_start. Direct mode runs the receiver meanwhile
 void tetra_follow_stop(tetra_follow_t *f);
 // Whether the groups and the private calls setting let a call through; and who talks in one, for the private calls

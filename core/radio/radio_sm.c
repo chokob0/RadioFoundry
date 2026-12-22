@@ -950,6 +950,8 @@ static void outputs(radio_sm_t *sm)
 #if CONFIG_TETRA
 	if (sm->view.ch.mode == RADIO_MODE_TETRA && !tx && sm->view.state == RS_RX)
 		green = true;		// only a call that plays shows as a reception
+	if (!tx && sm->air_bench && radio_tetra_running() && radio_tetra_heard())
+		green = true;		// the TETRA tool off a TETRA channel: its call playing
 #endif
 #if CONFIG_DMR
 	if (!fm && !tx && sm->view.state == RS_RX && sm->view.dmr.state == RDMR_RX) {

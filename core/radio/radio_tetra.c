@@ -724,6 +724,9 @@ bool radio_tetra_roam(radio_tetra_roam_t *r)
 	}
 	r->measures = f->measures;
 	r->moves = f->moves;
+	r->asked = f->asked;
+	r->speech_asked = f->speech_asked;
+	r->speech_weak = f->speech_weak;
 	r->cell_dbm = f->meas_cell_dbm;
 	r->db = f->meas_db;
 	r->meas_n = f->meas_n;
@@ -925,6 +928,18 @@ void ui_svc_tetra_search_stop(void)
 		return;
 	start_mode(rx);			// back where it was
 	xSemaphoreGive(lock);
+}
+
+bool ui_svc_tetra_reselect(void)
+{
+	tetra_rx_t *rx = take();
+	bool ok;
+
+	if (rx == NULL)
+		return false;
+	ok = !rx->direct && mem->scan.phase == TETRA_SCAN_OFF && tetra_follow_reselect(&rx->follow);
+	xSemaphoreGive(lock);
+	return ok;
 }
 
 void ui_svc_tetra_search_skip(void)

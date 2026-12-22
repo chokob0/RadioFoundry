@@ -63,6 +63,8 @@ bool radio_tetra_view(tetra_view_t *v);
 // Roaming, for the debug link: the cell's reselection parameters (18.5.4), its neighbors, the last measurement of them
 typedef struct {
 	uint16_t resel, measures, moves;
+	uint16_t asked, speech_asked;		// measurements in a call: asked by hand, by bad speech
+	uint8_t speech_weak;
 	int16_t cell_dbm;
 	uint8_t nb_n, meas_n, db;
 	uint32_t nb_hz[TETRA_NB_MAX], meas_hz[TETRA_NB_MAX];

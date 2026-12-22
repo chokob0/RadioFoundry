@@ -28,6 +28,13 @@ or why a call isn't heard. Digits type a frequency. The context key shows the ce
 
 Switched off with TETRA open, the radio starts in TETRA again, on the last cell. Back leads to the channel or VFO.
 
+The green LED lights while a call plays.
+
+**Cell during a call.** The radio looks for a better cell by itself when a call sounds bad for a few seconds. To ask
+for it at once, turn the knob while the call plays: the screen says **Looking for a better cell**. The radio has one
+receiver, so a moment of the call (about 100 ms a neighbor cell) is lost while it measures. With no better cell it
+goes back to the call.
+
 ## Encrypted networks
 
 A network that encrypts its air interface (TEA1, TEA2 or TEA3) is heard with its key, if you have it: nothing here finds

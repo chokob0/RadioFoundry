@@ -134,6 +134,16 @@ repeater), about 200 traffic timeslots each, on a computer:
   third fail), and every 3 minutes otherwise. During a call, its pauses between turns too (10 s after the last), only
   when the cell is being lost: not a block good for 5 s in a row. It moves if the best one beats this
   cell by the network's own hysteresis, or 6 dB when the network sends none.
+- **In a call** (on its carrier or the main one), the neighbors are measured too when:
+  - the user asks: the knob on the TETRA screen while a call plays (`tetra_follow_reselect`, debug link
+    `tetra.asked`);
+  - the call's speech is bad: a third of its frames lost or in error for about 3 s (`tetra_follow_speech`, from
+    `tetra_rx`; stolen halves aren't counted). At most every 10 s, doubled by each measurement that found nothing
+    better (`tetra.speech_asked`, `tetra.speech_weak`).
+
+  The margin is the network's fast reselection one (the weak cell's). With none better it goes back to the call's
+  carrier; a neighbor costs about 100 ms of the call. A long call in a car never leaves the 10 s pause the measurement
+  between turns waits for.
 - **On another carrier of the cell** (a search can end on one: it sends the cell's SYSINFO but no call is announced
   there): to the main carrier, out of a call; one that didn't answer is tried again every minute.
 - **Measurements that find nothing better** double the wait, up to 3 minutes; the cell 10 dB weaker than at the

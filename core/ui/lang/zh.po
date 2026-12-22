@@ -6295,6 +6295,16 @@ msgid "OK options  # info  Back"
 msgstr "OK 选项  # 信息  返回"
 
 #: core/ui/ui_tetra.c
+msgctxt "TETRA_TOAST_RESELECT"
+msgid "Looking for a better cell"
+msgstr "正在搜索更好的小区"
+
+#: core/ui/ui_tetra.c
+msgctxt "TETRA_TOAST_NO_NEIGHBORS"
+msgid "No neighbor cells to try"
+msgstr "无其他小区"
+
+#: core/ui/ui_tetra.c
 msgctxt "TETRA_TITLE_VOICE"
 msgid "TETRA: no sound"
 msgstr "TETRA 无声音"

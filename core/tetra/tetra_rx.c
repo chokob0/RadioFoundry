@@ -114,6 +114,8 @@ static void speak(tetra_rx_t *m, uint8_t um, const uint8_t slot[54], const uint8
 	trail(m, !slot ? 'f' : stolen ? (bad[1] ? 'H' : 'h') : bad[0] && bad[1] ? 'x' : bad[0] ? 'a' : bad[1] ? 'b' : '.');
 	if (!m->direct)
 		note(m, m->trail[(m->trail_n - 1) % TETRA_TRAIL], slot, slot ? sure : NULL);
+	if (!m->direct && !stolen)	// heard badly: a better cell is looked for (a stolen half is signaling, not lost)
+		tetra_follow_speech(&m->follow, 2, (unsigned)bad[0] + bad[1]);
 	for (unsigned i = 0; i < 2; i++) {
 		m->voice_bad += bad[i];
 		if (bad[i] && !m->acelp.good_seen)

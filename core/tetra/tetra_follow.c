@@ -24,6 +24,8 @@
 #define FUTILE_DB	10		// the cell this much weaker (indoors it swings 15 dB within a call) than at the last measurement: the wait starts again
 #define MAIN_RETRY_MS	60000u		// on another carrier of the cell, its main one (the calls are announced there) tried again
 #define HANG_MS		10000u		// a call heard is still on this long after its last turn: no measurement in its pauses
+#define SPEECH_MIN	10u		// speech frames in a window to judge it (a call gives 36 a second)
+#define SPEECH_SCAN_MS	10000u		// bad speech in a call: between two measurements (doubled by futile ones)
 #define FAILING_MIN	5u		// during a call the neighbors are measured only when the cell is being lost: windows
 					// in a row without a good block (indoors 13 % good for 3 s came and went within a call)
 
@@ -137,6 +139,9 @@ static bool same_hz(uint32_t a, uint32_t b) { return (a > b ? a - b : b - a) <= 
 static void follow_end(tetra_follow_t *f)
 {
 	const tetra_call_t *c = call_of(f, f->follow_um);
+
+	f->call_dbm = 0;
+	f->speech_weak = 0;
 
 	f->left_ssi = c ? c->ssi : 0;
 	f->left_ms = f->now;
@@ -312,7 +317,7 @@ static void measured(tetra_follow_t *f)
 			best = i;
 	// The network's own hysteresis, 2 dB a step: the fast reselection's when this cell is weak
 	if (f->dl->resel) {
-		db = 2u * (f->weak >= WEAK_MIN ? f->dl->resel & 15u : (f->dl->resel >> 4) & 15u);
+		db = 2u * (f->weak >= WEAK_MIN || f->urgent ? f->dl->resel & 15u : (f->dl->resel >> 4) & 15u);
 		if (db < 2)
 			db = 2;
 	}
@@ -324,14 +329,20 @@ static void measured(tetra_follow_t *f)
 		f->meas_hz[i] = f->cand[i];
 		f->meas_dbm[i] = f->cand_dbm[i];
 	}
+	f->urgent = false;
 	if (f->cand_dbm[best] < f->cell_dbm + (int)db) {
+		uint8_t weak = f->weak;
+
 		if (f->futile < FUTILE_MAX)
 			f->futile++;
-		go(f, f->cell_hz, TETRA_CAMPED, true);
+		go(f, f->back_hz, f->back, true);	// the cell, or the call's carrier
+		f->weak = weak;
 		return;
 	}
 	f->futile = 0;
 	f->moves++;
+	f->speech_weak = 0;
+	f->call_dbm = 0;
 	to = f->cand[best];
 	f->cand[0] = to;
 	f->cand[1] = f->cell_hz;
@@ -393,10 +404,74 @@ static void camped(tetra_follow_t *f, int16_t rssi)
 		f->cell_dbm = f->avg_dbm ? f->avg_dbm : rssi;	// against the neighbors: not a dip of the moment
 		neighbors(f);
 		if (f->cand_n) {
+			f->back = TETRA_CAMPED;
+			f->back_hz = f->cell_hz;
 			go(f, f->cand[0], TETRA_MEASURING, true);
 			f->weak = weak;
 		}
 	}
+}
+
+// In a call: measured now, back on the call's carrier when no neighbor is better
+static bool measure_in_call(tetra_follow_t *f, int16_t rssi)
+{
+	uint8_t weak = f->weak;
+	int16_t dbm = f->state == TETRA_FOLLOWING ? f->call_dbm : f->avg_dbm;
+
+	if (f->state != TETRA_CAMPED && f->state != TETRA_FOLLOWING)
+		return false;
+	neighbors(f);
+	if (!f->cand_n)
+		return false;
+	f->scan_ms = f->now;
+	f->cell_dbm = dbm ? dbm : rssi;
+	f->back = f->state;
+	f->back_hz = f->state == TETRA_FOLLOWING ? f->hz : f->cell_hz;
+	f->urgent = true;
+	f->speech_weak = 0;
+	go(f, f->cand[0], TETRA_MEASURING, true);
+	f->weak = weak;
+	return true;
+}
+
+bool tetra_follow_reselect(tetra_follow_t *f)
+{
+	if (!f->roam || !f->dl->nb_n || f->state == TETRA_LOST)
+		return false;
+	if (f->state == TETRA_CAMPED || f->state == TETRA_FOLLOWING)
+		f->ask = true;		// at the next tick, with its level
+	return true;			// measuring or trying already: that is the search
+}
+
+void tetra_follow_speech(tetra_follow_t *f, unsigned frames, unsigned bad)
+{
+	f->speech_n = (uint16_t)(f->speech_n + frames < 0xFFFFu ? f->speech_n + frames : 0xFFFFu);
+	f->speech_bad = (uint16_t)(f->speech_bad + bad < 0xFFFFu ? f->speech_bad + bad : 0xFFFFu);
+}
+
+// The call's speech, judged as the cell's blocks are: a third of it bad for about three seconds measures the neighbors,
+// every 10 s at most (doubled by each measurement that found nothing better)
+static void speech(tetra_follow_t *f, int16_t rssi)
+{
+	bool in_call = f->state == TETRA_FOLLOWING || (f->state == TETRA_CAMPED && f->play_um);
+
+	if (f->now - f->speech_win_ms < WINDOW_MS)
+		return;
+	f->speech_win_ms = f->now;
+	if (f->state == TETRA_FOLLOWING)
+		f->call_dbm = f->call_dbm ? (int16_t)((f->call_dbm * 3 + rssi) / 4) : rssi;
+	if (!in_call) {
+		f->speech_weak = 0;
+	} else if (f->speech_n >= SPEECH_MIN) {
+		if (f->speech_bad * 3u > f->speech_n)
+			f->speech_weak = (uint8_t)(f->speech_weak < WEAK_MAX ? f->speech_weak + 2u : WEAK_MAX);
+		else if (f->speech_weak)
+			f->speech_weak--;
+	}
+	f->speech_n = f->speech_bad = 0;
+	if (in_call && f->roam && f->speech_weak >= WEAK_MIN &&
+	    f->now - f->scan_ms > (SPEECH_SCAN_MS << f->futile) && measure_in_call(f, rssi))
+		f->speech_asked++;
 }
 
 void tetra_follow_tick(tetra_follow_t *f, uint32_t now_ms, int16_t rssi_dbm)
@@ -422,6 +497,13 @@ void tetra_follow_tick(tetra_follow_t *f, uint32_t now_ms, int16_t rssi_dbm)
 	if (f->state == TETRA_FOLLOWING && (d->um_seen[f->follow_um >> 5] & (1u << (f->follow_um & 31u))))
 		f->alive = now_ms;
 	d->um_seen[0] = d->um_seen[1] = 0;
+
+	if (f->ask) {
+		f->ask = false;
+		if (measure_in_call(f, rssi_dbm))
+			f->asked++;
+	}
+	speech(f, rssi_dbm);
 
 	switch (f->state) {
 	case TETRA_CAMPED:

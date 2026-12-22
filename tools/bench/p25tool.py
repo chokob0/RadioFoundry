@@ -13,7 +13,7 @@ than its sources).
     p25tool.py disc IN.raw --rate HZ [--full HZ | --counts-per-khz N] [--invert] [--bits 8 --shift S] [--skip S]
                [--slope-hz HZ] [--eq T0,T1,...[@AT]] [--meta IN.json] [--expect EXP.json]
     p25tool.py cc OUT.dibits --expect EXP.json [--nac 293] [--wacn A4C21] [--sysid 2F3] [--rfss N] [--site N]
-               [--units N] [--ch 1004] [--base HZ] [--spacing HZ] [--tx-offset HZ]
+               [--units N] [--ch 1004] [--base HZ] [--spacing HZ] [--tx-offset HZ] [--tdma-iden ID]
                [--grant TG:CH[:SRC[:SVC]] [--grant-at FIRST[:COUNT[:EVERY]]]] [--reg UNIT[:RV] [--reg-at FIRST[:COUNT[:EVERY]]]]
                [--aff UNIT:TG[:GAV] [--aff-at ...]] [--deny UNIT[:REASON[:SVC]] [--deny-at ...]]
                [--queue UNIT[:REASON[:SVC]] [--queue-at ...]]
@@ -46,7 +46,8 @@ values' error against the ideal levels (an EVM in percent of the outer level).
 
 cc writes a trunked system's control channel: units of one to three trunking signaling blocks back to back (network
 and RFSS status, the channel identifier with --tx-offset as the inbound offset, an adjacent site, a secondary control
-channel). Answers to one unit go ahead of the broadcasts in the units --X-at names (FIRST[:COUNT[:EVERY]], unit
+channel; with --tdma-iden, every other identifier is a TDMA one under that ID, two slots a 12.5 kHz carrier, for
+grants to a Phase 2 carrier). Answers to one unit go ahead of the broadcasts in the units --X-at names (FIRST[:COUNT[:EVERY]], unit
 numbers from 0; COUNT 0 or left out: to the end; EVERY: each EVERYth of them, which leaves a file that answers all
 through room for its broadcasts; the expect file gives each unit's symbol position): --grant a group voice grant
 (CH in hex: identifier in the top four bits; default from unit 10), --reg a registration response (RV 0 accept, 1
@@ -421,7 +422,7 @@ def cmd_disc(a):
 
 def cmd_cc(a):
     d = run(["cc", a.out, a.expect] + pass_opts(a, ["nac", "wacn", "sysid", "rfss", "site", "units", "ch", "base",
-                                                    "spacing", "tx-offset", "grant", "grant-at", "reg", "reg-at", "aff",
+                                                    "spacing", "tx-offset", "tdma-iden", "grant", "grant-at", "reg", "reg-at", "aff",
                                                     "aff-at", "deny", "deny-at", "queue", "queue-at", "unpacked"]))[-1]
     print(f"{a.out}: {d['syms']} symbols ({d['syms'] / 4800:.3f} s at 4800/s), {d['units']} units; expect: {a.expect}")
     return 0
@@ -648,6 +649,7 @@ def main(argv=None):
     c.add_argument("--grant", default=None, metavar="TG:CH[:SRC[:SVC]]", help="a group voice grant (CH in hex; SVC a number, 0x40 encrypted)")
     c.add_argument("--grant-at", default=None, metavar="FIRST[:COUNT[:EVERY]]", help="the units with the grant (10)")
     c.add_argument("--tx-offset", type=int, default=None, help="the identifier's inbound offset, Hz, 250 kHz steps (0)")
+    c.add_argument("--tdma-iden", type=int, default=None, help="every other identifier a TDMA one (2 slots) with this ID")
     c.add_argument("--reg", default=None, metavar="UNIT[:RV]", help="a registration response")
     c.add_argument("--reg-at", default=None, metavar="FIRST[:COUNT[:EVERY]]", help="(5)")
     c.add_argument("--aff", default=None, metavar="UNIT:TG[:GAV]", help="an affiliation response")

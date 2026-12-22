@@ -438,6 +438,8 @@ static int cmd_cc(const char *out_path, const char *exp_path, const opts_t *o)
 	long base = opt_long(o, "--base", 851006250, 10), spacing = opt_long(o, "--spacing", 6250, 10);
 	uint16_t ch = (uint16_t)opt_long(o, "--ch", 0x1004, 16);
 	long g_tg = -1, g_ch = 0, g_src = 1, g_svc = 0, tx_off = opt_long(o, "--tx-offset", 0, 10);
+	long tdma_iden = opt_long(o, "--tdma-iden", -1, 10);
+	unsigned iden_turn = 0;
 	long r_unit, r_rv = P25_RV_ACCEPT, a_unit, a_tg, a_gav = P25_RV_ACCEPT, d_unit, d_svc, d_reason;
 	cc_answer_t ans[5];
 	uint8_t *syms;
@@ -549,6 +551,13 @@ static int cmd_cc(const char *out_path, const char *exp_path, const opts_t *o)
 				m.u.iden.spacing = (uint16_t)(spacing / 125);
 				m.u.iden.bw_khz8 = 100;
 				m.u.iden.tx_off = (int16_t)(tx_off / 250000);
+				// every other one, the TDMA identifier (two slots a 12.5 kHz carrier) when --tdma-iden names one
+				if (tdma_iden >= 0 && iden_turn++ & 1) {
+					m.u.iden.id = (uint8_t)tdma_iden;
+					m.u.iden.form = P25_OP_IDEN_UP_TDMA;
+					m.u.iden.type = 3;
+					m.u.iden.spacing = 12500 / 125;
+				}
 				break;
 			default:
 				m.kind = P25_TSBK_SCCB;
@@ -1013,7 +1022,7 @@ static int cmd_disc(const char *in, const opts_t *o)
 	cpk16 = (uint16_t)lround(g_cpk);
 	g_cpk = cpk16;
 	rx_setup(o);
-	if (!air_softmodem_rx_open(&g_m, &p25_air_mode.profile, (uint32_t)rate, cpk16, sm_out, NULL))
+	if (!air_softmodem_rx_open(&g_m, &p25_air_mode.profile, (uint32_t)rate, cpk16, 0, sm_out, NULL))
 		die("the soft modem takes 8 to 48 kHz", NULL);
 	// --eq T0,T1,...[@AT]: the tap's receive equalizer (hal_baseband_t.rx_eq), Q14 at the capture's rate
 	if (opt(o, "--eq")) {

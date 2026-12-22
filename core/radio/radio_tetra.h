@@ -79,6 +79,8 @@ typedef struct {
 	uint32_t total;			// since the start
 	uint16_t weak_avg;		// in the right ones, x4
 	uint16_t cost_avg;		// ... the speech decoder's path cost, x4
+	uint32_t snap_addr, snap_seq;	// the tap's last snapshot, snap_len samples (0 no room), for READ_MEM
+	uint16_t snap_len;
 } radio_tetra_ev_t;
 bool radio_tetra_ev(radio_tetra_ev_t *e);
 

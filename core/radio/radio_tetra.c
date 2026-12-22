@@ -47,6 +47,14 @@ typedef struct {
 } mem_t;
 
 static mem_t *volatile mem;		// while running
+// Snapshots of the tap for the debug link (tetra_ev section): SNAP samples into the lent memory past mem_t when it has
+// room, held SNAP_HOLD_MS for the host to read (READ_MEM) before the next one
+#define SNAP		1024u		// 32 ms
+#define SNAP_HOLD_MS	1500u
+static int16_t *snap;
+static volatile uint32_t snap_seq;
+static uint16_t snap_n;
+static uint32_t snap_ms;
 static volatile uint32_t head, tail;
 static volatile bool stop, stopped;
 static volatile uint32_t tune_hz;
@@ -371,6 +379,16 @@ static void run(void *arg)
 			longest(&st.lock_us, hal_micros() - t0);
 			tetra_rx_samples(&m->rx, &m->ring[t % RING], BLOCK);
 			xSemaphoreGive(lock);
+			if (snap != NULL && snap_n < SNAP) {
+				memcpy(&snap[snap_n], &m->ring[t % RING], BLOCK * sizeof(int16_t));
+				snap_n = (uint16_t)(snap_n + BLOCK);
+				if (snap_n >= SNAP) {
+					snap_seq++;
+					snap_ms = hal_millis();
+				}
+			} else if (snap != NULL && hal_millis() - snap_ms >= SNAP_HOLD_MS) {
+				snap_n = 0;
+			}
 			tail = t + BLOCK;
 			done = hal_micros();
 			work += done - t0;
@@ -458,6 +476,8 @@ bool radio_tetra_begin(void)
 	defaults();
 	key_net = NET_NONE;			// the receiver starts with no key: look it up again
 	memset(m, 0, sizeof *m);
+	snap = len >= sizeof *m + SNAP * sizeof(int16_t) ? (int16_t *)(void *)((uint8_t *)m + sizeof *m) : NULL;
+	snap_n = 0;
 	for (unsigned i = 0; i < STACK / 4u; i++)
 		((uint32_t *)m->stack)[i] = STACK_FILL;
 	if (!tetra_rx_open(&m->rx, bb->rx_wide_rate_hz, bb->rx_wide_counts_per_khz, bb->rx_wide_eq, bb->rx_wide_eq_n,
@@ -737,6 +757,9 @@ bool radio_tetra_ev(radio_tetra_ev_t *e)
 		e->ev[i] = rx->ev[(rx->ev_n - e->n + i) % TETRA_EV];
 	e->weak_avg = rx->weak_avg;
 	e->cost_avg = rx->cost_avg;
+	e->snap_addr = (uint32_t)(uintptr_t)snap;
+	e->snap_seq = snap_seq;
+	e->snap_len = snap != NULL ? SNAP : 0;
 	xSemaphoreGive(lock);
 	return true;
 }

@@ -672,7 +672,8 @@ static void __attribute__((noinline)) tetra_ev_section(dl_text_t *t)
 
 	if (!radio_tetra_ev(&e))
 		return;
-	dl_text(t, "tetra.ev_total=%u\ntetra.weak_avg=%u\ntetra.cost_avg=%u\n", (unsigned)e.total, e.weak_avg, e.cost_avg);
+	dl_text(t, "tetra.ev_total=%u\ntetra.weak_avg=%u\ntetra.cost_avg=%u\ntetra.snap=0x%08X:%u:%u\n", (unsigned)e.total,
+		e.weak_avg, e.cost_avg, (unsigned)e.snap_addr, (unsigned)e.snap_len, (unsigned)e.snap_seq);
 	for (unsigned i = 0; i < e.n; i++) {
 		const tetra_ev_t *v = &e.ev[i];
 

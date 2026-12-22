@@ -76,19 +76,17 @@ void p25_aes_wipe(p25_aes_t *a)
 
 bool p25_aes_add(p25_aes_t *a, uint16_t kid, const uint8_t key[AES256_KEY_BYTES])
 {
-	int free = -1;
+	int free = a->keys_n;
 
-	for (int i = 0; i < P25_AES_KEYS; i++) {
-		if (a->keys[i].set && a->keys[i].kid == kid) {
-			free = i;
+	for (int i = 0; i < a->keys_n; i++)
+		if (a->keys[i].kid == kid) {
+			free = i;	// the same key ID again: replaced
 			break;
 		}
-		if (!a->keys[i].set && free < 0)
-			free = i;
-	}
-	if (free < 0)
+	if (free >= P25_AES_KEYS)
 		return false;
-	a->keys[free].set = true;
+	if (free == a->keys_n)
+		a->keys_n++;
 	a->keys[free].kid = kid;
 	memcpy(a->keys[free].key, key, AES256_KEY_BYTES);
 	if (a->keyed == free)
@@ -100,8 +98,8 @@ bool p25_aes_use(p25_aes_t *a, uint16_t kid)
 {
 	if (a->keyed >= 0 && a->keys[a->keyed].kid == kid)
 		return true;
-	for (int i = 0; i < P25_AES_KEYS; i++) {
-		if (a->keys[i].set && a->keys[i].kid == kid) {
+	for (int i = 0; i < a->keys_n; i++) {
+		if (a->keys[i].kid == kid) {
 			aes256Init(&a->aes, a->keys[i].key);
 			a->keyed = (int8_t)i;
 			a->blk_n = 0;

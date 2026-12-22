@@ -21,18 +21,18 @@
 
 typedef struct {
 	uint16_t kid;
-	bool set;
 	uint8_t key[AES256_KEY_BYTES];
 } p25_aes_key_t;
 
 typedef struct p25_aes {
+	uint64_t mi;		// the superframe's message indicator (first: no padding before it)
 	p25_aes_key_t keys[P25_AES_KEYS];
 	aes256_ctx_t aes;	// round keys of keys[keyed]
-	int8_t keyed;		// -1: none
 	uint8_t iv[16];
 	uint8_t blk[16];	// the key stream's block blk_n - 1
+	int8_t keyed;		// -1: none
+	uint8_t keys_n;		// keys[] held, from the first
 	uint8_t blk_n;		// blocks of the superframe's key stream made (0: none yet)
-	uint64_t mi;		// the superframe's message indicator
 } p25_aes_t;	// (p25.h's struct p25_aes)
 
 // No keys, no superframe

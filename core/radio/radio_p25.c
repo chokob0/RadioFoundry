@@ -307,7 +307,8 @@ static void talk_lc(p25_lc_t *lc, bool unit, uint32_t dst)
 static bool key_each(uint16_t kid, const uint8_t *key, uint16_t len, void *ctx)
 {
 	if (len == AES256_KEY_BYTES && !p25_aes_add(ctx, kid, key)) {
-		stats.aes_keys_dropped++;
+		if (stats.aes_keys_dropped < UINT8_MAX)
+			stats.aes_keys_dropped++;
 		return false;	// all slots held
 	}
 	return true;
@@ -318,7 +319,7 @@ static void keys_load(p25_aes_t *a, const channel_t *ch)
 {
 	p25_aes_clear(a);
 	if (ch->system != CODEPLUG_SYSTEM_NONE)
-		stats.aes_keys = (uint32_t)codeplug_traffic_keys(ch->system, P25_ALGID_AES256, key_each, a);
+		stats.aes_keys = (uint8_t)codeplug_traffic_keys(ch->system, P25_ALGID_AES256, key_each, a);
 	else
 		stats.aes_keys = 0;
 }

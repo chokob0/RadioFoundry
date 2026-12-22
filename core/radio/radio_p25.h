@@ -110,7 +110,7 @@ typedef struct {
 #if CONFIG_P25_AES
 	// AES-256 keys of the channel's system: found at the last start, and starts that held fewer (more key IDs than
 	// P25_AES_KEYS)
-	uint32_t aes_keys, aes_keys_dropped;
+	uint8_t aes_keys, aes_keys_dropped;	// 8 bits (the latter stops at 255): the smallest radios have no RAM to spare
 #endif
 } radio_p25_stats_t;
 

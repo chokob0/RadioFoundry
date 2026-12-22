@@ -13,7 +13,7 @@
 #include "config.h"
 
 #define DLOG_LINE_MAX	80	// characters per line, longer lines are cut
-#define DLOG_RING_BYTES	2048
+#define DLOG_RING_BYTES	1984	// 2 KB less one 64-byte step: the smallest radios have no RAM to spare (any size works)
 
 #if CONFIG_DEBUGLINK
 void dlog(const char *fmt, ...) __attribute__((format(printf, 1, 2)));

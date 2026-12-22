@@ -664,19 +664,19 @@ static void __attribute__((noinline)) tetra_roam_section(dl_text_t *t)
 		r.slots[2], r.slots[3], r.failing, (unsigned)r.group, (unsigned)r.talker);
 }
 
-// Speech timeslots not right at a fair level: ms:char:weak:train:slip:deg:quality:off_hz:rssi, oldest first
+// Speech timeslots not right at a fair level: ms:char:weak:train:slip:deg:quality:off_hz:rssi:cost, oldest first
 static void __attribute__((noinline)) tetra_ev_section(dl_text_t *t)
 {
 	radio_tetra_ev_t e;
 
 	if (!radio_tetra_ev(&e))
 		return;
-	dl_text(t, "tetra.ev_total=%u\ntetra.weak_avg=%u\n", (unsigned)e.total, e.weak_avg);
+	dl_text(t, "tetra.ev_total=%u\ntetra.weak_avg=%u\ntetra.cost_avg=%u\n", (unsigned)e.total, e.weak_avg, e.cost_avg);
 	for (unsigned i = 0; i < e.n; i++) {
 		const tetra_ev_t *v = &e.ev[i];
 
-		dl_text(t, "tetra.ev%u=%u:%c:%u:%u:%d:%u:%u:%d:%d\n", i, (unsigned)v->ms, v->c, v->weak, v->train, v->slip,
-			v->deg, v->quality, v->off_hz, v->rssi);
+		dl_text(t, "tetra.ev%u=%u:%c:%u:%u:%d:%u:%u:%d:%d:%u\n", i, (unsigned)v->ms, v->c, v->weak, v->train, v->slip,
+			v->deg, v->quality, v->off_hz, v->rssi, v->cost);
 	}
 }
 #endif

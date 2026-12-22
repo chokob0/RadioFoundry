@@ -66,8 +66,10 @@ static void note(tetra_rx_t *m, char c, const uint8_t *sure)
 	for (unsigned i = 0; sure && i < 432; i++)
 		weak += sure[i] <= 1u;
 	if (c == '.' || c == 'h') {
-		if (sure)
-			m->weak_avg = (uint8_t)((m->weak_avg * 15u + (weak > 63u ? 63u : weak) * 4u + 8u) / 16u);
+		if (sure && c == '.') {
+			m->weak_avg = (uint16_t)((m->weak_avg * 15u + weak * 4u + 8u) / 16u);
+			m->cost_avg = (uint16_t)((m->cost_avg * 15u + (m->cost > 4000u ? 4000u : m->cost) * 4u + 8u) / 16u);
+		}
 		return;
 	}
 	if (m->quality == 0xFF || m->quality < TETRA_EV_QUALITY)
@@ -75,7 +77,7 @@ static void note(tetra_rx_t *m, char c, const uint8_t *sure)
 	e = &m->ev[m->ev_n++ % TETRA_EV];
 	*e = (tetra_ev_t){ .ms = m->now, .c = c, .weak = (uint8_t)(weak > 255u ? 255u : weak), .slip = m->dl.slip,
 			   .train = (uint8_t)(m->dl.train_err | (m->dl.guess ? 0x80u : 0u)), .deg = tetra_fm_err_deg(&m->fm),
-			   .quality = m->quality, .off_hz = tetra_fm_off_hz(&m->fm), .rssi = m->rssi };
+			   .quality = m->quality, .cost = sure ? m->cost : 0xFFFFu, .off_hz = tetra_fm_off_hz(&m->fm), .rssi = m->rssi };
 }
 
 // The two speech frames of a traffic timeslot. Someone starting or ending to talk brings a few without speech. Before
@@ -97,7 +99,7 @@ static void speak(tetra_rx_t *m, uint8_t um, const uint8_t slot[54], const uint8
 	m->voice_um = um;
 	m->voice_ms = m->now;
 	if (slot) {
-		tetra_speech_decode(slot, stolen, sure, surv, frame, bad);
+		m->cost = tetra_speech_decode(slot, stolen, sure, surv, frame, bad);
 		if (!m->direct && m->dl.slot_ks)
 			tetra_speech_decrypt(frame, stolen, m->dl.slot_ks);
 	} else

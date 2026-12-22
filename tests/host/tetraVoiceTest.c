@@ -175,7 +175,7 @@ static void testChannel(void)
 
 		frames(fr);
 		encode(fr, stolen, slot);
-		tetra_speech_decode(slot, stolen, NULL, surv, got, bad);
+		CHECK(tetra_speech_decode(slot, stolen, NULL, surv, got, bad) == 0, "run %u: no cost as sent", r);
 		CHECK(!bad[1] && bad[0] == stolen, "run %u: bad %d %d", r, bad[0], bad[1]);
 		CHECK(!memcmp(got[1], fr[1], sizeof fr[1]) && (stolen || !memcmp(got[0], fr[0], sizeof fr[0])), "run %u", r);
 		// Noise instead: the CRC says so, but for one in 256 (16 when stolen)
@@ -193,7 +193,7 @@ static void testChannel(void)
 
 		slot[at >> 3] ^= (uint8_t)(0x80u >> (at & 7u));
 	}
-	tetra_speech_decode(slot, false, NULL, surv, got, bad);
+	CHECK(tetra_speech_decode(slot, false, NULL, surv, got, bad) == 10, "10 errors, 10 the cost");
 	CHECK(!bad[0] && !bad[1] && !memcmp(got, fr, sizeof fr), "10 errors corrected");
 	// Encrypted before the channel coding (EN 300 392-7 6.7.1.3, table 6.4): KSS 0 to 273 on the two frames, B1 of the
 	// first one first; 216 to 352 on the second one alone when the first half is stolen

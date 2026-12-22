@@ -77,7 +77,8 @@ typedef struct {
 	tetra_ev_t ev[TETRA_EV];	// oldest first
 	uint8_t n;
 	uint32_t total;			// since the start
-	uint8_t weak_avg;		// in the right ones, x4
+	uint16_t weak_avg;		// in the right ones, x4
+	uint16_t cost_avg;		// ... the speech decoder's path cost, x4
 } radio_tetra_ev_t;
 bool radio_tetra_ev(radio_tetra_ev_t *e);
 

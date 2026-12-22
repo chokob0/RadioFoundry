@@ -38,7 +38,7 @@ static void set(uint8_t *frame, unsigned place, unsigned v)	// place from 1
 // The i-th coded bit in the order they were coded
 static unsigned nth(bool stolen, unsigned i) { return stolen ? 216 + 101 * (i + 1) % 216 : i % 18 * 24 + i / 18; }
 
-void tetra_speech_decode(const uint8_t slot[TETRA_SLOT_BYTES], bool stolen, const uint8_t *sure, uint16_t surv[TETRA_SPEECH_SURV],
+uint16_t tetra_speech_decode(const uint8_t slot[TETRA_SLOT_BYTES], bool stolen, const uint8_t *sure, uint16_t surv[TETRA_SPEECH_SURV],
 			 uint8_t frame[2][TETRA_FRAME_BYTES], bool bad[2])
 {
 	// The mother code's three bits for a register (u_k .. u_k-4, u_k on top): generators 0x1F, 0x1B, 0x15
@@ -109,6 +109,7 @@ void tetra_speech_decode(const uint8_t slot[TETRA_SLOT_BYTES], bool stolen, cons
 			bad[1] = true;
 	}
 	bad[0] = bad[0] || bad[1];
+	return metric[0];
 }
 
 void tetra_speech_decrypt(uint8_t frame[2][TETRA_FRAME_BYTES], bool stolen, const uint8_t ks[TETRA_SLOT_BYTES])

@@ -11,8 +11,9 @@
 #define TETRA_SPEECH_SURV	184		// the workspace: survivors, one word a step
 
 // slot: descrambled. sure: how sure each of its bits is, 0 to 7, or NULL (tetra_code.h). stolen: its first half carried signaling, so only the second frame is there. bad[i]: the frame is
-// missing or its CRC wrong; its bits mean nothing
-void tetra_speech_decode(const uint8_t slot[TETRA_SLOT_BYTES], bool stolen, const uint8_t *sure, uint16_t surv[TETRA_SPEECH_SURV],
+// missing or its CRC wrong; its bits mean nothing. Returns the path's cost: how far the coded bits were from the code
+// (a bit off costs 1 and how sure it was), low when they came as sent even if the CRC is wrong
+uint16_t tetra_speech_decode(const uint8_t slot[TETRA_SLOT_BYTES], bool stolen, const uint8_t *sure, uint16_t surv[TETRA_SPEECH_SURV],
 			 uint8_t frame[2][TETRA_FRAME_BYTES], bool bad[2]);
 // Air interface encryption (EN 300 392-7 table 6.4): the two frames, B1 first, take the timeslot's key stream from its
 // start; only the second one is there when stolen, from bit 216 on

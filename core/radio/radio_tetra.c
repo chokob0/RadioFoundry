@@ -736,6 +736,7 @@ bool radio_tetra_ev(radio_tetra_ev_t *e)
 	for (unsigned i = 0; i < e->n; i++)
 		e->ev[i] = rx->ev[(rx->ev_n - e->n + i) % TETRA_EV];
 	e->weak_avg = rx->weak_avg;
+	e->cost_avg = rx->cost_avg;
 	xSemaphoreGive(lock);
 	return true;
 }

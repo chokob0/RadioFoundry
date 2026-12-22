@@ -22,6 +22,7 @@ typedef struct {
 	uint8_t train;			// errors in its training sequence; 0x80 on: not seen, read where it was due
 	int8_t slip;			// bits off the count where it was found
 	uint8_t deg, quality;		// the tap's phase error; the reception then
+	uint16_t cost;			// the speech decoder's path cost (tetra_speech.h): low, the bits came as the network sent them
 	int16_t off_hz, rssi;
 } tetra_ev_t;
 
@@ -121,7 +122,9 @@ typedef struct {
 	uint32_t voice_ms;
 	tetra_ev_t ev[TETRA_EV];	// the last ones, ev_n of them since the start
 	uint32_t ev_n;
-	uint8_t weak_avg;		// weak in the right ones, averaged, x4
+	uint16_t weak_avg;		// weak in the right ones, averaged, x4
+	uint16_t cost_avg;		// cost in them, x4
+	uint16_t cost;			// the last timeslot's
 	tetra_acelp_t acelp;
 	int16_t pcm[TETRA_PCM_SAMPLES];
 } tetra_rx_t;

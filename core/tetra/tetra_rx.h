@@ -9,6 +9,7 @@
 #include "tetra_dmo.h"
 #include "tetra_follow.h"
 #include "tetra_acelp.h"
+#include "tetra_speech.h"
 
 #define TETRA_TRAIL	40u
 #define TETRA_HEARD_MAX	32
@@ -23,6 +24,8 @@ typedef struct {
 	int8_t slip;			// bits off the count where it was found
 	uint8_t deg, quality;		// the tap's phase error; the reception then
 	uint16_t cost;			// the speech decoder's path cost (tetra_speech.h): low, the bits came as the network sent them
+	uint8_t seg[TETRA_SPEECH_SEGS];	// coded bits off the path in each eighth of the timeslot (tetra_speech_errors)
+	uint8_t sure_wrong;		// ... of them sure ones
 	int16_t off_hz, rssi;
 } tetra_ev_t;
 

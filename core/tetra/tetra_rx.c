@@ -58,7 +58,7 @@ static void trail(tetra_rx_t *m, char c) { m->trail[m->trail_n++ % TETRA_TRAIL] 
 
 // A speech timeslot not right at a fair level, for the debug link: whether the burst was weak (noise), its training
 // sequence off or the count slipped (timing), or neither (a few sure bits wrong: interference)
-static void note(tetra_rx_t *m, char c, const uint8_t *sure)
+static void note(tetra_rx_t *m, char c, const uint8_t *slot, const uint8_t *sure)
 {
 	unsigned weak = 0;
 	tetra_ev_t *e;
@@ -78,6 +78,8 @@ static void note(tetra_rx_t *m, char c, const uint8_t *sure)
 	*e = (tetra_ev_t){ .ms = m->now, .c = c, .weak = (uint8_t)(weak > 255u ? 255u : weak), .slip = m->dl.slip,
 			   .train = (uint8_t)(m->dl.train_err | (m->dl.guess ? 0x80u : 0u)), .deg = tetra_fm_err_deg(&m->fm),
 			   .quality = m->quality, .cost = sure ? m->cost : 0xFFFFu, .off_hz = tetra_fm_off_hz(&m->fm), .rssi = m->rssi };
+	if (slot)
+		tetra_speech_errors(slot, sure, e->seg, &e->sure_wrong);
 }
 
 // The two speech frames of a traffic timeslot. Someone starting or ending to talk brings a few without speech. Before
@@ -107,7 +109,7 @@ static void speak(tetra_rx_t *m, uint8_t um, const uint8_t slot[54], const uint8
 	alone = !stolen && !m->bad_run && m->acelp.good_seen;	// the timeslot before had speech
 	trail(m, !slot ? 'f' : stolen ? (bad[1] ? 'H' : 'h') : bad[0] && bad[1] ? 'x' : bad[0] ? 'a' : bad[1] ? 'b' : '.');
 	if (!m->direct)
-		note(m, m->trail[(m->trail_n - 1) % TETRA_TRAIL], slot ? sure : NULL);
+		note(m, m->trail[(m->trail_n - 1) % TETRA_TRAIL], slot, slot ? sure : NULL);
 	for (unsigned i = 0; i < 2; i++) {
 		m->voice_bad += bad[i];
 		if (bad[i] && !m->acelp.good_seen)

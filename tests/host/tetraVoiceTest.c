@@ -195,6 +195,16 @@ static void testChannel(void)
 	}
 	CHECK(tetra_speech_decode(slot, false, NULL, surv, got, bad) == 10, "10 errors, 10 the cost");
 	CHECK(!bad[0] && !bad[1] && !memcmp(got, fr, sizeof fr), "10 errors corrected");
+	{
+		uint8_t seg[TETRA_SPEECH_SEGS], sw, sure[432];
+		unsigned sum = 0;
+
+		memset(sure, 5, sizeof sure);
+		tetra_speech_errors(slot, sure, seg, &sw);
+		for (unsigned i = 0; i < TETRA_SPEECH_SEGS; i++)
+			sum += seg[i];
+		CHECK(sum == 10 && sw == 10, "the 10 errors found where they came: %u, %u sure", sum, sw);
+	}
 	// Encrypted before the channel coding (EN 300 392-7 6.7.1.3, table 6.4): KSS 0 to 273 on the two frames, B1 of the
 	// first one first; 216 to 352 on the second one alone when the first half is stolen
 	for (unsigned r = 0; r < 20; r++) {

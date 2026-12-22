@@ -664,7 +664,8 @@ static void __attribute__((noinline)) tetra_roam_section(dl_text_t *t)
 		r.slots[2], r.slots[3], r.failing, (unsigned)r.group, (unsigned)r.talker);
 }
 
-// Speech timeslots not right at a fair level: ms:char:weak:train:slip:deg:quality:off_hz:rssi:cost, oldest first
+// Speech timeslots not right at a fair level, oldest first: ms:char:weak:train:slip:deg:quality:off_hz:rssi:cost:sure
+// wrong:the coded bits off the path in each eighth of the timeslot
 static void __attribute__((noinline)) tetra_ev_section(dl_text_t *t)
 {
 	radio_tetra_ev_t e;
@@ -675,8 +676,9 @@ static void __attribute__((noinline)) tetra_ev_section(dl_text_t *t)
 	for (unsigned i = 0; i < e.n; i++) {
 		const tetra_ev_t *v = &e.ev[i];
 
-		dl_text(t, "tetra.ev%u=%u:%c:%u:%u:%d:%u:%u:%d:%d:%u\n", i, (unsigned)v->ms, v->c, v->weak, v->train, v->slip,
-			v->deg, v->quality, v->off_hz, v->rssi, v->cost);
+		dl_text(t, "tetra.ev%u=%u:%c:%u:%u:%d:%u:%u:%d:%d:%u:%u:%u/%u/%u/%u/%u/%u/%u/%u\n", i, (unsigned)v->ms, v->c, v->weak,
+			v->train, v->slip, v->deg, v->quality, v->off_hz, v->rssi, v->cost, v->sure_wrong, v->seg[0], v->seg[1],
+			v->seg[2], v->seg[3], v->seg[4], v->seg[5], v->seg[6], v->seg[7]);
 	}
 }
 #endif

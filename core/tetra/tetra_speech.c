@@ -35,6 +35,10 @@ static void set(uint8_t *frame, unsigned place, unsigned v)	// place from 1
 		frame[(place - 1) >> 3] |= (uint8_t)(0x80u >> ((place - 1) & 7u));
 }
 
+// The path the last decode took (its input bits, one a step), for tetra_speech_errors
+static uint8_t path[(TETRA_SPEECH_SURV + 7) / 8];
+static bool path_stolen;
+
 // The i-th coded bit in the order they were coded
 static unsigned nth(bool stolen, unsigned i) { return stolen ? 216 + 101 * (i + 1) % 216 : i % 18 * 24 + i / 18; }
 
@@ -89,6 +93,7 @@ uint16_t tetra_speech_decode(const uint8_t slot[TETRA_SLOT_BYTES], bool stolen, 
 		unsigned bit = st >> 3;
 
 		st = ((st << 1) & 0xEu) | ((surv[k] >> st) & 1u);
+		path[k >> 3] = (uint8_t)((path[k >> 3] & ~(0x80u >> (k & 7u))) | bit << (7u - (k & 7u)));
 		if (k < n1) {
 			set(f + (k % frames) * TETRA_FRAME_BYTES, class1[k / frames], bit);
 		} else if (k < n1 + n2) {
@@ -100,6 +105,7 @@ uint16_t tetra_speech_decode(const uint8_t slot[TETRA_SLOT_BYTES], bool stolen, 
 			sum |= bit << (k - n1 - n2);
 		}
 	}
+	path_stolen = stolen;
 	bad[0] = stolen;
 	bad[1] = false;
 	for (unsigned j = 0; j < ncrc; j++) {
@@ -110,6 +116,32 @@ uint16_t tetra_speech_decode(const uint8_t slot[TETRA_SLOT_BYTES], bool stolen, 
 	}
 	bad[0] = bad[0] || bad[1];
 	return metric[0];
+}
+
+void tetra_speech_errors(const uint8_t slot[TETRA_SLOT_BYTES], const uint8_t *sure, uint8_t seg[TETRA_SPEECH_SEGS],
+			 uint8_t *sure_wrong)
+{
+	static const uint8_t gen[3] = { 0x1F, 0x1B, 0x15 };
+	const bool stolen = path_stolen;
+	const unsigned frames = stolen ? 1 : 2, n1 = 56 * frames, n2 = 30 * frames, steps = n1 + n2 + (stolen ? 4u : 8u) + 4u;
+	unsigned at = 51 * frames, reg = 0, sw = 0;
+
+	memset(seg, 0, TETRA_SPEECH_SEGS);
+	for (unsigned k = 0; k < steps; k++) {
+		unsigned p = k < n1 ? k & 7u : (k - n1) & 7u;
+		unsigned bits = k < n1 ? ((p & 1u) ? 1u : 2u) : (p == 0 || (p == 4 && !stolen) ? 3u : 2u);
+
+		reg = (unsigned)tetra_get(path, k) << 4 | reg >> 1;
+		for (unsigned j = 0; j < bits; j++) {
+			unsigned i = nth(stolen, at++), s = i * TETRA_SPEECH_SEGS / 432u;
+
+			if (tetra_get(slot, i) == parity(reg & gen[j]))
+				continue;
+			seg[s] = (uint8_t)(seg[s] + (seg[s] < 0xFF));
+			sw += sure && sure[i] >= 4u;
+		}
+	}
+	*sure_wrong = (uint8_t)(sw > 0xFF ? 0xFF : sw);
 }
 
 void tetra_speech_decrypt(uint8_t frame[2][TETRA_FRAME_BYTES], bool stolen, const uint8_t ks[TETRA_SLOT_BYTES])

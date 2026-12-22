@@ -16,6 +16,9 @@
 #define NEAR_BITS	8u
 #define MISSED_MAX	4u			// training sequences not seen in a row before the cadence is given up (8: a bit
 					// fewer blocks in noise, 2: fewer speech frames read)
+#define COAST_MAX	72u			// past MISSED_MAX the count goes on this long (a multiframe, 1 s): a training
+					// sequence on it keeps the time, one off it gives it up
+#define COAST_BITS	16u			// how far off the count a burst still is on it
 #define BSCH_EVERY	64u			// with the time known, one sync burst in this many is read again
 
 enum { BURST_NONE, BURST_FULL, BURST_HALVES, BURST_SYNC };
@@ -690,12 +693,22 @@ static void rx_bit(tetra_dl_t *m, unsigned bit, unsigned sure)
 		end = N_END;
 	}
 	if (type != BURST_NONE) {
+		// Bursts lost for a while: the time counted on holds if this one falls on the count (the one counted last, seen
+		// late, or the next); off it, past MISSED_MAX, the count went astray (samples lost) and the time is given up
+		int32_t d = (int32_t)(m->since - end), off = d >= (int32_t)(BURST_BITS / 2) ? d - (int32_t)BURST_BITS : d;
+		bool near = off <= (int32_t)COAST_BITS && off >= -(int32_t)COAST_BITS, same = m->missed && near && d == off;
+
+		if (m->missed > MISSED_MAX && !near) {
+			m->time_ok = false;
+			memset(m->slot, 0xFF, sizeof m->slot);
+		}
 		m->guess = false;
 		m->synced = true;
 		m->missed = 0;
 		m->since = end;
 		m->bursts++;
-		next_slot(m);
+		if (!same)
+			next_slot(m);
 		m->pending = m->w - end;
 		m->pend_type = type;
 		m->have_pend = true;
@@ -706,11 +719,11 @@ static void rx_bit(tetra_dl_t *m, unsigned bit, unsigned sure)
 	} else if (m->synced && m->since > BURST_BITS + N_END + 2) {
 		m->since -= BURST_BITS;		// not seen: the cadence holds for a few
 		next_slot(m);
-		if (++m->missed > MISSED_MAX) {
+		if (++m->missed > COAST_MAX) {
 			m->synced = false;
 			m->time_ok = false;
 			memset(m->slot, 0xFF, sizeof m->slot);
-		} else if (m->time_ok && !m->have_pend) {
+		} else if (m->missed <= MISSED_MAX && m->time_ok && !m->have_pend) {
 			// Read anyway: errors in the training sequence leave the rest to the codes. The speech's and the blocks'
 			// CRCs say whether it was one, and a timeslot of the call that isn't comes out filled as before
 			m->guess = true;

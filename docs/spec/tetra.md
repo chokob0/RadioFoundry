@@ -177,6 +177,11 @@ the burst is read where the cadence puts it, the CRCs saying whether it was one,
 count against the reception. Measured on a recorded cell with noise added, through the model of the wide tap: at 8 dB,
 59 good speech frames instead of 43, as many blocks; at 10 dB and above the same.
 
+Past 4 the count goes on for a multiframe (72 timeslots, 1 s), the call's timeslots filled in as they come. A training
+sequence found again within 16 bits of it keeps the time; one further off gives it up until a sync burst. Before, the
+time went with the fifth burst lost: no timeslot was filled in after it and the call's were known again only at a sync
+burst, up to a second later, a hole in the speech that ran the queue to the speaker dry.
+
 ## Voice
 
 The decoder is mbelib-neo's (GPL-2.0-or-later), made smaller. It needs two codebooks (8960 bytes: line spectral pairs

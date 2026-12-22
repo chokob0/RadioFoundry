@@ -3,7 +3,6 @@
 // an FM discriminator's 32 kHz samples and received back; then the parser gets blocks of noise with a right CRC
 #include <math.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include "tetra/tetra_code.h"
 #include "tetra/tetra_dl.h"
@@ -299,6 +298,39 @@ static void testUnseen(void)
 	for (unsigned i = 0; i < ntx / 2; i++)
 		tetra_dl_rx(&dl, (uint8_t)(tx[2 * i] * 2 + tx[2 * i + 1]));
 	CHECK(dl.traffic >= 39 && !dl.crc_bad && dl.time_ok, "%u traffic slots, %u bad blocks", dl.traffic, dl.crc_bad);
+}
+
+// Bursts lost past MISSED_MAX: the count goes on, and a burst on it keeps the time; one off it (samples lost) gives
+// it up until a sync burst. Noise passes for a burst now and then where one is due, which keeps the count going
+static void coast(unsigned shift, unsigned lost, bool keeps)
+{
+	static tetra_dl_t dl;
+	unsigned n = 1;
+
+	tetra_dl_init(&dl, NULL, NULL);
+	ntx = 0;
+	sync_burst(1, 1, 1);
+	for (; n < 8; n++)
+		normal_burst(NULL, NULL, NULL, 1u << 12 | MARKER << 6);
+	for (unsigned k = 0; k < lost * 510 + shift; k++, n += (k % 510) == 0)
+		tx[ntx++] = rnd() & 1u;
+	for (unsigned k = 0; k < 8; k++, n++)
+		normal_burst(NULL, NULL, NULL, 1u << 12 | MARKER << 6);
+	for (unsigned i = 0; i < ntx / 2; i++)
+		tetra_dl_rx(&dl, (uint8_t)(tx[2 * i] * 2 + tx[2 * i + 1]));
+	if (keeps)
+		CHECK(dl.time_ok && dl.fn == 1 + (n - 1) / 4 % 18 && dl.tn == 1 + (n - 1) % 4, "%u lost, %u bits off: slot %u/%u after %u",
+		      lost, shift, dl.fn, dl.tn, n);
+	else
+		CHECK(!dl.time_ok, "%u lost, %u bits off: the time is given up", lost, shift);
+}
+
+static void testCoast(void)
+{
+	coast(0, 12, true);
+	coast(2, 30, true);
+	coast(200, 12, false);
+	coast(1, 80, true);
 }
 
 // Speech that looks like a training sequence, whole or a bit off: no burst, and the count of slots goes on
@@ -646,6 +678,7 @@ int main(void)
 	testLookalikes();
 	testSure();
 	testUnseen();
+	testCoast();
 	testFill();
 	testEncrypted();
 	testFragments();

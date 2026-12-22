@@ -82,7 +82,8 @@ static void next(tetra_scan_t *s, tetra_rx_t *m, uint32_t now)
 	while (!s->listing && s->known_at < TETRA_SCAN_KNOWN) {
 		uint32_t hz = s->known[s->known_at++];
 
-		if (hz) {
+		// A cell of another band (one used before the band was changed) is not this search's
+		if (hz && (!s->lo || (hz >= s->lo && hz <= s->hi))) {
 			try_on(s, m, hz, now);
 			return;
 		}

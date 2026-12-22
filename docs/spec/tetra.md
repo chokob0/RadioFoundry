@@ -157,7 +157,7 @@ repeater), about 200 traffic timeslots each, on a computer:
 
 | Search | Does |
 |---|---|
-| A network | The six cells used last, then the band: every channel's level, then the ones 8 dB over the floor, the strongest first. It stays on the first that says who it is; from there the follower roams as the cell says (above). Automatic (the default): when TETRA opens, and again when the cell is lost |
+| A network | The six cells used last that lie in the band (a cell of a band used before is not tried), then the band: every channel's level, then the ones 8 dB over the floor, the strongest first. It stays on the first that says who it is; from there the follower roams as the cell says (above). Automatic (the default): when TETRA opens, and again when the cell is lost |
 | The list | The same, the whole band, keeping each cell found: network, carrier, level |
 | Direct mode | Memories or the band, round and round. It holds on a direct mode burst until 4 s after the last; networks' carriers are left out. Up and Down go on |
 

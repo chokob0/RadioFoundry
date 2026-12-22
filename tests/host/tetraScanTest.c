@@ -128,6 +128,16 @@ static void test_search(void)
 	run(60000, TETRA_SCAN_LEVELS);
 	CHECK(s.phase == TETRA_SCAN_LEVELS, "lost: looks again");
 	on = true;
+	// The band changed: a cell known from the old one is not tried (a user moved from 380-390 MHz to 420 MHz)
+	memset(&s, 0, sizeof s);
+	s.known[0] = 392100000;
+	tetra_scan_set_band(&s, 390000000, 391000000);
+	s.again = true;
+	tetra_scan_search(&s, &m, now);
+	CHECK(s.phase == TETRA_SCAN_LEVELS && tuned != 392100000, "another band: not its known cell: %u %u", s.phase, tuned);
+	run(60000, TETRA_SCAN_OFF);
+	run(12000, -1);
+	CHECK(tuned == 390725000 && s.known[0] == 390725000 && s.known[1] == 392100000, "this band's cell: %u", tuned);
 	memset(&s, 0, sizeof s);
 	tetra_scan_search(&s, &m, now);
 	CHECK(s.phase == TETRA_SCAN_OFF, "no band, none known");

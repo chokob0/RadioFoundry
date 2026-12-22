@@ -252,6 +252,9 @@ static void testLost(void)
 	tetra_follow_start(&f, HZ(A2), now);
 	run(20000);
 	CHECK(f.state == TETRA_CAMPED && f.cell_hz == HZ(A2), "the main one can't be heard: stays");
+	level[A] = -80;
+	run(70000);
+	CHECK(f.state == TETRA_CAMPED && f.cell_hz == HZ(A), "back on the main one when it can be heard again");
 }
 
 static void setup(uint32_t ssi, uint8_t service, uint32_t party)	// an announcement, no channel yet

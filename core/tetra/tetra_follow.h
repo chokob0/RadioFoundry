@@ -52,7 +52,7 @@ typedef struct {
 
 	// Private from here on
 	uint32_t now, since, alive, left_ssi, left_ms, scan_ms, win_ms, burst_ms, bursts, good, bad;
-	uint32_t bad_main;		// a main carrier that didn't answer
+	uint32_t bad_main, bad_main_ms;	// a main carrier that didn't answer, and when: tried again a minute later
 	uint32_t cand[TETRA_NB_MAX + 1];
 	int16_t cand_dbm[TETRA_NB_MAX];
 	int16_t cell_dbm;

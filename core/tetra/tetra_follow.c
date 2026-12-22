@@ -19,6 +19,7 @@
 #define SCAN_WEAK_MS	20000u		// between two measurements: weak, poor, and in a good cell
 #define SCAN_POOR_MS	10000u
 #define SCAN_GOOD_MS	180000u
+#define MAIN_RETRY_MS	60000u		// on another carrier of the cell, its main one (the calls are announced there) tried again
 #define HANG_MS		10000u		// a call heard is still on this long after its last turn: no measurement in its pauses
 #define FAILING_MIN	3u		// during a call the neighbors are measured only when the cell is being lost: windows
 					// in a row with 70 % of the blocks bad or none
@@ -346,12 +347,14 @@ static void camped(tetra_follow_t *f, int16_t rssi)
 		return;
 	}
 	// On one of the cell's other carriers: the calls are announced on the main one
-	if (d->sysinfo && d->main_hz && !same_hz(d->main_hz, f->hz) && d->main_hz != f->bad_main && !busy) {
+	if (d->sysinfo && d->main_hz && !same_hz(d->main_hz, f->hz) && !busy &&
+	    (d->main_hz != f->bad_main || f->now - f->bad_main_ms > MAIN_RETRY_MS)) {
 		f->cand[0] = d->main_hz;
 		f->cand[1] = f->hz;
 		f->cand_n = 2;
 		f->cand_at = 0;
 		f->bad_main = d->main_hz;	// cleared when it answers
+		f->bad_main_ms = f->now;
 		go(f, d->main_hz, TETRA_TRYING, false);
 		return;
 	}

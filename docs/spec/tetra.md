@@ -136,6 +136,8 @@ repeater), about 200 traffic timeslots each, on a computer:
   cell by the network's own hysteresis, or 6 dB when the network sends none.
 - **On another carrier of the cell** (a search can end on one: it sends the cell's SYSINFO but no call is announced
   there): to the main carrier, out of a call; one that didn't answer is tried again every minute.
+- **Measurements that find nothing better** double the wait, up to 3 minutes; the cell 10 dB weaker than at the
+  last one starts it again. Indoors a weak cell was measured every 10 s, deaf a moment each time.
 - **Cell lost** for 6 s: the neighbors in turn, then the last cell, then `TETRA_LOST`: the owner searches the band.
 
 ## Searching
@@ -166,6 +168,13 @@ receive only, never a scan stop nor a dual watch channel. A network channel does
 carrier and moves to a neighbor cell as the tool does. The filter, the marked groups and private calls are the tool's.
 Tools > TETRA on such a channel shows the channel's receiver; when it closes the channel is tuned again as stored. The
 tool's own mode and frequencies are kept apart meanwhile and are what is saved.
+
+## Bursts not seen
+
+The downlink sends a burst every timeslot. A training sequence lost in noise doesn't stop the count: up to 4 in a row,
+the burst is read where the cadence puts it, the CRCs saying whether it was one, and such a burst's bad block doesn't
+count against the reception. Measured on a recorded cell with noise added, through the model of the wide tap: at 8 dB,
+59 good speech frames instead of 43, as many blocks; at 10 dB and above the same.
 
 ## Voice
 

@@ -14,6 +14,8 @@
 #define Y_END		252u			// bits from a burst's start to the end of its training sequence
 #define N_END		266u
 #define NEAR_BITS	8u
+#define MISSED_MAX	4u			// training sequences not seen in a row before the cadence is given up (8: a bit
+					// fewer blocks in noise, 2: fewer speech frames read)
 #define BSCH_EVERY	64u			// with the time known, one sync burst in this many is read again
 
 enum { BURST_NONE, BURST_FULL, BURST_HALVES, BURST_SYNC };
@@ -490,7 +492,8 @@ static void block(tetra_dl_t *m, uint32_t a, uint32_t b, unsigned n, unsigned ks
 		m->sure[i] = hist_sure(m, at);
 	}
 	if (!tetra_decode(c, m->sure, n, m->surv, m->bits)) {
-		m->crc_bad++;
+		if (!m->guess)
+			m->crc_bad++;		// a guessed burst's is no measure of the reception
 		return;
 	}
 	m->crc_good++;
@@ -671,6 +674,10 @@ static void rx_bit(tetra_dl_t *m, unsigned bit, unsigned sure)
 	// then, and a burst too many costs the next blocks and puts the slot count out
 	at_y = m->synced && m->since == BURST_BITS + Y_END;
 	at_n = m->synced && m->since == BURST_BITS + N_END;
+	if (at_n) {
+		m->at_en = (uint8_t)en;
+		m->at_ep = (uint8_t)ep;
+	}
 	open = !m->synced || m->missed || m->since >= BURST_BITS + Y_END - NEAR_BITS;
 	if (open && ey <= (at_y ? 9u : 2u)) {
 		type = BURST_SYNC;
@@ -683,6 +690,7 @@ static void rx_bit(tetra_dl_t *m, unsigned bit, unsigned sure)
 		end = N_END;
 	}
 	if (type != BURST_NONE) {
+		m->guess = false;
 		m->synced = true;
 		m->missed = 0;
 		m->since = end;
@@ -698,10 +706,21 @@ static void rx_bit(tetra_dl_t *m, unsigned bit, unsigned sure)
 	} else if (m->synced && m->since > BURST_BITS + N_END + 2) {
 		m->since -= BURST_BITS;		// not seen: the cadence holds for a few
 		next_slot(m);
-		if (++m->missed > 2) {
+		if (++m->missed > MISSED_MAX) {
 			m->synced = false;
 			m->time_ok = false;
 			memset(m->slot, 0xFF, sizeof m->slot);
+		} else if (m->time_ok && !m->have_pend) {
+			// Read anyway: errors in the training sequence leave the rest to the codes. The speech's and the blocks'
+			// CRCs say whether it was one, and a timeslot of the call that isn't comes out filled as before
+			m->guess = true;
+			m->pending = m->w - m->since;
+			m->pend_type = m->at_en <= m->at_ep ? BURST_FULL : BURST_HALVES;
+			m->have_pend = true;
+			m->pend_tn = m->tn;
+			m->pend_fn = m->fn;
+			m->pend_mn = m->mn;
+			m->pend_hn = m->hn;
 		} else {
 			fill(m, m->tn, m->fn);
 		}

@@ -89,6 +89,8 @@ typedef struct {
 	uint8_t pend_type, pend_tn, pend_fn, pend_mn, missed, sb_count;
 	uint16_t pend_hn;
 	bool synced, have_pend, second_stolen, frag_on;
+	bool guess;			// the pending burst's training sequence wasn't seen: read where the cadence puts it
+	uint8_t at_en, at_ep;		// errors in the two training sequences where the last one was due
 	uint8_t ks_state;		// the pending timeslot's key stream: 0 not made, 1 ks_len bytes of it made, 2 can't be
 	uint8_t ks_len;
 	uint16_t ks_base;		// the block's first in it: 216 a second half slot

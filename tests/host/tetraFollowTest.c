@@ -197,6 +197,22 @@ static void testRoam(void)
 	dl.resel = 0x0004;
 	run(25000);
 	CHECK(f.cell_hz == HZ(B), "8 dB");
+	// Weak and poor, the neighbors weaker still: measured ever less often
+	start();
+	level[A] = -95;
+	level[B] = -100;
+	bad_share = 40;
+	{
+		uint16_t m0 = f.measures;
+
+		run(600000);
+		CHECK(f.cell_hz == HZ(A) && f.measures - m0 >= 5 && f.measures - m0 <= 9,
+		      "%u measurements in 10 minutes, none useful", f.measures - m0);
+		level[A] = -110;		// much weaker now: at once again
+		m0 = f.measures;
+		run(25000);
+		CHECK(f.measures > m0, "the cell fell: measured again");
+	}
 	// A call in a cell that still decodes isn't interrupted
 	start();
 	level[B] = -60;

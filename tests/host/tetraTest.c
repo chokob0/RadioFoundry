@@ -281,6 +281,26 @@ static void testSure(void)
 	CHECK(dl.traffic >= 39 && !dl.crc_bad, "%u traffic slots, %u bad blocks", dl.traffic, dl.crc_bad);
 }
 
+// A training sequence lost in noise: the burst is read where the cadence puts it, its speech and blocks whole
+static void testUnseen(void)
+{
+	static tetra_dl_t dl;
+
+	tetra_dl_init(&dl, NULL, NULL);
+	ntx = 0;
+	sync_burst(1, 1, 1);
+	for (unsigned k = 0; k < 40; k++) {
+		uint8_t *b = tx + ntx;
+
+		normal_burst(NULL, NULL, NULL, 1u << 12 | MARKER << 6);
+		for (unsigned i = 0; k > 2 && k % 4u == 0 && i < 22; i++)
+			b[244 + i] = rnd() & 1u;	// noise in its place
+	}
+	for (unsigned i = 0; i < ntx / 2; i++)
+		tetra_dl_rx(&dl, (uint8_t)(tx[2 * i] * 2 + tx[2 * i + 1]));
+	CHECK(dl.traffic >= 39 && !dl.crc_bad && dl.time_ok, "%u traffic slots, %u bad blocks", dl.traffic, dl.crc_bad);
+}
+
 // Speech that looks like a training sequence, whole or a bit off: no burst, and the count of slots goes on
 static void testLookalikes(void)
 {
@@ -362,7 +382,8 @@ static void testFill(void)
 		tetra_dl_rx(&dl, (uint8_t)(tx[2 * i] * 2 + tx[2 * i + 1]));
 	CHECK(!speech.wrong && speech.got + speech.filled == due, "%u timeslots, %u with speech, %u filled, %u another's", due,
 	      speech.got, speech.filled, speech.wrong);
-	CHECK(speech.filled == dl.filled && speech.filled >= lost && speech.filled <= due / 4 + 1, "%u filled", speech.filled);
+	// A burst not seen is read where the cadence puts it: its speech comes out unless the noise took it too
+	CHECK(speech.filled == dl.filled && speech.filled <= lost && lost > 0, "%u filled of %u not seen", speech.filled, lost);
 	CHECK(dl.time_ok, "in step");
 }
 
@@ -624,6 +645,7 @@ int main(void)
 	testNoiseBlocks();
 	testLookalikes();
 	testSure();
+	testUnseen();
 	testFill();
 	testEncrypted();
 	testFragments();

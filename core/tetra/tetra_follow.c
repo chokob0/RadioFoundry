@@ -19,6 +19,9 @@
 #define SCAN_WEAK_MS	20000u		// between two measurements: weak, poor, and in a good cell
 #define SCAN_POOR_MS	10000u
 #define SCAN_GOOD_MS	180000u
+#define FUTILE_MAX	4u		// 10 or 20 s doubled up to this many times, never past SCAN_GOOD_MS: a weak cell with
+					// no better one around was measured every 10 s, deaf a moment each time
+#define FUTILE_DB	10		// the cell this much weaker (indoors it swings 15 dB within a call) than at the last measurement: the wait starts again
 #define MAIN_RETRY_MS	60000u		// on another carrier of the cell, its main one (the calls are announced there) tried again
 #define HANG_MS		10000u		// a call heard is still on this long after its last turn: no measurement in its pauses
 #define FAILING_MIN	5u		// during a call the neighbors are measured only when the cell is being lost: windows
@@ -62,6 +65,7 @@ void tetra_follow_stop(tetra_follow_t *f)
 
 void tetra_follow_start(tetra_follow_t *f, uint32_t hz, uint32_t now_ms)
 {
+	f->futile = 0;
 	f->now = f->scan_ms = now_ms;
 	f->cell_hz = hz;
 	f->bad_main = f->left_ssi = 0;
@@ -320,9 +324,12 @@ static void measured(tetra_follow_t *f)
 		f->meas_dbm[i] = f->cand_dbm[i];
 	}
 	if (f->cand_dbm[best] < f->cell_dbm + (int)db) {
+		if (f->futile < FUTILE_MAX)
+			f->futile++;
 		go(f, f->cell_hz, TETRA_CAMPED, true);
 		return;
 	}
+	f->futile = 0;
 	f->moves++;
 	to = f->cand[best];
 	f->cand[0] = to;
@@ -374,7 +381,10 @@ static void camped(tetra_follow_t *f, int16_t rssi)
 	}
 	if (!f->roam || !d->nb_n || (busy && f->failing < FAILING_MIN))
 		return;
-	if (quiet > SCAN_GOOD_MS || (f->weak >= WEAK_MIN && quiet > (f->poor ? SCAN_POOR_MS : SCAN_WEAK_MS))) {
+	if (f->futile && rssi < f->meas_cell_dbm - FUTILE_DB)
+		f->futile = 0;			// weaker than when it was measured: things changed
+	if (quiet > SCAN_GOOD_MS ||
+	    (f->weak >= WEAK_MIN && quiet > ((f->poor ? SCAN_POOR_MS : SCAN_WEAK_MS) << f->futile))) {
 		uint8_t weak = f->weak;
 
 		f->scan_ms = f->now;

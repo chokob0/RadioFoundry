@@ -970,9 +970,20 @@ static void rx_sleep(bool sleep)
 // The debug link's CHIP_REG (board.chip_reg, hardware-dm32.md 8.1): chip 0 is the FD6818, page 0 only, registers
 // 0x00-0x7F (bit 7 of the address is the read flag). Straight on the bus: the driver's copies of the state and bandwidth
 // words don't follow a write, and its next set-up overwrites it. A frame is atomic (rfbus.h), so the radio task's
-// frames and this one don't mix
+// frames and this one don't mix. Chip 1 is the HR_C7000 modem's register block: page and register the offset's high
+// and low byte, a word's (modem-hrc7000.md), up to 0xFFC; its next set-up overwrites a write too
 bool dm32_chip_reg(uint8_t chip, uint8_t page, uint8_t reg, uint32_t *val, bool write)
 {
+	if (chip == 1) {
+		uint32_t off = (uint32_t)page << 8 | reg;
+
+		if (page > 0x0Fu || (reg & 3u) || modem.regs == NULL)
+			return false;
+		if (write)
+			hrc7000_wr(&modem, off, *val);
+		*val = hrc7000_rd(&modem, off);
+		return true;
+	}
 	if (chip != 0 || page != 0 || reg > 0x7Fu || (write && *val > 0xFFFFu) || fd.bus == NULL) {
 		return false;	// fd.bus: not attached yet (radio init)
 	}

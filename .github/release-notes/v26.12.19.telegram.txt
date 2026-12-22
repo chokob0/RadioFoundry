@@ -1,0 +1,5 @@
+DM-32UV TETRA: más vecinas, búsqueda fuera de los 25 kHz y cambio de célula más rápido en llamada
+DM-32UV: fuera de banda corregido a 480-584 y 761-880 MHz (915-921 no se oye)
+DM-32UV: más sensibilidad desde 761 MHz y sin zumbido en FM con subtono
+DMR a 25 kHz ya recibe; radios que no guardaban ajustes por flash protegida
+P25/NXDN/YSF/M17/D-STAR: si no arranca, lo reintenta cada segundo

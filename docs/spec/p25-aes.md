@@ -94,7 +94,12 @@ factory reset or a settings restore made with the radio off.
 
 Checked on a PC: 540 speech frames encrypted by this transmit path and modulated. DSD-FME with the key gives back 516
 of them exactly, and 518 of the same speech sent in the clear (the rest differ by 1 to 3 bits); with another key, none.
-Not yet tried on air. The pull request was, with a Kenwood NX-5200.
+
+On air with an MD-UV380 (full image, 433.450 MHz, 50 mW) and a HackRF: two calls recorded, each with its own first MI.
+Ours decodes 207 voice frames of each without bit errors; DSD-FME with the key gives 205 of the same 207 of the first,
+with another key none. The recording played back to the radio is heard as an encrypted call with the key. With the key
+gone PTT is refused (`aes_key`) and nothing goes out. Not tried against a radio of another make; the pull request was,
+with a Kenwood NX-5200.
 
 ## 5. Tests
 

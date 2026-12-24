@@ -39,6 +39,9 @@ function tgRange(c, problem) {
 
 // --- Conventional channel (2) ---
 
+// The block with what the channel transmits with after the NACs (2.4): ALGID, key ID, flags. RadioFoundry's layout
+const CONV_ENC_LEN = 9;
+
 export function decodeConv(b) {
 	const sq = u8(b, 0) & 3;
 	let rx = nacField(u16(b, 1), NAC_DEFAULT);
@@ -46,14 +49,25 @@ export function decodeConv(b) {
 	const txDflt = rx === NAC_ANY ? NAC_DEFAULT : rx;
 	let tx = nacField(u16(b, 3), txDflt);
 	if (tx === NAC_ANY || tx === NAC_REPEAT_ANY) tx = txDflt;
-	return { squelch: sq === 1 ? 1 : 0, rxNac: rx, txNac: tx };
+	return {
+		squelch: sq === 1 ? 1 : 0, rxNac: rx, txNac: tx,
+		...(b?.length >= CONV_ENC_LEN && u8(b, 5) === P25_AES_ALG ? { txKeyId: u16(b, 6) } : {}),
+	};
 }
 
+// Another algorithm's fields (no key of it here) stay as stored: the radio refuses PTT there. AES made clear is
+// written clear
 export function encodeConv(p, prev = null) {
-	const v = grow(prev, 5);
+	const v = grow(prev, p.txKeyId != null ? CONV_ENC_LEN : 5);
 	v[0] = (v[0] & ~3) | (p.squelch === 1 ? 1 : 0);
 	put16(v, 1, nacOut(p.rxNac, NAC_DEFAULT));
 	put16(v, 3, nacOut(p.txNac, p.rxNac === NAC_ANY ? NAC_DEFAULT : p.rxNac));
+	if (p.txKeyId != null) {
+		v[5] = P25_AES_ALG;
+		put16(v, 6, p.txKeyId);
+	} else if (v.length >= CONV_ENC_LEN && v[5] === P25_AES_ALG) {
+		v.fill(0, 5, CONV_ENC_LEN);
+	}
 	return v;
 }
 
@@ -94,7 +108,7 @@ export const p25Traffic = {
 	},
 };
 
-// System type 2: a conventional system, only to hold the keys its channels decrypt with
+// System type 2: a conventional system, only to hold the keys its channels decrypt and transmit with
 export const p25ConvSystem = {
 	id: 2,
 	feature: "P25_AES",
@@ -119,6 +133,13 @@ export const p25Kind = {
 	// a system of type 2 only for its AES-256 keys: encrypted calls with one of them play
 	systemType: 2,
 	optionalSystem: true,
+	systemKeysOnly: true,
+	txKeyOptions(c) {
+		return (c.system?.trafficKeys ?? []).map(({ id }) => id).sort((a, b) => a - b);
+	},
+	txKeyHelp: "editor.p25.tx_key_help",
+	// in the params only when set: the AES-256 key the channel transmits with
+	optionalParams: ["txKeyId"],
 	contacts: true,
 	ownFreqs: true,
 	defaultTx: true,
@@ -133,8 +154,11 @@ export const p25Kind = {
 		{ ...nacFieldDef("rxNac", "editor.p25.rx_nac"), blank: NAC_DEFAULT, help: "editor.p25.nac_any" },
 		{ ...nacFieldDef("txNac", "editor.p25.tx_nac"), blank: (p) => (p.rxNac === NAC_ANY ? NAC_DEFAULT : p.rxNac) },
 	],
+	// a transmit key picked: the channel transmits encrypted (Clear: not)
+	encryptsTx: (c, p) => p?.txKeyId != null,
 	validate(c, p, problem) {
 		tgRange(c, problem);
+		if (p?.txKeyId != null && !this.txKeyOptions(c).includes(p.txKeyId)) problem.err("txKeyId", "p25_missing_tx_key");
 		if (p.rxNac === NAC_REPEAT_ANY) problem.err("rxNac", "p25_nac_repeat");
 		if (p.txNac === NAC_ANY || p.txNac === NAC_REPEAT_ANY) problem.err("txNac", "p25_nac_any_tx");
 	},

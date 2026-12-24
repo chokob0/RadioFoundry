@@ -447,8 +447,9 @@ export function removeModes(m, table, gone) {
 // don't allow messages encoded to obscure their meaning on amateur frequencies. Nothing is blocked
 export const AMATEUR_HZ = [[144000000, 148000000], [222000000, 225000000], [420000000, 450000000]];
 export const amateurFreq = (hz) => AMATEUR_HZ.some(([lo, hi]) => hz >= lo && hz <= hi);
-// A channel of a kind may transmit: its tag allows it and its system, when it has one, does too
-const kindTx = (c) => !!c.tagTx && !(c.system && typeof c.system === "object" && c.system.tx === false);
+// A channel of a kind may transmit: its tag allows it and its system, when it has one, does too (but where the system
+// only holds keys: the radio doesn't read its transmit flag there)
+const kindTx = (c) => !!c.tagTx && !(!kindRow(c.kind)?.module.systemKeysOnly && c.system && typeof c.system === "object" && c.system.tx === false);
 
 // Problems of the modes, in validate()'s terms. features: the connected radio's (null: none)
 export function validateModes(m, err, warn, { features = null, baseNames } = {}) {

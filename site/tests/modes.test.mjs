@@ -696,6 +696,33 @@ test("NXDN: traffic keys round-trip, resolve per system, and preserve opaque rec
 	assert.equal(countSecrets(encode(decoded).bytes), 0);
 });
 
+test("P25: a transmit key round-trips, clears, and another algorithm's fields are kept", () => {
+	const m = empty();
+	const system = newSystem(m, 2, "P25 keys");
+	system.trafficKeys = [{ id: 0x1234, key: "11".repeat(32) }];
+	m.systems.push(system);
+	const c = newChannel({ name: "Enc", rxHz: 461462500, txHz: 461462500, contact: null });
+	m.channels.push(c);
+	setKind(m, c, 2);
+	c.system = system;
+	c.params.txKeyId = 0x1234;
+	numberAll(m);
+	const mod = KINDS.find((k) => k.id === 2).module;
+	assert.equal(hexOf(mod.encode(c.params)), "000000000084341200");
+	const d = decode(encode(m));
+	assert.equal(d.channels[0].params.txKeyId, 0x1234);
+	assert.ok(!has(validate(d), "p25_missing_tx_key", d.channels[0]));
+	d.systems[0].trafficKeys = [];
+	assert.ok(has(validate(d), "p25_missing_tx_key", d.channels[0]));
+	const { txKeyId, ...clear } = c.params;
+	assert.equal(hexOf(mod.encode(clear, mod.encode(c.params))), "000000000000000000");
+	const other = Uint8Array.of(0, 0, 0, 0, 0, 0xAA, 1, 0, 0);
+	assert.equal(mod.decode(other).txKeyId, undefined);
+	assert.deepEqual(mod.encode(mod.decode(other), other), other);
+	c.txHz = c.rxHz = 446006250;
+	assert.ok(has(validate(m), "crypto_amateur", c));
+});
+
 // --- Encrypted TX on amateur frequencies (docs/user/04-programming.md) ---
 
 import { AMATEUR_HZ } from "../static/js/codeplug/channelmodes.js";

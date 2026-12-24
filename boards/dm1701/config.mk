@@ -12,7 +12,7 @@ CONFIG_DISPLAY_INSET_BOTTOM ?= 0
 # APRS receive takes the HR_C6000's FM receive audio from the I2S stream (docs/spec/aprs.md 5.3). The iGate (RF to
 # APRS-IS through tools/aprs_gate.py, 1.9 KB) is off by default
 CONFIG_APRS_IGATE ?= n
-# M17Forge: M17 voice (Codec 2 in software) on by default beside the satellite passes, NOT YET TRIED ON THIS RADIO
+# M17Forge: M17 voice (Codec 2 in software) on by default, NOT YET TRIED ON THIS RADIO
 # (built and stack-checked only). Its room: the USB network
 # adapter and the DMR IP gateway that needs it are off (with them the RAM runs short)
 CONFIG_M17 ?= y
@@ -63,6 +63,8 @@ BOARD_UNSUPPORTED += FAULT_TRACE	# needs a host UART: the host port is USB, and 
 #
 # board.toml's "chinese" ci extra builds exactly that. The web flasher offers Chinese to a browser that asks for it
 # (docs/user/02-installing.md); the build fits without dropping Spanish (docs/user/23-radios.md)
+# Satellite tracking (about 28 KB): in the release profiles only, the full image's flash goes to the voice modes
+CONFIG_SATELLITE_TLE ?= $(if $(VARIANT),$(if $(filter n,$(CONFIG_DEBUGLINK)),n,y),n)
 # RF panorama and SSTV (Tools): in the release profiles only. The full image has no room left for it (about 1 KB
 # short); a profile leaves out modes and has
 CONFIG_PANORAMA ?= $(if $(VARIANT),y,n)

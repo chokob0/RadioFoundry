@@ -217,12 +217,14 @@ function systemDialog(api, s, isNew) {
 }
 
 function trafficFields({ t, h, button }, system, traffic) {
-	const rows = (system.trafficKeys ?? []).map((key) => ({ ...key }));
+	const rows = (system.trafficKeys ?? []).map((key) => ({ ...traffic.defaults, ...key }));
+	// a column may differ by row (NXDN: the seed or the AES key, by the row's algorithm)
+	const columns = (row) => traffic.columns.map((col) => col.forRow?.(row) ?? col);
 	const labels = { title: "editor.nxdn.traffic_keys", add: "editor.nxdn.add_key", show: "editor.nxdn.show_seeds", ...traffic.labels };
 	let reveal = false;
 	const tbody = h("tbody", {});
 	const add = button(`+ ${t(labels.add)}`, () => {
-		rows.push({});
+		rows.push({ ...traffic.defaults });
 		draw();
 	}, { quiet: true });
 	// A secret column's cell: "set" while hidden, else its input; a Generate button where the column makes values
@@ -239,7 +241,7 @@ function trafficFields({ t, h, button }, system, traffic) {
 	const draw = () => {
 		add.disabled = rows.length >= traffic.max;
 		tbody.replaceChildren(...rows.map((row, i) => h("tr", {},
-			...traffic.columns.map((col) => h("td", {}, col.secret ? secretCell(col, row) : cell(h, t, col, row, false))),
+			...columns(row).map((col) => h("td", {}, col.secret ? secretCell(col, row) : cell(h, t, col, row, false, draw))),
 			h("td", {}, button(t("editor.modes.remove_row"), () => {
 				rows.splice(i, 1);
 				draw();
@@ -263,14 +265,19 @@ function trafficFields({ t, h, button }, system, traffic) {
 			const errors = [], keys = [], ids = new Set();
 			for (const row of rows) {
 				const key = { slot: row.slot, flags: row.flags };
-				for (const col of traffic.columns) {
+				for (const col of columns(row)) {
+					if (col.type === "select") {
+						key[col.key] = row[col.key];
+						continue;
+					}
 					const raw = row._text?.[col.key] ?? formatSpec(col, row[col.key], t);
 					const result = raw.trim() ? parseSpec(col, raw, t) : { error: blank(col) };
 					if (result.error) errors.push(`${label(t, col.label)}: ${result.error}`);
 					else key[col.key] = result.value;
 				}
-				if (key.id != null && ids.has(key.id)) errors.push(t("editor.nxdn.duplicate_key", { id: key.id }));
-				ids.add(key.id);
+				const identity = traffic.identity?.(key) ?? key.id;
+				if (key.id != null && ids.has(identity)) errors.push(t("editor.nxdn.duplicate_key", { id: key.id }));
+				ids.add(identity);
 				keys.push(key);
 			}
 			if (!errors.length) form.trafficKeys = keys;
@@ -374,7 +381,7 @@ function entryTables(api, s, restricted) {
 }
 
 // One cell's input: a checkbox, a select, or text kept as typed until Save parses it
-function cell(h, t, col, r, masked = false) {
+function cell(h, t, col, r, masked = false, onSelect = null) {
 	if (col.type === "bool") {
 		const box = h("input", { type: "checkbox", "aria-label": label(t, col.label) });
 		box.checked = !!r[col.key];
@@ -385,7 +392,10 @@ function cell(h, t, col, r, masked = false) {
 		const opts = col.options();
 		const sel = h("select", { "aria-label": label(t, col.label) }, ...opts.map(([, l], i) => h("option", { value: String(i) }, label(t, l))));
 		sel.selectedIndex = Math.max(0, opts.findIndex(([v]) => v === r[col.key]));
-		sel.addEventListener("change", () => (r[col.key] = opts[sel.selectedIndex][0]));
+		sel.addEventListener("change", () => {
+			r[col.key] = opts[sel.selectedIndex][0];
+			onSelect?.();
+		});
 		return sel;
 	}
 	const input = h("input", { type: masked ? "password" : "text", size: col.type === "freq" ? 9 : col.type === "hexbytes" ? 2 * col.bytes : 5, spellcheck: "false", "aria-label": label(t, col.label), value: r._text?.[col.key] ?? formatSpec(col, r[col.key], t) });

@@ -329,18 +329,23 @@ export function channelForm(m, t, { features = null } = {}) {
 	const kindFields = [];
 	for (const k of kinds) {
 		const mod = k.module, on = (r) => r.kind === k.id;
+		const txKey = (r) => (mod.txKeyValue ? mod.txKeyValue(r.params) : r.params?.txKeyId ?? null);
 		const holder = { on, get: (r) => r.params, put: (r, key, v) => (r.params = { ...r.params, [key]: v }) };
 		if (mod.systemType) kindFields.push({ ...sel("system", "editor.modes.system", (r) => systemOptions(m, t, mod.systemType, r.system, mod.optionalSystem)), key: `k${k.id}.system`, get: (r) => r.system, set: (r, v) => on(r) && (r.system = v), show: on });
 		if (mod.txKeyOptions) kindFields.push(sel(`k${k.id}.txKeyId`, "editor.nxdn.tx_key", (r) => {
 			const ids = mod.txKeyOptions(r);
-			const current = r.params?.txKeyId;
-			return [[null, t("editor.nxdn.tx_clear")], ...ids.map((id) => [id, String(id)]),
-				...(current != null && !ids.includes(current) ? [[current, t("editor.missing", { n: current })]] : [])];
+			const current = txKey(r);
+			return [[null, t("editor.nxdn.tx_clear")], ...ids.map((id) => [id, mod.txKeyLabel?.(id, t) ?? String(id)]),
+				...(current != null && !ids.includes(current) ? [[current, t("editor.missing", { n: r.params.txKeyId })]] : [])];
 		}, {
 			dynamicOptions: true, show: on,
-			get: (r) => r.params?.txKeyId ?? null,
+			get: txKey,
 			set: (r, id) => {
 				if (!on(r)) return;
+				if (mod.setTxKey) {
+					r.params = mod.setTxKey(r.params, id);
+					return;
+				}
 				const params = { ...r.params };
 				if (id == null) delete params.txKeyId;
 				else params.txKeyId = id;

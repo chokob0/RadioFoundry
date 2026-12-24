@@ -696,6 +696,35 @@ test("NXDN: traffic keys round-trip, resolve per system, and preserve opaque rec
 	assert.equal(countSecrets(encode(decoded).bytes), 0);
 });
 
+test("NXDN: AES-256 keys beside scrambler ones, and a channel that transmits with one", () => {
+	const { m, a } = nxdnSample();
+	const system = newSystem(m, 4, "Operations");
+	system.trafficKeys = [{ id: 9, seed: 5 }, { id: 9, algorithm: 3, key: "22".repeat(32) }];
+	m.systems.push(system);
+	numberAll(m);
+	a.system = system;
+	const txKey = channelForm(m, (key) => key).find((field) => field.key === "k4.txKeyId");
+	assert.deepEqual(txKey.options(a), [[null, "editor.nxdn.tx_clear"], [9, "9 · editor.nxdn.scrambler"], [777, "9 · editor.nxdn.aes256"]]);
+	txKey.set(a, 777);
+	assert.equal(txKey.get(a), 777);
+	const mod = KINDS.find((k) => k.id === 4).module;
+	assert.equal(hexOf(mod.encode(a.params)).slice(6), "0309");
+	const d = decode(encode(m));
+	assert.equal(d.channels[0].params.txCipher, 3);
+	assert.deepEqual(d.systems[0].trafficKeys.map((k) => [k.id, k.algorithm ?? 1]), [[9, 1], [9, 3]]);
+	assert.equal(d.systems[0].trafficKeys[1].key.toLowerCase(), "22".repeat(32));
+	assert.deepEqual(encode(d).bytes, encode(m).bytes);
+	assert.ok(!has(validate(d), "nxdn_missing_tx_key", d.channels[0]));
+	d.systems[0].trafficKeys.pop();		// the scrambler key of the same ID doesn't stand in for it
+	assert.ok(has(validate(d), "nxdn_missing_tx_key", d.channels[0]));
+	const aes = mod.encode(a.params);
+	txKey.set(a, 9);
+	assert.equal(hexOf(mod.encode(a.params, aes)).slice(6), "0109");
+	txKey.set(a, null);
+	assert.equal(txKey.get(a), null);
+	assert.equal(hexOf(mod.encode(a.params, aes)).slice(6), "0000");
+});
+
 test("P25: a transmit key round-trips, clears, and another algorithm's fields are kept", () => {
 	const m = empty();
 	const system = newSystem(m, 2, "P25 keys");

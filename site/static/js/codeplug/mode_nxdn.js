@@ -4,10 +4,15 @@
 // layer (channelmodes.js). Bytes to fields and back, and the fields the pages show, as data. Talk targets are the
 // contact list's: a group contact is a group, a private one a unit.
 
-import { u8, u16, put16, grow } from "./modebytes.js";
+import { u8, u16, put16, grow, hex, unhex } from "./modebytes.js";
+import { AES_KEY_BYTES, randomAesKey } from "./mode_aes.js";
 
 export const RAN_MAX = 63, TX_RAN_SET = 0x80, TX_RAN_DEFAULT = 1, RATE_4800 = 0x04;
-const SCRAMBLER = 1, SEED_MAX = 32767;
+const SCRAMBLER = 1, AES = 3, SEED_MAX = 32767;
+const ALGORITHMS = [[SCRAMBLER, "editor.nxdn.scrambler"], [AES, "editor.nxdn.aes256"]];
+// A transmit key as the channel form's list names it: the key ID, an AES one's 768 up (each cipher has its own IDs)
+const keyChoice = (cipher, id) => (cipher === AES ? (AES << 8) | id : id);
+const hasKey = (c, p) => (c.system?.trafficKeys ?? []).some((k) => k.id === p.txKeyId && (k.algorithm ?? SCRAMBLER) === (p.txCipher ?? SCRAMBLER));
 export const UNIT_MAX = 65519, ID_ALL = 0xFFFF;
 
 // The TX RAN a block that leaves it unset sends: the RX RAN, RAN 1 when that is every RAN (0)
@@ -32,6 +37,7 @@ export function decodeConv(b) {
 		squelch: (f & 3) === 1 ? 1 : 0,
 		rxRan: rx,
 		...(b?.length >= 5 && u8(b, 3) === SCRAMBLER ? { txKeyId: u8(b, 4) } : {}),
+		...(b?.length >= 5 && u8(b, 3) === AES ? { txCipher: AES, txKeyId: u8(b, 4) } : {}),
 		txRan: (t & 0xC0) === TX_RAN_SET ? t & RAN_MAX : txDefault(rx),
 	};
 }
@@ -43,9 +49,9 @@ export function encodeConv(p, prev = null) {
 	v[1] = rx;
 	v[2] = p.txRan === txDefault(rx) ? 0 : TX_RAN_SET | (p.txRan & RAN_MAX);
 	if (p.txKeyId != null) {
-		v[3] = SCRAMBLER;
+		v[3] = p.txCipher ?? SCRAMBLER;
 		v[4] = p.txKeyId;
-	} else if (v.length >= 5 && v[3] === SCRAMBLER) {
+	} else if (v.length >= 5 && (v[3] === SCRAMBLER || v[3] === AES)) {
 		v.fill(0, 3, 5);
 	}
 	return v;
@@ -68,15 +74,22 @@ export const nxdnKind = {
 	systemType: 4,
 	optionalSystem: true,
 	txKeyOptions(c) {
-		return (c.system?.trafficKeys ?? []).map(({ id }) => id).sort((a, b) => a - b);
+		return (c.system?.trafficKeys ?? []).map(({ id, algorithm }) => keyChoice(algorithm, id)).sort((a, b) => a - b);
+	},
+	txKeyLabel: (choice, t) => `${choice & 0xFF} · ${t(choice >> 8 === AES ? "editor.nxdn.aes256" : "editor.nxdn.scrambler")}`,
+	txKeyValue: (p) => (p?.txKeyId == null ? null : keyChoice(p.txCipher, p.txKeyId)),
+	setTxKey(p, choice) {
+		const { txCipher, txKeyId, ...params } = p;
+		if (choice == null) return params;
+		return { ...params, txKeyId: choice & 0xFF, ...(choice >> 8 ? { txCipher: choice >> 8 } : {}) };
 	},
 	contacts: true,
 	ownFreqs: true,
 	defaultTx: true,
 	recordFields: ["contact", "dmrId"],
 	flags: {},
-	// in the params only when set: the traffic key the channel transmits with
-	optionalParams: ["txKeyId"],
+	// in the params only when set: the traffic key the channel transmits with, and its cipher when not the scrambler
+	optionalParams: ["txKeyId", "txCipher"],
 	newParams: () => ({ rate9600: true, squelch: 0, rxRan: 0, txRan: TX_RAN_DEFAULT }),
 	decode: decodeConv,
 	encode: encodeConv,
@@ -87,11 +100,11 @@ export const nxdnKind = {
 		// blank: the RX RAN, RAN 1 when that is every RAN
 		ranField("txRan", "editor.nxdn.tx_ran", { blank: (p) => txDefault(p.rxRan) }),
 	],
-	// a transmit key picked: the channel transmits scrambled (Clear: not)
+	// a transmit key picked: the channel transmits scrambled or encrypted (Clear: not)
 	encryptsTx: (c, p) => p?.txKeyId != null,
 	validate(c, p, problem) {
 		targetRange(c, problem);
-		if (p?.txKeyId != null && !this.txKeyOptions(c).includes(p.txKeyId))
+		if (p?.txKeyId != null && !hasKey(c, p))
 			problem.err("txKeyId", "nxdn_missing_tx_key");
 		if (c.dmrId > UNIT_MAX) problem.warn("dmrId", "nxdn_unit_range", { max: UNIT_MAX });
 	},
@@ -125,17 +138,34 @@ export const nxdnSystem = {
 	ownedKeys: () => [],
 	validate() {},
 	traffic: {
-		max: 64,
+		max: 2 * (RAN_MAX + 1),
+		labels: { show: "editor.nxdn.show_keys" },
+		defaults: { algorithm: SCRAMBLER },
+		// each cipher has its own key IDs
+		identity: (k) => keyChoice(k.algorithm, k.id),
 		columns: [
 			{ key: "id", label: "editor.nxdn.key_id", type: "int", min: 0, max: RAN_MAX },
-			{ key: "seed", label: "editor.nxdn.seed", type: "int", min: 1, max: SEED_MAX, secret: true },
+			{ key: "algorithm", label: "editor.nxdn.algorithm", type: "select", options: () => ALGORITHMS },
+			{ label: "editor.nxdn.key_material", forRow: (row) => (row.algorithm === AES
+				? { key: "key", label: "editor.aes.key", type: "hexbytes", bytes: AES_KEY_BYTES, secret: true, generate: () => randomAesKey() }
+				: { key: "seed", label: "editor.nxdn.seed", type: "int", min: 1, max: SEED_MAX, secret: true }) },
 		],
 		decode(v) {
+			if (v.length === 5 + AES_KEY_BYTES && v[1] === AES && u16(v, 2) <= RAN_MAX)
+				return { id: u16(v, 2), algorithm: AES, key: hex(v.subarray(5)), flags: v[4] };
 			if (v.length !== 7 || v[1] !== SCRAMBLER) return null;
 			const id = u16(v, 2), seed = u16(v, 5);
 			return id <= RAN_MAX && seed >= 1 && seed <= SEED_MAX ? { id, seed, flags: v[4] } : null;
 		},
-		encode(system, { id, seed, flags = 0 }) {
+		encode(system, { id, algorithm = SCRAMBLER, seed, key, flags = 0 }) {
+			if (algorithm === AES) {
+				const bytes = unhex(key);
+				if (bytes?.length !== AES_KEY_BYTES || !Number.isInteger(id) || id < 0 || id > RAN_MAX) throw new Error("bad AES key");
+				const r = new Uint8Array(5 + AES_KEY_BYTES);
+				r.set([system, AES, id, 0, flags]);
+				r.set(bytes, 5);
+				return r;
+			}
 			const v = Uint8Array.of(system, SCRAMBLER, 0, 0, flags, 0, 0);
 			put16(v, 2, id);
 			put16(v, 5, seed);

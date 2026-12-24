@@ -13,6 +13,7 @@
 #include "aprs/aprs_beacon.h"	// APRS_WHY_*
 #endif
 #include "radio/radio_sfr.h"
+#include "radio/radio_air_mem.h"
 #include "radio/radio_bands.h"
 #include "radio/tones.h"
 #include "dmr/call/dmr_call.h"
@@ -9980,7 +9981,7 @@ static void test_nxdn_mode(void)
 	CHECK(!s.rate9600 && s.rx_ran == 7 && s.tx_ran == 7 && s.unit_id == 1234 && s.tx_dst == 55 && !s.unit_call);
 	CHECK(radio_nxdn_running() && !(sm.view.nxdn.flags & RADIO_NXDN_9600) && sm.view.nxdn.rx_ran == 7);
 	static const uint8_t bad_ran[] = { 0x01, 64, 1, 0, 0, 1, 0, 1, 0 }, bad_unit[] = { 0x01, 1, 1, 0, 0, 0, 0, 1, 0 },
-			     bad_flag[] = { 0x08, 1, 1, 0, 0, 1, 0, 1, 0 };
+			     bad_flag[] = { CONFIG_DPMR ? 0x10 : 0x08, 1, 1, 0, 0, 1, 0, 1, 0 };
 	CHECK(debuglink_radio_feature_op(DL_OP_NXDN, bad_ran, sizeof bad_ran) == DL_ST_BAD_ARG);
 	CHECK(debuglink_radio_feature_op(DL_OP_NXDN, bad_unit, sizeof bad_unit) == DL_ST_BAD_ARG);
 	CHECK(debuglink_radio_feature_op(DL_OP_NXDN, bad_flag, sizeof bad_flag) == DL_ST_BAD_ARG);
@@ -10036,6 +10037,10 @@ bool nxdn_system_load(uint8_t system, uint16_t *own_id)
 		return false;
 	return true;
 }
+#if CONFIG_DPMR
+uint32_t nxdn_dpmr_own_id(const channel_t *ch) { (void)ch; return dpmr_id_from_dial("2130035"); }
+uint32_t nxdn_dpmr_called(const channel_t *ch) { (void)ch; return DPMR_ID_ALL; }
+#endif
 #if CONFIG_NXDN_SCRAMBLER
 uint16_t nxdn_system_key(uint8_t system, uint8_t cipher, uint8_t id)
 {
@@ -10049,6 +10054,43 @@ bool nxdn_system_aes_key(uint8_t system, uint8_t id, uint8_t key[AES256_KEY_BYTE
 	if (system != 2 || id != 12 || !nxdn_aes_there)
 		return false;
 	memset(key, 0x3C, AES256_KEY_BYTES);
+	return true;
+}
+#endif
+#if CONFIG_NXDN_SCRAMBLER || CONFIG_NXDN_AES
+void nxdn_keys_load(nxdn_keys_t *k, uint8_t system, uint8_t first)
+{
+	memset(k, 0, sizeof *k);
+	for (uint8_t id = 0; id < NXDN_KEY_IDS; id++) {
+#if CONFIG_NXDN_SCRAMBLER
+		uint16_t seed = nxdn_system_key(system, NXDN_CIPHER_SCRAMBLE, id);
+
+		if (seed) {
+			k->scramble[k->scramble_n].id = id;
+			k->scramble[k->scramble_n++].seed = seed;
+		}
+#endif
+#if CONFIG_NXDN_AES
+		if (nxdn_system_aes_key(system, id, k->aes[k->aes_n].key))
+			k->aes[k->aes_n++].id = id;
+#endif
+	}
+	(void)first;
+}
+uint16_t nxdn_keys_scramble(const nxdn_keys_t *k, uint8_t id)
+{
+	for (uint8_t i = 0; i < k->scramble_n; i++)
+		if (k->scramble[i].id == id)
+			return k->scramble[i].seed;
+	return 0;
+}
+#endif
+#if CONFIG_NXDN_AES
+bool nxdn_keys_aes(const nxdn_keys_t *k, uint8_t id, uint8_t key[AES256_KEY_BYTES])
+{
+	if (!k->aes_n || k->aes[0].id != id)
+		return false;
+	memcpy(key, k->aes[0].key, AES256_KEY_BYTES);
 	return true;
 }
 #endif
@@ -10643,6 +10685,8 @@ static void test_nxdn_aes(void)
 	nxdn_engine_tx_stop(&nfar);
 	run(500);
 	nxdn_aes_there = false;
+	req(RREQ_ZONE_POS, 0);		// (the keys are read on tuning in)
+	req(RREQ_ZONE_POS, 2);
 	nfar.tx_seed = 4712;
 	CHECK(nxdn_engine_tx_prepare(&nfar) && nxdn_engine_tx_go(&nfar));
 	nfar_tx = true;
@@ -10650,6 +10694,99 @@ static void test_nxdn_aes(void)
 	CHECK((sm.view.nxdn.flags & (RADIO_NXDN_ENC | RADIO_NXDN_PLAYED)) == RADIO_NXDN_ENC && !sm.view.nxdn.aes_wait);
 	nxdn_engine_tx_stop(&nfar);
 	run(500);
+	nfar_stop();
+	req(RREQ_ZONE_POS, 0);
+	memset(stored_nxdn, 0, sizeof(stored_nxdn));
+	sim_flash.map = NULL;
+	storage_init();
+	settings_init();
+}
+#endif
+
+#if CONFIG_DPMR_AES
+// The far radio in dPMR; its own ID 0: it only listens
+static void nfar_begin_dpmr(void)
+{
+	nxdn_engine_cfg_t c;
+
+	nfar_begin_aes();
+	c = nfar.cfg;
+	c.rate9600 = false;
+	c.dpmr = true;
+	c.dpmr_tx = (dpmr_tx_cfg_t){ 0 };
+	nxdn_engine_end(&nfar);
+	memset(&nfar_heard, 0, sizeof(nfar_heard));
+	nfar_running = nxdn_engine_begin(&nfar, &fake_air1, &c, &nfar_hooks, NULL);
+	CHECK(nfar_running);
+}
+
+// A stored dPMR channel with an AES key: refused without the key and until the reservation is saved, then encrypted;
+// no two calls share a superframe's MI, also across a restart
+static void test_dpmr_aes(void)
+{
+	static const hal_flash_map_t map = {
+		.settings_addr = 0x11000u, .settings_size = 0x8000u, .journal_addr = 0x19000u,
+		.openfw_eeprom = 0, .openfw_flash = 0x20000u, .openfw_end = 0x30000u,
+		.calibration_addr = 0x10000u, .calibration_size = 0x200u,
+		.native_addr = 0x30000u, .native_size = 0x4000u,
+	};
+	uint32_t from[4], sfs[4];
+
+	setup_codeplug_nxdn();
+	add(3, "dPMR aes", 446100000, RADIO_MODE_DMR, false, 2);
+	chans[3].kind = CODEPLUG_KIND_NXDN;
+	chans[3].system = 2;
+	stored_nxdn[3] = (nxdn_conv_cfg_t){ .conv = { .dpmr = true, .rx_ran = 7, .tx_ran = 7 }, .unit_id = 4321,
+					    .target = 20, .tx_cipher = NXDN_CIPHER_AES, .tx_key_id = 12 };
+	sim_flash_create(0x40000u, &map);
+	CHECK(storage_init());
+	settings_init();
+	nxdn_aes_there = false;
+	start();
+	nxdn_defaults();
+	aud.feed = true;
+	req(RREQ_ZONE_POS, 2);
+	CHECK(radio_nxdn_running() && sm.view.nxdn.tx_enc && sm.view.nxdn.dpmr);
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.tx_deny == TXDENY_AES_KEY && sm.view.state != RS_TX && !hw.keyed);
+	req(RREQ_PTT, 0);
+	nxdn_aes_there = true;
+	req(RREQ_ZONE_POS, 0);
+	req(RREQ_ZONE_POS, 2);
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.tx_deny == TXDENY_AES_WAIT && sm.view.state != RS_TX && !hw.keyed);
+	req(RREQ_PTT, 0);
+	nfar_begin_dpmr();
+	for (int i = 0; i < 4; i++) {
+		if (i == 2) {		// a restart
+			CHECK(settings_flush());
+			settings_init();
+			start();
+			aud.feed = true;
+			nfar_begin_dpmr();
+			req(RREQ_ZONE_POS, 0);
+			req(RREQ_ZONE_POS, 2);
+		}
+		run(50);
+		CHECK(settings_flush());
+		run(50);
+		memset(&nfar_heard, 0, sizeof(nfar_heard));
+		req(RREQ_PTT, 1);
+		CHECK(sm.view.state == RS_TX && sm.view.tx_deny == TXDENY_NONE);
+		run(1200);
+		dpmr_tx_t *t = &((nxdn_engine_t *)radio_air_idle_mem(&(size_t){ 0 }))->dtx;
+		from[i] = t->first_mi;
+		CHECK(nfar_heard.starts == 1 && nfar_heard.enc > 10 && nfar_heard.call.dpmr &&
+		      nfar_heard.call.vcall.cipher == NXDN_CIPHER_AES && nfar_heard.call.vcall.key_id == 12);
+		req(RREQ_PTT, 0);
+		run(900);
+		sfs[i] = t->sf;
+		CHECK(sm.view.state == RS_IDLE && !hw.keyed && from[i] != 0 && sfs[i] >= 3);
+	}
+	for (int i = 0; i < 4; i++)
+		for (int k = 0; k < 4; k++)
+			for (uint32_t n = 0, w = from[i]; k != i && n < sfs[i]; n++, w = dmrAesMiNext(w))
+				CHECK(w != from[k]);
 	nfar_stop();
 	req(RREQ_ZONE_POS, 0);
 	memset(stored_nxdn, 0, sizeof(stored_nxdn));
@@ -10668,6 +10805,9 @@ static void test_nxdn(void)
 #endif
 #if CONFIG_NXDN_AES_TX
 	test_nxdn_aes();
+#endif
+#if CONFIG_DPMR_AES
+	test_dpmr_aes();
 #endif
 	test_nxdn_mode();
 	test_nxdn_stored();

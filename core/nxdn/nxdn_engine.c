@@ -63,14 +63,15 @@ static uint16_t key_for(const nxdn_engine_t *e, uint8_t cipher, uint8_t id)
 }
 
 #if CONFIG_NXDN_AES
-static void aes_load(nxdn_engine_t *e, uint8_t id)
+static bool aes_load(nxdn_engine_t *e, uint8_t id, aes256_ctx_t *to)
 {
 	uint8_t key[AES256_KEY_BYTES];
+	bool have = id < NXDN_KEY_IDS && e->hooks.aes_key && e->hooks.aes_key(e->cfg.system, id, key, e->ctx);
 
-	e->rx.aes_have_key = id < NXDN_KEY_IDS && e->hooks.aes_key && e->hooks.aes_key(e->cfg.system, id, key, e->ctx);
-	if (e->rx.aes_have_key)
-		aes256Init(&e->rx.aes_key, key);
+	if (have)
+		aes256Init(to, key);
 	nxdn_aes_wipe(key, sizeof key);
+	return have;
 }
 #endif
 
@@ -79,13 +80,21 @@ static void rx_fields(nxdn_engine_t *e, const nxdn_call_t *c, bool start)
 	bool play;
 
 	if (is_dpmr(e)) {
-		play = true;		// dPMR: every call on the channel (no squelch by ID yet, no cipher)
+		// dPMR: every call on the channel (no squelch by ID yet), an encrypted one with its key
+		play = !c->iv && c->vcall.cipher == NXDN_CIPHER_NONE;
+#if CONFIG_DPMR_AES
+		if (c->vcall.cipher == NXDN_CIPHER_AES) {
+			if (start || e->view.rx.vcall.cipher != NXDN_CIPHER_AES || c->vcall.key_id != e->view.rx.vcall.key_id)
+				e->drx.aes_have_key = aes_load(e, c->vcall.key_id, &e->drx.aes_key);
+			play = c->aes_ready;
+		}
+#endif
 	} else {
 		if (start || c->vcall.cipher != e->view.rx.vcall.cipher || c->vcall.key_id != e->view.rx.vcall.key_id) {
 			e->rx.scramble_key = key_for(e, c->vcall.cipher, c->vcall.key_id);
 #if CONFIG_NXDN_AES
 			if (c->vcall.cipher == NXDN_CIPHER_AES)
-				aes_load(e, c->vcall.key_id);
+				e->rx.aes_have_key = aes_load(e, c->vcall.key_id, &e->rx.aes_key);
 #endif
 		}
 		play = wanted(e, c) && !c->iv && (c->vcall.cipher == NXDN_CIPHER_NONE || e->rx.scramble_key);
@@ -288,6 +297,10 @@ void nxdn_engine_end(nxdn_engine_t *e)
 	if (!is_dpmr(e))
 		nxdn_call_rx_clear_aes(&e->rx);
 #endif
+#if CONFIG_DPMR_AES
+	if (is_dpmr(e))
+		dpmr_call_rx_clear_aes(&e->drx);
+#endif
 #if CONFIG_NXDN_AES_TX
 	nxdn_aes_wipe(&e->tx, sizeof e->tx);
 	nxdn_engine_tx_key(e, NULL);
@@ -338,11 +351,16 @@ bool nxdn_engine_tx_prepare(nxdn_engine_t *e)
 	bool aes = false;
 #if CONFIG_NXDN_AES_TX
 	aes = cipher == NXDN_CIPHER_AES && id < NXDN_KEY_IDS && e->tx_have_key && !is_dpmr(e);
+#if CONFIG_DPMR_AES
+	if (cipher == NXDN_CIPHER_AES && id < NXDN_KEY_IDS && e->tx_have_key && is_dpmr(e))
+		aes = true;
+	else
+#endif
 	if (aes && !e->tx_seed && air_session_tx_state(&e->session) == AIR_TX_IDLE)
 		return false;
 #endif
-	if (cipher != NXDN_CIPHER_NONE && !key && !aes)
-		return false;
+	if (cipher != NXDN_CIPHER_NONE && !aes && (!key || is_dpmr(e)))
+		return false;	// (dPMR has no scrambler here: never its voice in the clear instead)
 	if (!air_session_is_open(&e->session) || !(e->session.fit & AIR_FIT_TX) || !e->cfg.silence)
 		return false;
 #if CONFIG_DPMR
@@ -352,7 +370,16 @@ bool nxdn_engine_tx_prepare(nxdn_engine_t *e)
 			return false;
 		if (air_session_tx_state(&e->session) == AIR_TX_IDLE) {
 			e->tx_stop = e->tx_ended = false;
-			dpmr_tx_begin(&e->dtx, &e->cfg.dpmr_tx);
+#if CONFIG_DPMR_AES
+			if (aes) {
+				dmrAesSeq_t *seq = e->tx_seq;
+
+				e->tx_seq = NULL;
+				if (!dpmr_tx_begin_aes(&e->dtx, &e->cfg.dpmr_tx, &e->tx_aes_key, id, seq, e->cfg.silence))
+					return false;
+			} else
+#endif
+				dpmr_tx_begin(&e->dtx, &e->cfg.dpmr_tx);
 		}
 		return air_session_tx_prime(&e->session);
 	}

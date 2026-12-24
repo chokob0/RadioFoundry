@@ -482,7 +482,7 @@ static void testAesSacch(void)
 	rx.silence = valid_silence;
 	aes_keys[1] = 1;
 	begin(1, &rx, &hooks);
-	for (uint16_t p = 0; p + 18 <= sizeof syms; p = (uint16_t)(p + 18)) {
+	for (size_t p = 0; p + 18 <= sizeof syms; p += 18) {
 		prov[1].now_us += 30000;
 		deliver(&prov[1], syms + p, 72);
 	}
@@ -992,6 +992,163 @@ static void testDpmr(void)
 	nxdn_engine_end(&r[1].e);
 }
 
+#if CONFIG_DPMR_AES
+static dmrAesSeq_t dpmr_seq;
+
+// The next over of the sequence, as radio_aes.c gives it
+static dmrAesSeq_t *dpmr_over(void)
+{
+	dmrAesSeqSettle(&dpmr_seq);
+	dpmr_seq.tx_mi = dpmr_seq.next;
+	dpmr_seq.tx_used = 0;
+	return &dpmr_seq;
+}
+
+// dPMR with AES-256: refused without a key or an MI, never clear; heard with the key from the first frame, not
+// without; late entry; a loss; the call ends where the saved reservation does
+static void testDpmrAes(void)
+{
+	static const uint8_t valid_silence[9] = { 0xb9, 0xe8, 0x81, 0x52, 0x61, 0x73, 0x00, 0x2a, 0x6b };
+	nxdn_engine_cfg_t cfg = base_cfg(false), rx;
+	nxdn_engine_view_t w;
+	uint8_t key[AES256_KEY_BYTES], ks[DPMR_AES_FRAME_KS], burst[DMR_AES_BURST_KS_BYTES], iv[16];
+	aes256_ctx_t ctx;
+	uint16_t first, bad;
+	uint32_t mi;
+
+	memset(key, 1, sizeof key);
+	// The key stream is DMR's: frame 0's first three TCHs are voice burst A's
+	aes256Init(&ctx, key);
+	dmrAesIv(0x12345678u, 0, iv);
+	dmrAesBurstKeystream(&ctx, iv, 0, burst);
+	dpmr_aes_keystream(&ctx, 0x12345678u, 0, ks);
+	CHECK(!memcmp(ks, burst, sizeof burst), "dPMR AES: DMR's key stream");
+
+	cfg.dpmr = true;
+	cfg.dpmr_tx = (dpmr_tx_cfg_t){ .called = dpmr_id_from_dial("0000213"), .calling = dpmr_id_from_dial("2130035"), .cc = 5 };
+	cfg.silence = valid_silence;
+	cfg.system = 2;
+	rx = cfg;
+	rx.dpmr_tx.calling = 0;
+	cfg.tx_cipher = NXDN_CIPHER_SCRAMBLE;
+	cfg.tx_key_id = 63;
+	seeds[0] = 5;
+	begin(0, &cfg, &hooks);
+	CHECK(!nxdn_engine_tx_prepare(&r[0].e) && !prov[0].qn, "dPMR: a scrambler key never sends clear");
+	cfg.tx_cipher = NXDN_CIPHER_AES;
+	cfg.tx_key_id = 9;
+	begin(0, &cfg, &hooks);
+	begin(1, &rx, &hooks);
+	aes_keys[1] = 1;
+	dmrAesSeqInit(&dpmr_seq);
+	dpmr_seq.next = 0xCAFE1234u;
+	r[0].e.tx_seq = dpmr_over();
+	CHECK(!nxdn_engine_tx_prepare(&r[0].e) && !prov[0].qn, "dPMR AES: no key, no transmit");
+	nxdn_engine_tx_key(&r[0].e, key);
+	r[0].e.tx_seq = NULL;
+	CHECK(!nxdn_engine_tx_prepare(&r[0].e) && !prov[0].qn, "dPMR AES: no MI, no transmit");
+	r[0].e.tx_seq = dpmr_over();
+	CHECK(!nxdn_engine_tx_prepare(&r[0].e) && !prov[0].qn, "dPMR AES: nothing reserved, no transmit");
+
+	dpmr_seq.left = 1000;
+	r[0].e.tx_seq = dpmr_over();
+	mi = dpmr_seq.tx_mi;
+	over(120, 0, 0);
+	bad = check_order(&r[1], &r[0], &first);
+	CHECK(r[1].starts == 1 && r[1].ends == 1 && !r[1].call.late && r[1].nvoice >= r[0].enc_made && bad == 0 && first == 0,
+	      "dPMR AES: starts %u ends %u voice %u of %u, %u wrong, first %u", r[1].starts, r[1].ends, r[1].nvoice,
+	      r[0].enc_made, bad, first);
+	CHECK(r[1].call.vcall.key_id == 9 && r[1].call.dpmr_calling == cfg.dpmr_tx.calling && !r[1].call.iv, "dPMR AES: fields");
+	CHECK(dpmr_seq.tx_used == r[1].nvoice / 16u, "dPMR AES: %u superframes used of %u", dpmr_seq.tx_used, r[1].nvoice / 16u);
+	uint32_t used = dpmr_seq.tx_used;
+	r[0].e.tx_seq = dpmr_over();
+	CHECK(dpmr_seq.next == dmrAesSeqAdvance(mi, used) && dpmr_seq.left == 1000 - used, "dPMR AES: the sequence goes on");
+
+	aes_keys[1] = 2;
+	r[1].nvoice = r[0].enc_made = r[0].enc_taken = 0;
+	over(60, 0, 0);
+	CHECK(r[1].nvoice > 40 && check_order(&r[1], &r[0], &first) != 0, "dPMR AES: another key gives other voice");
+	aes_keys[1] = 0;
+	r[1].nvoice = r[1].starts = 0;
+	r[0].e.tx_seq = dpmr_over();
+	over(60, 0, 0);
+	nxdn_engine_view(&r[1].e, &w);
+	CHECK(r[1].starts == 0 && r[1].nvoice == 0 && w.rx.vcall.cipher == NXDN_CIPHER_AES && w.rx.vcall.key_id == 9,
+	      "dPMR AES: held without the key (starts %u voice %u)", r[1].starts, r[1].nvoice);
+
+	// Late entry 1 s in, then 180 ms not heard: never wrong voice
+	aes_keys[1] = 1;
+	r[0].enc_made = r[0].enc_taken = 0;
+	r[0].e.tx_seq = dpmr_over();
+	CHECK(nxdn_engine_tx_prepare(&r[0].e), "dPMR AES: prime");
+	prov[0].keyed = true;
+	CHECK(nxdn_engine_tx_go(&r[0].e), "dPMR AES: go");
+	for (uint16_t n = 0; n < 200; n++) {
+		if (n == 33)
+			begin(1, &rx, &hooks);
+		if (n == 100) {
+			bad = check_order(&r[1], &r[0], &first);
+			CHECK(r[1].starts == 1 && r[1].call.late && bad == 0 && first >= 40 && first <= 90 && r[1].nvoice > 40,
+			      "dPMR AES late entry: starts %u voice %u, %u wrong, first %u", r[1].starts, r[1].nvoice, bad, first);
+			r[1].nvoice = 0;
+			prov[1].deaf = true;
+		}
+		if (n == 106)
+			prov[1].deaf = false;
+		encode(&r[0], (uint8_t)(1 + (n & 1)));
+		steps(1);
+	}
+	nxdn_engine_tx_stop(&r[0].e);
+	steps(30);
+	bad = check_order(&r[1], &r[0], &first);
+	CHECK(r[1].nvoice > 60 && bad == 0 && first >= 140, "dPMR AES after a loss: voice %u, %u wrong, first %u", r[1].nvoice,
+	      bad, first);
+	prov[0].keyed = false;
+	nxdn_engine_tx_clear(&r[0].e);
+
+	// The first header not heard: the key header starts the call by itself, and no voice is lost
+	begin(0, &cfg, &hooks);
+	nxdn_engine_tx_key(&r[0].e, key);
+	for (uint8_t cut = 1; cut <= 3; cut++) {
+		begin(1, &rx, &hooks);
+		r[0].enc_made = r[0].enc_taken = 0;
+		r[0].e.tx_seq = dpmr_over();
+		CHECK(nxdn_engine_tx_prepare(&r[0].e), "dPMR AES: prime");
+		prov[0].keyed = true;
+		prov[1].deaf = true;
+		CHECK(nxdn_engine_tx_go(&r[0].e), "dPMR AES: go");
+		for (uint16_t n = 0; n < 80; n++) {
+			if (n == cut)
+				prov[1].deaf = false;
+			encode(&r[0], (uint8_t)(1 + (n & 1)));
+			steps(1);
+		}
+		nxdn_engine_tx_stop(&r[0].e);
+		steps(30);
+		bad = check_order(&r[1], &r[0], &first);
+		CHECK(r[1].starts == 1 && bad == 0 && first == 0 && r[1].call.dpmr_calling == cfg.dpmr_tx.calling,
+		      "dPMR AES, first %u periods lost: starts %u voice %u, %u wrong, first %u", cut, r[1].starts,
+		      r[1].nvoice, bad, first);
+		prov[0].keyed = false;
+		nxdn_engine_tx_clear(&r[0].e);
+	}
+
+	// Two superframes left: the call ends itself there
+	begin(0, &cfg, &hooks);
+	nxdn_engine_tx_key(&r[0].e, key);
+	dmrAesSeqSettle(&dpmr_seq);
+	dpmr_seq.left = 2;
+	r[0].e.tx_seq = dpmr_over();
+	begin(1, &rx, &hooks);
+	bad = over(300, 0, 0);
+	CHECK(bad < 60 && dpmr_seq.tx_used == 2 && r[1].nvoice == 32 && r[1].ends == 1,
+	      "dPMR AES: past the reservation: over %u periods, used %u, voice %u", bad, dpmr_seq.tx_used, r[1].nvoice);
+	nxdn_engine_end(&r[1].e);
+	nxdn_engine_end(&r[0].e);
+	CHECK(!r[0].e.tx_have_key && !r[1].e.drx.aes_have_key, "dPMR AES: the keys are wiped at the end");
+}
+#endif
+
 // dPMR through the soft modem with noise, as testSoftModem does NXDN 4800: the same modulation, so about the same
 // break points; the 12-symbol FS2 every 160 ms is the sync in a call
 static void testDpmrSoftModem(void)
@@ -1097,6 +1254,9 @@ int main(void)
 	testSquelch();
 #if CONFIG_DPMR
 	testDpmr();
+#if CONFIG_DPMR_AES
+	testDpmrAes();
+#endif
 #endif
 	testSoftModem();
 #if CONFIG_DPMR

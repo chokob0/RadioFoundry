@@ -7,7 +7,7 @@
 import { u8, u16, put16, grow, hex, unhex } from "./modebytes.js";
 import { AES_KEY_BYTES, randomAesKey } from "./mode_aes.js";
 
-export const RAN_MAX = 63, TX_RAN_SET = 0x80, TX_RAN_DEFAULT = 1, RATE_4800 = 0x04;
+export const RAN_MAX = 63, TX_RAN_SET = 0x80, TX_RAN_DEFAULT = 1, RATE_4800 = 0x04, DPMR = 0x08;
 const SCRAMBLER = 1, AES = 3, SEED_MAX = 32767;
 const ALGORITHMS = [[SCRAMBLER, "editor.nxdn.scrambler"], [AES, "editor.nxdn.aes256"]];
 // A transmit key as the channel form's list names it: the key ID, an AES one's 768 up (each cipher has its own IDs)
@@ -33,7 +33,8 @@ export function decodeConv(b) {
 	if (rx > RAN_MAX) rx = 0;
 	const t = u8(b, 2);
 	return {
-		rate9600: (f & RATE_4800) === 0,
+		rate9600: (f & (RATE_4800 | DPMR)) === 0,
+		...(f & DPMR ? { dpmr: true } : {}),
 		squelch: (f & 3) === 1 ? 1 : 0,
 		rxRan: rx,
 		...(b?.length >= 5 && u8(b, 3) === SCRAMBLER ? { txKeyId: u8(b, 4) } : {}),
@@ -45,7 +46,8 @@ export function decodeConv(b) {
 export function encodeConv(p, prev = null) {
 	const v = grow(prev, p.txKeyId != null ? 5 : 3);
 	const rx = p.rxRan >= 0 && p.rxRan <= RAN_MAX ? p.rxRan : 0;
-	v[0] = (v[0] & ~7) | (p.squelch === 1 ? 1 : 0) | (p.rate9600 ? 0 : RATE_4800);
+	// dPMR is on NXDN 4800's modulation: that bit too, so a firmware without dPMR reads it as NXDN 4800
+	v[0] = (v[0] & ~15) | (p.squelch === 1 ? 1 : 0) | (p.dpmr ? DPMR | RATE_4800 : p.rate9600 ? 0 : RATE_4800);
 	v[1] = rx;
 	v[2] = p.txRan === txDefault(rx) ? 0 : TX_RAN_SET | (p.txRan & RAN_MAX);
 	if (p.txKeyId != null) {
@@ -68,6 +70,9 @@ export const unitFallback = (dmrId) => (dmrId >= 1 && dmrId <= UNIT_MAX ? dmrId 
 
 const ranField = (key, label, extra) => ({ key, label, type: "int", min: 0, max: RAN_MAX, ...extra });
 
+// dPMR uses none of these
+const nxdnOnly = (p) => !p.dpmr;
+
 export const nxdnKind = {
 	id: 4,
 	feature: "NXDN",
@@ -88,24 +93,29 @@ export const nxdnKind = {
 	defaultTx: true,
 	recordFields: ["contact", "dmrId"],
 	flags: {},
-	// in the params only when set: the traffic key the channel transmits with, and its cipher when not the scrambler
-	optionalParams: ["txKeyId", "txCipher"],
+	// in the params only when set: the traffic key the channel transmits with, its cipher when not the scrambler, dPMR
+	optionalParams: ["txKeyId", "txCipher", "dpmr"],
 	newParams: () => ({ rate9600: true, squelch: 0, rxRan: 0, txRan: TX_RAN_DEFAULT }),
 	decode: decodeConv,
 	encode: encodeConv,
 	fields: () => [
-		{ key: "rate9600", label: "editor.nxdn.rate", type: "select", options: () => [[true, "editor.nxdn.rate9600"], [false, "editor.nxdn.rate4800"]] },
-		{ key: "squelch", label: "editor.nxdn.squelch", type: "select", options: () => [[0, "editor.nxdn.squelch0"], [1, "editor.nxdn.squelch1"]] },
-		ranField("rxRan", "editor.nxdn.rx_ran", { help: "editor.nxdn.ran_any" }),
+		{ key: "rate9600", label: "editor.nxdn.rate", show: nxdnOnly, type: "select", options: () => [[true, "editor.nxdn.rate9600"], [false, "editor.nxdn.rate4800"]] },
+		{ key: "dpmr", label: "editor.nxdn.dpmr", type: "bool", help: "editor.nxdn.dpmr_help" },
+		{ key: "squelch", label: "editor.nxdn.squelch", show: nxdnOnly, type: "select", options: () => [[0, "editor.nxdn.squelch0"], [1, "editor.nxdn.squelch1"]] },
+		ranField("rxRan", "editor.nxdn.rx_ran", { help: "editor.nxdn.ran_any", show: nxdnOnly }),
 		// blank: the RX RAN, RAN 1 when that is every RAN
-		ranField("txRan", "editor.nxdn.tx_ran", { blank: (p) => txDefault(p.rxRan) }),
+		ranField("txRan", "editor.nxdn.tx_ran", { blank: (p) => txDefault(p.rxRan), show: nxdnOnly }),
 	],
 	// a transmit key picked: the channel transmits scrambled or encrypted (Clear: not)
 	encryptsTx: (c, p) => p?.txKeyId != null,
 	validate(c, p, problem) {
-		targetRange(c, problem);
+		if (!p?.dpmr) targetRange(c, problem);
 		if (p?.txKeyId != null && !hasKey(c, p))
 			problem.err("txKeyId", "nxdn_missing_tx_key");
+		if (p?.dpmr) {		// 7-digit IDs, and AES-256 the only encryption
+			if (p.txKeyId != null && p.txCipher !== AES) problem.err("txKeyId", "dpmr_aes_only");
+			return;
+		}
 		if (c.dmrId > UNIT_MAX) problem.warn("dmrId", "nxdn_unit_range", { max: UNIT_MAX });
 	},
 	settings: {

@@ -8,8 +8,7 @@
 #include "board.h"
 #include "radio/radio_nxdn.h"
 #include "radio/radio_bands.h"
-#include "nxdn/nxdn_engine.h"
-#include "nxdn/nxdn_codeplug.h"
+#include "radio/radio_nxdn_mem.h"
 #include "codeplug/codeplug_modes.h"
 #include "codeplug/codeplug_tag.h"
 #include "dmr/ambe/ambeVoice.h"
@@ -30,7 +29,7 @@ _Static_assert(NXDN_EHR_BYTES == DMR_AMBE_FRAME_BYTES, "one voice frame size");
 #define NXDN_MEM_SHARED	1
 #else
 #define NXDN_MEM_SHARED	0
-static nxdn_engine_t own_mem;
+static radio_nxdn_mem_t own_mem;
 #endif
 
 static const radio_nxdn_settings_t defaults = {
@@ -39,6 +38,9 @@ static const radio_nxdn_settings_t defaults = {
 };
 static radio_nxdn_settings_t set;
 static nxdn_engine_t *eng;		// while running
+#if CONFIG_NXDN_SCRAMBLER || CONFIG_NXDN_AES
+static nxdn_keys_t *keys;		// ... and its channel's keys
+#endif
 static radio_nxdn_stats_t stats;
 static nxdn_call_stats_t call_base;	// the call layer's counters already counted (they restart with the engine)
 static air_session_stats_t air_base;
@@ -213,7 +215,8 @@ static bool v_tx(uint8_t ehr[NXDN_EHR_BYTES], void *ctx)
 static uint16_t v_key(uint8_t system, uint8_t cipher, uint8_t id, void *ctx)
 {
 	(void)ctx;
-	return nxdn_system_key(system, cipher, id);
+	(void)system;
+	return cipher == NXDN_CIPHER_SCRAMBLE ? nxdn_keys_scramble(keys, id) : 0;
 }
 #endif
 
@@ -221,7 +224,8 @@ static uint16_t v_key(uint8_t system, uint8_t cipher, uint8_t id, void *ctx)
 static bool v_aes_key(uint8_t system, uint8_t id, uint8_t key[AES256_KEY_BYTES], void *ctx)
 {
 	(void)ctx;
-	return nxdn_system_aes_key(system, id, key);
+	(void)system;
+	return nxdn_keys_aes(keys, id, key);
 }
 #endif
 
@@ -245,6 +249,10 @@ uint8_t radio_nxdn_tx_deny(void)
 {
 	if (eng == NULL || eng->cfg.tx_cipher != NXDN_CIPHER_AES)
 		return TXDENY_NONE;
+#if CONFIG_DPMR && !CONFIG_DPMR_AES
+	if (eng->cfg.dpmr)
+		return TXDENY_AES_KEY;		// this build can't encrypt dPMR
+#endif
 	return radio_nxdn_tx_key() == NULL ? TXDENY_AES_KEY : radio_aes_mi_ready() ? TXDENY_NONE : TXDENY_AES_WAIT;
 }
 #endif
@@ -270,13 +278,13 @@ static void voice_tx(bool on)
 		s->end(s->ctx);
 }
 
-static nxdn_engine_t *mem_get(void)
+static radio_nxdn_mem_t *mem_get(void)
 {
 #if NXDN_MEM_SHARED
 	size_t len = 0;
 	void *m = radio_air_idle_mem(&len);
 
-	if (m == NULL || len < sizeof(nxdn_engine_t) || ((uintptr_t)m & 7u) != 0)
+	if (m == NULL || len < sizeof(radio_nxdn_mem_t) || ((uintptr_t)m & 7u) != 0)
 		return NULL;
 	return m;
 #else
@@ -291,12 +299,17 @@ bool radio_nxdn_begin(const channel_t *ch, uint16_t number)
 	radio_nxdn_end();
 	stats.begins++;
 	params(ch, number, &cfg);
-	eng = mem_get();
+	radio_nxdn_mem_t *m = mem_get();
+	eng = m != NULL ? &m->eng : NULL;
 	if (eng == NULL || board.air == NULL || cfg_fit(&cfg) == 0) {
 		eng = NULL;
 		stats.begin_fails++;
 		return false;
 	}
+#if CONFIG_NXDN_SCRAMBLER || CONFIG_NXDN_AES
+	keys = &m->keys;
+	nxdn_keys_load(keys, cfg.system, cfg.tx_key_id);
+#endif
 	ambeVoiceStart();	// before the engine: its first call may come at once
 	if (!nxdn_engine_begin(eng, board.air, &cfg, &voice_hooks, NULL)) {
 		ambeVoiceStop();
@@ -318,6 +331,9 @@ void radio_nxdn_end(void)
 	if (eng == NULL)
 		return;
 	nxdn_engine_end(eng);	// the provider closed: no hook runs after this
+#if CONFIG_NXDN_SCRAMBLER || CONFIG_NXDN_AES
+	nxdn_aes_wipe(keys, sizeof *keys);
+#endif
 	ambeVoiceStop();
 	eng = NULL;
 }
@@ -340,11 +356,19 @@ void radio_nxdn_apply(const channel_t *ch, uint16_t number)
 	if (eng == NULL || nxdn_engine_tx_state(eng) != AIR_TX_IDLE)
 		return;
 	params(ch, number, &cfg);
+#if CONFIG_NXDN_SCRAMBLER || CONFIG_NXDN_AES
+	// The keys are the session's: another system, or key to transmit with, is a new session
+	if (cfg.system != eng->cfg.system || cfg.tx_cipher != eng->cfg.tx_cipher || cfg.tx_key_id != eng->cfg.tx_key_id) {
+		radio_nxdn_begin(ch, number);
+		return;
+	}
+#endif
 	bool dpmr_changed = false;
 #if CONFIG_DPMR
 	dpmr_changed = cfg.dpmr != eng->cfg.dpmr;
 	if (cfg.dpmr && !dpmr_changed) {
 		eng->cfg.dpmr_tx = cfg.dpmr_tx;	// IDs and channel code: read when the next call begins
+		eng->cfg.tx_inhibit = cfg.tx_inhibit;
 		return;
 	}
 #endif
@@ -486,7 +510,11 @@ bool radio_nxdn_poll(radio_nxdn_view_t *v)
 			n.flags |= RADIO_NXDN_UNIT;
 #if CONFIG_NXDN_AES
 		n.aes_wait = ev.rx_active && ev.rx.have_vcall && ev.rx.vcall.cipher == NXDN_CIPHER_AES && !ev.rx.aes_ready &&
-			     eng->rx.aes_have_key;
+			     (ev.rx.dpmr || eng->rx.aes_have_key);
+#if CONFIG_DPMR_AES
+		if (ev.rx.dpmr)
+			n.aes_wait = ev.rx.iv ? ev.rx_active && eng->drx.aes_tries < DPMR_AES_TRIES : n.aes_wait && eng->drx.aes_have_key;
+#endif
 #endif
 		n.tx = ev.tx;
 		n.ran = ev.rx.ran;
@@ -526,6 +554,11 @@ static bool nxdn_tx_prepare(void)
 #if CONFIG_NXDN_AES_TX
 	const uint8_t *key = radio_nxdn_tx_key();
 
+#if CONFIG_DPMR_AES
+	if (key != NULL && eng->cfg.dpmr && nxdn_engine_tx_state(eng) == AIR_TX_IDLE)
+		eng->tx_seq = radio_aes_dpmr_over();
+	else
+#endif
 	if (key != NULL && nxdn_engine_tx_state(eng) == AIR_TX_IDLE)
 		eng->tx_seed = radio_aes_nxdn_seed(key);
 #endif

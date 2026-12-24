@@ -22,7 +22,7 @@ State:
 | Channel editor on the radio | written, host tested: RAN, rate, group, unit ID ([ui.md](ui.md) 2.1) |
 | On air | transmit checked off air on a radio at both rates (`test_nxdn_tx_off_air`); receive checked at both rates with a bench transmitter, speech frames through the vocoder included (`test_nxdn_rx_from_bench`, `test_nxdn_rx_speech`); the sound at the speaker checked by ear on the HR_C6000 radios, where it goes through the prompt FIFO ([gotchas.md](gotchas.md) 1.14) |
 | NXDN Scrambler, 4800 and 9600 EHR | implemented and host tested; [checked on air](../feature-matrix.md) against another radio running RadioFoundry and a commercial portable |
-| AES-256 voice, 4800 and 9600 EHR, receive and transmit | written, host tested against the standard's example (5.1); not tried on air |
+| AES-256 voice, 4800 and 9600 EHR, receive and transmit | written, host tested against the standard's example; checked on air between a radio of ours, an SDR and DSD-FME (5.1), not with another make's radio |
 | 9600 bit/s full-rate voice (EFR), data, trunking, DES | not written (10). DES calls are recognized and not played |
 
 ## 1. On air
@@ -190,9 +190,16 @@ lost SACCH, are ours.
 | Late entry | VCALL, then a whole VCALL_IV: plays from the session after. Until then the call shows as encrypted, and a scan waits for it |
 | A lost SACCH in step | The frame's place comes from its time, the next session's seed from the last one: nothing is held. Frames missing altogether: silent until the next VCALL_IV |
 | IDs, call type | In the clear |
+| Keys | Up to 8 AES-256 and 16 scrambler keys of the channel's system, the channel's own transmit key first, are read into RAM on tuning in (`nxdn_keys_load`) and wiped on leaving: a read from flash when a call names its key would stop the air provider's task long enough to lose the call |
 
 PTT is refused, never sent in the clear: `aes_key` (the system has no such key), `aes_wait` (no saved reservation yet,
 about 2 s after the first tune), or a build without the switch.
+
+Checked on a PC: 400 voice frames encrypted by this transmit path and modulated. DSD-FME with the key (`-K`, not `-H`,
+which its NXDN decoder doesn't take) gives back all 400 at 4800 bit/s and 384 at 9600 (it misread the header's IV and
+joined a session later); with another key, none. On air with a radio (433.450 MHz, 50 mW) and a HackRF: calls at both
+rates decoded with the key without a CRC failure, and played back to the radio heard whole with it. With the key missing
+PTT was refused and nothing was on the air. Not tried with another make's radio.
 
 **First seed of a call.** As P25's ([p25-aes.md](p25-aes.md) 4): a position of the sequence DMR AES keeps and saves, used
 once, with the chip's UID (its first word XORed with `NXAE`), encrypted under the channel's key. The same limits hold:

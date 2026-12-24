@@ -139,6 +139,12 @@ source = ["core/nxdn/dpmr.h", "core/nxdn/dpmr_frame.c", "core/nxdn/dpmr_frame.h"
           "core/radio/radio_nxdn.c"]
 planned_tests = ["tests/hil/test_dpmr.py::test_dpmr_loopback"]
 
+[feature.dpmr_aes]
+switch = "DPMR_AES"
+spec = "docs/spec/dpmr.md"
+source = ["core/nxdn/dpmr_aes.c", "core/nxdn/dpmr_aes.h", "core/nxdn/dpmr_frame.c", "core/nxdn/dpmr_rx.c",
+          "core/nxdn/nxdn_engine.c", "core/radio/radio_aes.c", "core/radio/radio_nxdn.c"]
+
 [feature.sstv]
 switch = "SSTV"
 spec = "docs/spec/sstv.md"

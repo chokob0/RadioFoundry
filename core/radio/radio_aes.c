@@ -144,6 +144,18 @@ uint64_t radio_aes_nxdn_seed(const uint8_t key[DMR_AES_KEY_BYTES])
 }
 #endif
 
+#if CONFIG_DPMR_AES
+dmrAesSeq_t *radio_aes_dpmr_over(void)
+{
+	dmrAesSeqSettle(&aes_seq);
+	if (!radio_aes_mi_ready())
+		return NULL;
+	aes_seq.tx_mi = aes_seq.next;
+	aes_seq.tx_used = 0;
+	return &aes_seq;
+}
+#endif
+
 void radio_aes_poll(const channel_t *ch, uint32_t own_id, uint32_t now_ms)
 {
 	dmrAesSeqSettle(&aes_seq);

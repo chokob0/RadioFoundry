@@ -67,6 +67,26 @@ uint16_t nxdn_system_key(uint8_t system, uint8_t cipher, uint8_t id);
 // Read the system's AES-256 key id. False: missing
 bool nxdn_system_aes_key(uint8_t system, uint8_t id, uint8_t key[AES256_KEY_BYTES]);
 #endif
+#if CONFIG_NXDN_SCRAMBLER || CONFIG_NXDN_AES
+// A system's traffic keys in RAM while its channel is received: a call's key is looked up in the air provider's task,
+// where a read of the codeplug's flash takes too long and symbols are lost
+#define NXDN_KEYS_SCRAMBLE	16u
+#define NXDN_KEYS_AES		8u
+typedef struct {
+	uint8_t scramble_n, aes_n;
+	struct { uint8_t id; uint16_t seed; } scramble[NXDN_KEYS_SCRAMBLE];
+#if CONFIG_NXDN_AES
+	struct { uint8_t id; uint8_t key[AES256_KEY_BYTES]; } aes[NXDN_KEYS_AES];
+#endif
+} nxdn_keys_t;
+// The keys of system (none: no keys); first: the key ID the channel transmits with, there whatever else is. Key IDs
+// past the room are left out: a call with one is as one without its key
+void nxdn_keys_load(nxdn_keys_t *k, uint8_t system, uint8_t first);
+uint16_t nxdn_keys_scramble(const nxdn_keys_t *k, uint8_t id);		// 0: not there
+#if CONFIG_NXDN_AES
+bool nxdn_keys_aes(const nxdn_keys_t *k, uint8_t id, uint8_t key[AES256_KEY_BYTES]);
+#endif
+#endif
 // Write ch at number as an NXDN channel (channel-modes.md 2.4): the base record in its safe stand-in shape,
 // then the tag with conv's block, transmit allowed unless ch->rx_only. A channel that is NXDN already keeps its tag's
 // system, fallback, other flags and what its block holds after conv's (codeplug_tag_rewrite), and under a base-own

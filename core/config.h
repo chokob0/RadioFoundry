@@ -368,6 +368,13 @@
 #ifndef CONFIG_DPMR
 #define CONFIG_DPMR			0
 #endif
+// AES-256 voice on dPMR, receive and transmit, in M17Forge's own format (core/nxdn/dpmr_aes.h, docs/spec/dpmr.md 5)
+#ifndef CONFIG_DPMR_AES
+#define CONFIG_DPMR_AES			0
+#endif
+#if CONFIG_DPMR_AES && !(CONFIG_DPMR && CONFIG_NXDN_AES_TX)
+#error "CONFIG_DPMR_AES needs CONFIG_DPMR and CONFIG_NXDN_AES_TX"
+#endif
 // OOK remote controls (core/ook, docs/spec/ook.md)
 // POCSAG paging (core/pocsag, docs/spec/pocsag.md); runs on the air interface
 // D-STAR DV voice (core/dstar, docs/spec/dstar.md); runs on the air interface with the 2400 bit/s MBE codec

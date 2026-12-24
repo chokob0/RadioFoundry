@@ -16,7 +16,8 @@ State:
 | Transmit | written, host tested (loopback through the receiver) |
 | Radio core, channel editor, VFO mode, home screen, debug link | written; checked on a radio |
 | On air | transmit checked with dsd-fme (CCH, IDs, voice); receive checked from an SDR replay |
-| Mode 2 / 3, data, status messages, encryption | not written. The standard leaves security out of its scope (clause 4); vendor encryption is proprietary |
+| AES-256 voice, in a format of our own (5) | written, host tested; checked on air with one radio and an SDR (5) |
+| Mode 2 / 3, data, status messages, other makes' encryption | not written. The standard leaves security out of its scope (clause 4); vendor encryption is proprietary |
 
 ## 1. On air
 
@@ -33,7 +34,10 @@ State:
 The framer's unit is two payload frames (384 symbols), each pair opened by FS2; FS1 opens the header and FS3 the end.
 Without a call in progress an FS2 is taken only when the CCH that follows passes its CRC, so a false sync doesn't open a
 call. The CCH carries half an ID per frame (frame numbers 0/1 called, 2/3 calling): a late entry shows the IDs once
-both halves are in. Every call plays: dPMR Mode 1 has no RAN, and the channel code is only shown.
+both halves are in. Every call of standard content plays: dPMR
+Mode 1 has no RAN, and the channel code is only shown. A call whose version field says manufacturer specific (`V` = 3,
+table 5.111; what other makes' scrambled calls carry) is shown as encrypted and not played, after two CCHs in a row say
+so.
 
 ## 3. Radio
 
@@ -50,3 +54,37 @@ shows "dPMR CC n", what PTT calls, and the call heard as "calling > called" dial
 The NXDN conventional block ([nxdn-codeplug.md](nxdn-codeplug.md)), byte 0 bit 3 (`NXDN_CP_DPMR`) set, with the 4800
 bit (2) set too so a firmware without dPMR reads it as NXDN 4800 (the same modulation). The RAN bytes are kept and not
 used.
+
+Transmit cipher and key ID (bytes 3 and 4) are read as on an NXDN channel. Only AES-256 (3) sends; with a scrambler key
+(1) PTT is refused (firmware up to v26.12.19 sends such a channel in the clear).
+
+## 5. AES-256 voice (`core/nxdn/dpmr_aes.c`)
+
+`CONFIG_DPMR_AES` (needs `CONFIG_DPMR` and `CONFIG_NXDN_AES_TX`). TS 102 658 puts security out of its scope, so there is
+no format to follow and **no other make's radio can take part**. Ours is DMR's AES-256 scheme
+([dmr-voice.md](dmr-voice.md) 5.1) in the fields the standard gives the manufacturer. The keys are the AES-256 traffic
+keys of the channel's NXDN Conventional system.
+
+| Part | Rule |
+|---|---|
+| Algorithm | 0x25, AES-256 OFB, as DMR's |
+| MI | 32 bits, one a superframe; the next superframe's is 32 steps of DMR's LFSR on |
+| IV | The superframe's MI and the three that follow it in the sequence |
+| Key stream | The first 16 bytes skipped, then 7 bytes for each of the superframe's 16 TCH, their first 49 bits onto the vocoder's; the FEC is computed again. DMR's own, for 16 vocoder frames instead of 18 |
+| Header | Communications_Start with `V` = 3 (manufacturer specific), `M` = 1 (voice with slow data), MI_TYPE 7 and MI_DET 0x25: a key header follows. The IDs are in the clear |
+| Key header | A second preamble and header (80 ms), message type 15: ID0+1 and ID2+3 carry algorithm (8 bits), key ID (8), MI of the first superframe (32) |
+| A header missed | The key header alone starts the call; without it either, late entry |
+| Superframe | CCH as a standard one with `V` = 3, `M` = 1. Its slow data (5.5.29.1, two bytes a frame, the last with CONT set): algorithm, key ID, the next superframe's MI, CRC-CCITT of the six bytes (from 0, inverted, XORed with 0x6969) |
+| Late entry | A whole superframe's slow data, then plays from the next one. Until then the call shows as encrypted, and a scan waits up to two superframes for it |
+| A lost announcement | The next MI comes from the last one: nothing is held. Frames missing altogether: silent until the next announcement. A single CCH that gives another place in the superframe is taken as misread (its CRC is 7 bits): its frame is silent and the place kept |
+
+The MIs are the positions of the one sequence the radio keeps for DMR AES (dmr-voice.md 5.1.1), used as a DMR call uses
+them, so a key shared by DMR and dPMR channels never gives the same key stream twice on one radio. Its limits hold. A
+call that reaches the end of the saved reservation ends there. PTT is refused, never sent in the clear: `aes_key` (no
+such key, or a build without the switch), `aes_wait` (no saved reservation yet).
+
+Checked on air with a radio (433.450 MHz, 50 mW) and a HackRF: its call decoded with the key, all 176 TCH, no CCH lost;
+played back to the radio
+eight times, heard with the key: seven from the start (172 to 176 TCH), one from 0.6 s in, both headers missed. With the key missing PTT was refused and nothing was on the air. The
+format was checked apart from this code: OpenSSL's AES over the voice we decrypted gives the TCH that DSD-FME reads off
+the air (160 of 176; the rest are its own reading errors). Not tried between two radios.

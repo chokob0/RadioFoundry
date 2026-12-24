@@ -196,6 +196,92 @@ bool nxdn_system_aes_key(uint8_t system, uint8_t id, uint8_t key[AES256_KEY_BYTE
 }
 #endif
 
+#if CONFIG_NXDN_SCRAMBLER || CONFIG_NXDN_AES
+// (as nxdn_aes_wipe, which an editor's host build of this file doesn't have)
+static void wipe(void *p, unsigned n)
+{
+	volatile uint8_t *b = p;
+
+	while (n--)
+		*b++ = 0;
+}
+
+uint16_t nxdn_keys_scramble(const nxdn_keys_t *k, uint8_t id)
+{
+	for (uint8_t i = 0; i < k->scramble_n; i++)
+		if (k->scramble[i].id == id)
+			return k->scramble[i].seed;
+	return 0;
+}
+
+#if CONFIG_NXDN_SCRAMBLER
+static void scramble_add(nxdn_keys_t *k, uint16_t id, uint16_t seed)
+{
+	if (id >= NXDN_KEY_IDS || seed == 0 || seed > NXDN_SCRAMBLE_KEY_MAX || k->scramble_n >= NXDN_KEYS_SCRAMBLE ||
+	    nxdn_keys_scramble(k, (uint8_t)id))
+		return;
+	k->scramble[k->scramble_n].id = (uint8_t)id;
+	k->scramble[k->scramble_n++].seed = seed;
+}
+
+static bool scramble_each(uint16_t id, const uint8_t *key, uint16_t len, void *ctx)
+{
+	if (len == 2)
+		scramble_add(ctx, id, (uint16_t)(key[0] | (key[1] << 8)));
+	return true;
+}
+#endif
+
+#if CONFIG_NXDN_AES
+bool nxdn_keys_aes(const nxdn_keys_t *k, uint8_t id, uint8_t key[AES256_KEY_BYTES])
+{
+	for (uint8_t i = 0; i < k->aes_n; i++) {
+		if (k->aes[i].id == id) {
+			memcpy(key, k->aes[i].key, AES256_KEY_BYTES);
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool aes_each(uint16_t id, const uint8_t *key, uint16_t len, void *ctx)
+{
+	nxdn_keys_t *k = ctx;
+
+	if (len != AES256_KEY_BYTES || id >= NXDN_KEY_IDS || k->aes_n >= NXDN_KEYS_AES)
+		return true;
+	for (uint8_t i = 0; i < k->aes_n; i++)
+		if (k->aes[i].id == id)
+			return true;
+	k->aes[k->aes_n].id = (uint8_t)id;
+	memcpy(k->aes[k->aes_n++].key, key, AES256_KEY_BYTES);
+	return true;
+}
+#endif
+
+void nxdn_keys_load(nxdn_keys_t *k, uint8_t system, uint8_t first)
+{
+	codeplug_system_t s;
+	uint8_t header[CODEPLUG_SYS_HDR];
+
+	wipe(k, sizeof *k);
+	if (system == CODEPLUG_SYSTEM_NONE || codeplug_system(system, &s, header, 0) < 0 || s.type != CODEPLUG_SYSTYPE_NXDN)
+		return;
+#if CONFIG_NXDN_SCRAMBLER
+	scramble_add(k, first, nxdn_system_key(system, NXDN_CIPHER_SCRAMBLE, first));
+	codeplug_traffic_keys(system, NXDN_CIPHER_SCRAMBLE, scramble_each, k);
+#endif
+#if CONFIG_NXDN_AES
+	uint8_t key[AES256_KEY_BYTES];
+
+	if (nxdn_system_aes_key(system, first, key))
+		aes_each(first, key, sizeof key, k);
+	wipe(key, sizeof key);
+	codeplug_traffic_keys(system, NXDN_CIPHER_AES, aes_each, k);
+#endif
+}
+#endif
+
 bool nxdn_conv_save(uint16_t number, const channel_t *ch, const nxdn_conv_t *conv)
 {
 	channel_t c = *ch;

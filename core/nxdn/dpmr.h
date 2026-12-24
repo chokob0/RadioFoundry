@@ -17,6 +17,8 @@
 #define DPMR_HEADER_SYMS	(DPMR_HEADER_BITS / 2)	// 156
 #define DPMR_FRAME_SYMS		(DPMR_FRAME_BITS / 2)	// 192
 #define DPMR_PAIR_SYMS		(2 * DPMR_FRAME_SYMS)	// the framer's unit for payload
+// A late entry hears a whole announcement within two superframes: until then the call may still be one we can play
+#define DPMR_AES_TRIES		8u
 #define DPMR_END_SYMS		(DPMR_END_BITS / 2)	// 48
 
 // air_frame_t.sync_id
@@ -33,12 +35,30 @@ typedef struct {
 	nxdn_call_t call;
 	uint32_t id_part[2];		// called and calling as the CCH brings them, a 12-bit half per frame
 	uint8_t id_have;		// bit fn: the half of frame fn is in
+	uint8_t v_votes;		// CCHs in a row that say the other of standard and manufacturer specific
+#if CONFIG_DPMR_AES
+	// (docs/spec/dpmr.md 5) aes_key, aes_have_key: the key of the call's key ID, put in by the engine
+	aes256_ctx_t aes_key;
+	bool aes_have_key;
+	bool aes_head;			// a key header follows the header in hand
+	bool aes_doubt;			// the last CCH that read gave another place
+	bool aes_placed, aes_running;	// aes_fn is known; mi is this superframe's
+	uint8_t aes_fn;			// the frame that comes next
+	uint8_t aes_tries;		// frames without an announcement in a call that is not standard
+	uint8_t aes_got;		// bit fn: the superframe's announcement has frame fn's bytes
+	uint8_t aes_wire[DPMR_AES_WIRE_BYTES];
+	uint32_t aes_mi, aes_next;	// this superframe's; the next one's as announced (0: not)
+#endif
 	dpmr_rx_stats_t stats;
 } dpmr_call_rx_t;
 
 extern const air_mode_t dpmr_air_mode;
 
 void dpmr_call_rx_init(dpmr_call_rx_t *c, const nxdn_call_sink_t *sink, void *ctx);
+
+#if CONFIG_DPMR_AES
+void dpmr_call_rx_clear_aes(dpmr_call_rx_t *c);		// the key wiped
+#endif
 
 // The dial string ("1234567", a talkgroup with '*' wildcards, "*******" for all) of an air interface ID made by
 // dpmr_id_from_dial, for display; false when it maps to none

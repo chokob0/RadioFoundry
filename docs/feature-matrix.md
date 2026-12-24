@@ -62,6 +62,7 @@ is `tools/bringup.py list --radio <id>`.
 | `nxdn_aes_tx` | not recorded | not recorded | not recorded | not recorded | not written | not recorded | not recorded | not recorded |
 | `m17` | not recorded | not recorded | off | off | off | not recorded | not recorded | off |
 | `dpmr` | not recorded | not recorded | not recorded | not recorded | off | not recorded | not recorded | not recorded |
+| `dpmr_aes` | not recorded | not recorded | not recorded | not recorded | not written | not recorded | not recorded | not recorded |
 | `sstv` | not recorded | off | not recorded | off | off | off | not recorded | not recorded |
 | `panorama` | not recorded | off | not recorded | not recorded | not recorded | off | not recorded | not recorded |
 | `ook` | off | not recorded | off | off | off | not recorded | off | off |
@@ -330,6 +331,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `NXDN_AES` | ● | ● | ● | ● | … | ● | ● | ● |
 | `NXDN_AES_TX` | ● | ● | ● | ● | … | ● | ● | ● |
 | `DPMR` | ● | ● | ● | ● | ○ | ● | ● | ● |
+| `DPMR_AES` | ● | ● | ● | ● | … | ● | ● | ● |
 | `M17` | ● | ● | ○ | ○ | ○ | ● | ● | ○ |
 | `DSTAR` | ● | ● | ○ | ○ | ○ | ● | ● | ○ |
 | `YSF` | ● | ● | ○ | ○ | ○ | ● | ● | ○ |
@@ -364,9 +366,10 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | NXDN conventional voice, 4800 and 9600 bit/s: the frame codec, receive, the call layer, the engine and the NXDN mode in the radio core | `NXDN` | 10,512 | — | Needs `DMR` (its voice goes through the DMR vocoder path) and a board with an air interface provider (`board.air`); where the provider only receives a rate, PTT is refused at that rate. The VFO's mode tile, the debug link or a stored NXDN channel sets it ([nxdn.md](spec/nxdn.md) 6, [nxdn-codeplug.md](spec/nxdn-codeplug.md)). On the DM-1701 and the DM-32UV transmit is checked off air at both rates and receive with a bench transmitter, speech frames through the vocoder included (DM-1701); on the HR_C6000 radios the speaker plays NXDN speech through the chip's prompt tone FIFO, checked by ear on the DM-1701 and the MD-9600 ([modem-hrc6000.md](spec/modem-hrc6000.md) 10.6). RAM: 2,184 B on the DM-1701; with `P25` also on it shares P25's engine memory (9,464 B flash, 256 B RAM on top of P25) |
 | NXDN Scrambler (15-bit) | `NXDN_SCRAMBLER` | 448 | — | Needs `NXDN`; supports conventional voice calls. The NXDN air interface must support the requested direction. Checked on air against another radio running RadioFoundry and a commercial portable ([bring-up record](testing/dm32-bringup.md#nxdn-scrambler-interoperability)). |
 | NXDN AES-256 receive: conventional calls with a key the user loads (key ID, cipher 3) | `NXDN_AES` | 1,100 | — | Needs `NXDN`. Keys are traffic keys of the channel's system, entered in the Codeplug Editor ([nxdn.md](spec/nxdn.md) 5.1) |
-| NXDN AES-256 transmit: conventional channels, with the key the channel names | `NXDN_AES_TX` | 656 | — | Needs `NXDN_AES` and `DMR_AES`. Not tried on air ([nxdn.md](spec/nxdn.md) 5.1) |
+| NXDN AES-256 transmit: conventional channels, with the key the channel names | `NXDN_AES_TX` | 656 | — | Needs `NXDN_AES` and `DMR_AES`. Not tried with another make's radio ([nxdn.md](spec/nxdn.md) 5.1) |
 | M17 stream voice, Codec2 3200 in software: the frames, the engine on the air interface, the voice task and Settings > M17 | `M17` | — | — | Needs `DMR` and a board with an air interface provider (`board.air`); off by default and left out of CI's maximal build, as it fits only beside a trimmed set (the MD-UV380's `m17` CI configuration: no `SATELLITE_TLE`, `DMR_IP_GATEWAY`, `USB_NETWORK`). Receive and transmit checked against an MMDVM hotspot's echo on the MD-UV380 ([m17.md](spec/m17.md)). On the MD-UV380: 39,244 B flash, 21,068 B RAM (the 16 KB Codec2 stack included) |
 | dPMR Mode 1 voice (ETSI TS 102 658) on the NXDN engine: the frames, receive with late entry, the dial-string IDs, the VFO's dPMR mode and the channel editor's rate | `DPMR` | ~4,000 | — | Needs `NXDN`. Checked on air on the MD-UV380: transmit against dsd-fme, receive from an SDR ([dpmr.md](spec/dpmr.md)) |
+| AES-256 on dPMR, receive and transmit: M17Forge's own format on DMR's scheme, with the NXDN AES keys | `DPMR_AES` | 2,000 | — | Needs `DPMR` and `NXDN_AES_TX`. Between radios with this firmware only. Not tried between two radios ([dpmr.md](spec/dpmr.md) 5) |
 | OOK remote controls: fixed-code 433 MHz remotes (EV1527, PT2262, binary) in named memories, sent with PTT (Tools > OOK remote) | `OOK` | ~4,600 | ~700 | Needs a board that keys its carrier fast enough (`hal_radio_t.ook_start`). Checked on the MD-UV380 against a real receiver ([ook.md](spec/ook.md)) |
 | POCSAG paging channels (1200 bit/s, ITU-R M.584): pages for the channel's RIC to the message inbox, messages sent as pages | `POCSAG` | ~3,800 | — | Needs an air-framed mode and DMR SMS; the engine borrows the DMR vocoder's memory while it runs. Host tests only, not yet tried on air ([pocsag.md](spec/pocsag.md)) |
 | TETRA receive, Tools > TETRA: a network (TMO) or direct mode (DMO), the cell, the groups talking, a group filter, roaming, voice with ETSI's tables added by the user | `TETRA` | ~32,600 | ~4,300 | On on the DM-32UV only, the only board with samples for it ([tetra.md](spec/tetra.md)) |

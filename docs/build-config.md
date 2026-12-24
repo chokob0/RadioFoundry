@@ -158,6 +158,7 @@ below are for an STM32F4 radio.
 | `CONFIG_NXDN_SCRAMBLER` | = NXDN | 15-bit NXDN Scrambler for conventional voice calls. Needs `NXDN`. |
 | `CONFIG_NXDN_AES` | = NXDN | NXDN AES-256 voice decryption (`docs/spec/nxdn.md` 5.1): conventional calls whose key the channel's system holds play. Needs `NXDN` |
 | `CONFIG_NXDN_AES_TX` | = NXDN_AES with DMR_AES | NXDN AES-256 on transmit: conventional channels set to a key send encrypted, never in the clear. Needs NXDN_AES and DMR_AES |
+| `CONFIG_DPMR_AES` | = NXDN_AES_TX with DPMR | AES-256 voice on dPMR, receive and transmit, in M17Forge's own format (`docs/spec/dpmr.md` 5): between radios with this firmware only. Needs DPMR and NXDN_AES_TX |
 | `CONFIG_DSTAR` | n | D-STAR DV voice (`core/dstar`, `docs/spec/dstar.md`): the engine on the air interface, the 2400 bit/s MBE codec, the VFO's D-STAR mode and D-STAR channels. Runs in P25's idle memory |
 | `CONFIG_MBE2400` | n | the 2400 bit/s MBE voice codec, compatible with D-STAR's voice frames (`core/mbe/mbe2400.h`, `docs/spec/mbe-2400.md`): the encoder, the decoder and the frame's FEC on the MBE core. On with `CONFIG_DSTAR` |
 | `CONFIG_YSF` | n | YSF (System Fusion) conventional voice (`core/ysf`, `docs/spec/ysf.md`): lyra XE1POC's frames, FEC and engine on the air interface, DN and V/D mode 1 voice through the DMR vocoder, the VFO's YSF mode and YSF channels. Needs `CONFIG_DMR`; runs in P25's idle memory |

@@ -8,12 +8,18 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "config.h"
+#if CONFIG_DPMR_AES
+#include "dpmr_aes.h"
+#include "dmr/dmrAes.h"
+#endif
 
 #define DPMR_PREAMBLE_BITS	72u
 #define DPMR_HEADER_BITS	312u	// FS1 48 + MI0 120 + CC 24 + MI1 120 (after the preamble)
 #define DPMR_FRAME_BITS		384u	// one 80 ms payload frame: FS2 or CC 24 + CCH 72 + 4 x TCH 72
 #define DPMR_END_BITS		96u	// FS3 24 + END0 36 + END1 36 (clause 7.7: one 36-bit block, repeated)
 #define DPMR_TCH_BYTES		9u
+#define DPMR_VERSION_MFR	3u	// V: manufacturer specific TCH content (table 5.111)
 #define DPMR_ID_ALL		0xF833A6u	// "*******": All Talkgroup ID10, every MS whatever its prefix (table A.4)
 
 typedef struct {
@@ -53,6 +59,7 @@ typedef struct {
 	uint32_t called, calling;
 	uint8_t mode, version, format;
 	bool emergency;
+	uint8_t mi_type, mi_det;
 } dpmr_mi_t;
 bool dpmr_mi_decode(const uint8_t air[15], dpmr_mi_t *out);
 
@@ -69,8 +76,23 @@ typedef struct {
 	uint8_t silence[DPMR_TCH_BYTES];	// what completes an ended superframe
 	uint16_t nsyms, ready, sent;
 	uint8_t block[DPMR_BLOCK_SYMS / 4];
+#if CONFIG_DPMR_AES
+	const aes256_ctx_t *key;	// NULL: a clear call
+	dmrAesSeq_t *seq;		// the radio's MI sequence: superframes are used up as they start
+	dpmr_pi_t pi;			// of the superframe in hand; the first one's until it starts
+	uint32_t first_mi, sf;		// superframes started
+	uint8_t ks[DPMR_AES_FRAME_KS];
+	uint8_t quiet[DPMR_TCH_BYTES];	// goes for a voice frame that can't be encrypted
+#endif
 } dpmr_tx_t;
 void dpmr_tx_begin(dpmr_tx_t *t, const dpmr_tx_cfg_t *cfg);
+#if CONFIG_DPMR_AES
+// An AES-256 call (docs/spec/dpmr.md 5) from the over seq holds (its tx_mi): a second header with the algorithm, key ID
+// and MI, then encrypted superframes. key, seq: the caller's until the call is done. The call ends by itself where the
+// saved reservation does. False, and no symbols: no key or no MI
+bool dpmr_tx_begin_aes(dpmr_tx_t *t, const dpmr_tx_cfg_t *cfg, const aes256_ctx_t *key, uint8_t key_id, dmrAesSeq_t *seq,
+		       const uint8_t silence[DPMR_TCH_BYTES]);
+#endif
 uint16_t dpmr_tx_ready(const dpmr_tx_t *t, uint16_t *first);	// symbols from `first` that can go now
 const uint8_t *dpmr_tx_syms(const dpmr_tx_t *t);
 void dpmr_tx_sent(dpmr_tx_t *t, uint16_t n);

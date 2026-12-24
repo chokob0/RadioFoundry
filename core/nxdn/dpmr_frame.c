@@ -190,36 +190,53 @@ unsigned dpmr_preamble(uint8_t *out, unsigned bits)
 }
 
 // MI: 72 bits + CRC8, Hamming, 12 x 10 interleave, scrambled (clause 7.6)
-static void put_mi(uint8_t *out, unsigned pos, const dpmr_tx_cfg_t *cfg)
+static void put_mi(uint8_t *out, unsigned pos, const dpmr_mi_t *mi)
 {
 	uint8_t d[10] = {0};
 	unsigned p = 0;
-	put_bits(d, &p, 0, 4);				// MT: Communications_Start header
-	put_bits(d, &p, cfg->called & 0xFFFFFFu, 24);	// ID0 + 1
-	put_bits(d, &p, cfg->calling & 0xFFFFFFu, 24);	// ID2 + 3
-	put_bits(d, &p, 0, 3);				// M: voice
-	put_bits(d, &p, 0, 2);				// V: standard TCH
-	put_bits(d, &p, cfg->all_call ? 0u : 1u, 2);	// F: all call / peer to peer
-	put_bits(d, &p, cfg->emergency ? 1u : 0u, 1);	// EP
-	put_bits(d, &p, 0, 1 + 3 + 8);			// PM, MI_TYPE, MI_DET: N/A
+	put_bits(d, &p, mi->mt, 4);
+	put_bits(d, &p, mi->called & 0xFFFFFFu, 24);	// ID0 + 1
+	put_bits(d, &p, mi->calling & 0xFFFFFFu, 24);	// ID2 + 3
+	put_bits(d, &p, mi->mode, 3);
+	put_bits(d, &p, mi->version, 2);
+	put_bits(d, &p, mi->format, 2);
+	put_bits(d, &p, mi->emergency ? 1u : 0u, 1);	// EP
+	put_bits(d, &p, 0, 1);				// PM: N/A
+	put_bits(d, &p, mi->mi_type, 3);
+	put_bits(d, &p, mi->mi_det, 8);
 	put_bits(d, &p, crc_bits(d, 72, 8, 0x07), 8);
 	ham_interleave(out, pos, d, 10);
 	scramble(out, pos, 120);
 }
 
-unsigned dpmr_header(uint8_t out[DPMR_HEADER_BITS / 8], const dpmr_tx_cfg_t *cfg)
+static unsigned put_header(uint8_t out[DPMR_HEADER_BITS / 8], uint8_t cc, const dpmr_mi_t *mi)
 {
 	unsigned pos = 0;
 	copy_bytes(out, &pos, FS1, 6);
-	put_mi(out, pos, cfg);
+	put_mi(out, pos, mi);
 	pos += 120;
-	copy_bytes(out, &pos, CC_TABLE[cfg->cc & 63u], 3);
-	put_mi(out, pos, cfg);
+	copy_bytes(out, &pos, CC_TABLE[cc & 63u], 3);
+	put_mi(out, pos, mi);
 	return pos + 120;
 }
 
-unsigned dpmr_payload(uint8_t out[DPMR_FRAME_BITS / 8], const dpmr_tx_cfg_t *cfg, unsigned fn,
-		      const uint8_t tch[4][DPMR_TCH_BYTES])
+// Communications_Start, voice, standard TCH; MI_TYPE and MI_DET: N/A
+static dpmr_mi_t start_mi(const dpmr_tx_cfg_t *cfg)
+{
+	return (dpmr_mi_t){ .called = cfg->called, .calling = cfg->calling, .format = cfg->all_call ? 0u : 1u,
+			    .emergency = cfg->emergency };
+}
+
+unsigned dpmr_header(uint8_t out[DPMR_HEADER_BITS / 8], const dpmr_tx_cfg_t *cfg)
+{
+	dpmr_mi_t mi = start_mi(cfg);
+
+	return put_header(out, cfg->cc, &mi);
+}
+
+// sld: the slow data's two bytes, each with its CONT bit; 0 and mode, version 0 in a standard call
+static unsigned put_payload(uint8_t out[DPMR_FRAME_BITS / 8], const dpmr_tx_cfg_t *cfg, unsigned fn,
+			    const uint8_t tch[4][DPMR_TCH_BYTES], uint8_t mode, uint8_t version, uint32_t sld)
 {
 	unsigned pos = 0;
 	fn &= 3u;
@@ -230,11 +247,12 @@ unsigned dpmr_payload(uint8_t out[DPMR_FRAME_BITS / 8], const dpmr_tx_cfg_t *cfg
 	unsigned p = 0;
 	put_bits(d, &p, fn, 2);
 	put_bits(d, &p, (fn & 1u) ? id & 0xFFFu : (id >> 12) & 0xFFFu, 12);
-	put_bits(d, &p, 0, 3);
-	put_bits(d, &p, 0, 2);
+	put_bits(d, &p, mode, 3);
+	put_bits(d, &p, version, 2);
 	put_bits(d, &p, cfg->all_call ? 0u : 1u, 2);
 	put_bits(d, &p, cfg->emergency ? 1u : 0u, 1);
-	put_bits(d, &p, 0, 1 + 18);
+	put_bits(d, &p, 0, 1);
+	put_bits(d, &p, sld, 18);
 	put_bits(d, &p, crc_bits(d, 41, 7, 0x09), 7);
 	ham_interleave(out, pos, d, 6);
 	scramble(out, pos, 72);
@@ -242,6 +260,12 @@ unsigned dpmr_payload(uint8_t out[DPMR_FRAME_BITS / 8], const dpmr_tx_cfg_t *cfg
 	for (unsigned i = 0; i < 4; i++)
 		copy_bytes(out, &pos, tch[i], DPMR_TCH_BYTES);
 	return pos;
+}
+
+unsigned dpmr_payload(uint8_t out[DPMR_FRAME_BITS / 8], const dpmr_tx_cfg_t *cfg, unsigned fn,
+		      const uint8_t tch[4][DPMR_TCH_BYTES])
+{
+	return put_payload(out, cfg, fn, tch, 0, 0, 0);
 }
 
 unsigned dpmr_end(uint8_t out[DPMR_END_BITS / 8])
@@ -289,11 +313,60 @@ bool dpmr_mi_decode(const uint8_t air[15], dpmr_mi_t *out)
 	out->version = (uint8_t)get_bits(d, 55, 2);
 	out->format = (uint8_t)get_bits(d, 57, 2);
 	out->emergency = get_bits(d, 59, 1) != 0;
+	out->mi_type = (uint8_t)get_bits(d, 61, 3);
+	out->mi_det = (uint8_t)get_bits(d, 64, 8);
 	return true;
 }
 
 // ── Transmit state machine ──
-enum { TX_HEAD, TX_SF, TX_END, TX_DONE };
+enum { TX_HEAD, TX_KEY, TX_SF, TX_END, TX_DONE };
+
+#if CONFIG_DPMR_AES
+static bool tx_aes(const dpmr_tx_t *t) { return t->key != NULL; }
+
+// The call's header says manufacturer specific content and that a key header follows
+static void aes_header(dpmr_tx_t *t, uint8_t *out)
+{
+	dpmr_mi_t mi = start_mi(&t->cfg);
+
+	mi.mode = 1;		// voice with slow data
+	mi.version = DPMR_VERSION_MFR;
+	mi.mi_type = DPMR_AES_MI_TYPE;
+	mi.mi_det = DPMR_AES_ALG;
+	if (t->state == TX_KEY) {
+		mi.mt = DPMR_AES_KEY_MT;
+		mi.called = (uint32_t)t->pi.alg << 16 | (uint32_t)t->pi.key_id << 8 | t->pi.mi >> 24;
+		mi.calling = t->pi.mi & 0xFFFFFFu;
+	}
+	put_header(out, t->cfg.cc, &mi);
+}
+
+// A superframe starts: its MI, inside the reservation. False: none left, the call can't go on
+static bool aes_superframe(dpmr_tx_t *t)
+{
+	if (t->seq->tx_mi != t->first_mi || t->sf >= t->seq->left || t->sf >= DMR_AES_SF_MAX)
+		return false;
+	if (t->sf)
+		t->pi.mi = dmrAesMiNext(t->pi.mi);
+	t->seq->tx_used = ++t->sf;	// used from its first frame: a cut-short one counts
+	return true;
+}
+
+// The head of a frame: its key stream, and two bytes of what the superframe announces (the next one's MI)
+static void aes_payload(dpmr_tx_t *t, const uint8_t tch[4][DPMR_TCH_BYTES])
+{
+	dpmr_pi_t next = t->pi;
+	uint8_t w[DPMR_AES_WIRE_BYTES];
+
+	next.mi = dmrAesMiNext(next.mi);
+	dpmr_aes_wire(w, &next);
+	dpmr_aes_keystream(t->key, t->pi.mi, t->fn, t->ks);
+	put_payload(t->block, &t->cfg, t->fn, tch, 1, DPMR_VERSION_MFR,
+		    (uint32_t)w[2 * t->fn] << 9 | (t->fn == 3 ? 0x100u : 0u) | w[2 * t->fn + 1]);
+}
+#else
+static bool tx_aes(const dpmr_tx_t *t) { (void)t; return false; }
+#endif
 
 static void tx_block(dpmr_tx_t *t, uint8_t state)
 {
@@ -302,8 +375,13 @@ static void tx_block(dpmr_tx_t *t, uint8_t state)
 	t->nvoice = 0;
 	switch (state) {
 	case TX_HEAD:
+	case TX_KEY:
 		dpmr_preamble(t->block, DPMR_PREAMBLE_BITS);
 		dpmr_header(t->block + DPMR_PREAMBLE_BITS / 8, &t->cfg);
+#if CONFIG_DPMR_AES
+		if (tx_aes(t))
+			aes_header(t, t->block + DPMR_PREAMBLE_BITS / 8);
+#endif
 		t->nsyms = t->ready = DPMR_BLOCK_SYMS;
 		break;
 	case TX_SF:
@@ -328,6 +406,25 @@ void dpmr_tx_begin(dpmr_tx_t *t, const dpmr_tx_cfg_t *cfg)
 	tx_block(t, TX_HEAD);
 }
 
+#if CONFIG_DPMR_AES
+bool dpmr_tx_begin_aes(dpmr_tx_t *t, const dpmr_tx_cfg_t *cfg, const aes256_ctx_t *key, uint8_t key_id, dmrAesSeq_t *seq,
+		       const uint8_t silence[DPMR_TCH_BYTES])
+{
+	memset(t, 0, sizeof *t);
+	t->state = TX_DONE;
+	if (!key || !seq || !seq->tx_mi || !seq->left)
+		return false;
+	t->cfg = *cfg;
+	t->key = key;
+	t->seq = seq;
+	memcpy(t->quiet, silence, DPMR_TCH_BYTES);
+	t->first_mi = seq->tx_mi;
+	t->pi = (dpmr_pi_t){ DPMR_AES_ALG, key_id, seq->tx_mi };
+	tx_block(t, TX_HEAD);
+	return true;
+}
+#endif
+
 uint16_t dpmr_tx_ready(const dpmr_tx_t *t, uint16_t *first)
 {
 	*first = t->sent;
@@ -346,8 +443,9 @@ void dpmr_tx_sent(dpmr_tx_t *t, uint16_t n)
 		return;
 	switch (t->state) {
 	case TX_HEAD:
+	case TX_KEY:
 		t->fn = 0;
-		tx_block(t, t->ending ? TX_END : TX_SF);
+		tx_block(t, t->ending ? TX_END : tx_aes(t) && t->state == TX_HEAD ? TX_KEY : TX_SF);
 		break;
 	case TX_SF:
 		t->fn = (uint8_t)((t->fn + 1u) & 3u);
@@ -373,13 +471,35 @@ bool dpmr_tx_voice(dpmr_tx_t *t, const uint8_t tch[DPMR_TCH_BYTES])
 {
 	if (!dpmr_tx_wants_voice(t))
 		return false;
+#if CONFIG_DPMR_AES
+	if (tx_aes(t) && t->fn == 0 && t->nvoice == 0 && !aes_superframe(t)) {
+		t->ending = true;
+		tx_block(t, TX_END);
+		return false;
+	}
+#endif
 	t->nvoice++;
 	if (t->nvoice == 1) {
 		// The frame's head: FS2 or CC and the CCH; the TCH bytes are written as they come
 		uint8_t silent[4][DPMR_TCH_BYTES] = {{0}};
-		dpmr_payload(t->block, &t->cfg, t->fn, (const uint8_t (*)[DPMR_TCH_BYTES])silent);
+#if CONFIG_DPMR_AES
+		if (tx_aes(t))
+			aes_payload(t, (const uint8_t (*)[DPMR_TCH_BYTES])silent);
+		else
+#endif
+			dpmr_payload(t->block, &t->cfg, t->fn, (const uint8_t (*)[DPMR_TCH_BYTES])silent);
 	}
-	memcpy(t->block + 12 + (t->nvoice - 1u) * DPMR_TCH_BYTES, tch, DPMR_TCH_BYTES);
+	uint8_t *at = t->block + 12 + (t->nvoice - 1u) * DPMR_TCH_BYTES;
+	memcpy(at, tch, DPMR_TCH_BYTES);
+#if CONFIG_DPMR_AES
+	// (a frame whose FEC is no good would go out as it is, in the clear: silence instead, which always encrypts)
+	const uint8_t *ks = t->ks + (t->nvoice - 1u) * DPMR_AES_TCH_KS;
+	if (tx_aes(t) && !dpmr_aes_tch(ks, at)) {
+		memcpy(at, t->quiet, DPMR_TCH_BYTES);
+		if (!dpmr_aes_tch(ks, at))
+			memset(at, 0, DPMR_TCH_BYTES);
+	}
+#endif
 	t->ready = (uint16_t)(48u + 36u * t->nvoice);
 	return true;
 }

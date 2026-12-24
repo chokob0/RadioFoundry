@@ -336,6 +336,12 @@ static void test_traffic_keys(void)
 	CHECK(codeplug_kv_set(CODEPLUG_KEY_TRAFFIC + 5, aes, sizeof aes));
 	CHECK(nxdn_system_aes_key(2, 63, got) && !memcmp(got, aes + 5, sizeof got));
 	CHECK(!nxdn_system_aes_key(2, 0, got) && !nxdn_system_aes_key(1, 63, got) && !nxdn_system_aes_key(2, 64, got));
+	nxdn_keys_t held;
+	nxdn_keys_load(&held, 2, 63);
+	CHECK(nxdn_keys_aes(&held, 63, got) && !memcmp(got, aes + 5, sizeof got) && !nxdn_keys_aes(&held, 0, got));
+	CHECK(nxdn_keys_scramble(&held, 0) == 0x1278 && nxdn_keys_scramble(&held, 63) == 0x1234 && held.aes_n == 1);
+	nxdn_keys_load(&held, 1, 63);
+	CHECK(held.aes_n == 0 && !nxdn_keys_scramble(&held, 63));
 	CHECK(codeplug_kv_set(CODEPLUG_KEY_TRAFFIC + 5, aes, sizeof aes - 1) && !nxdn_system_aes_key(2, 63, got));
 	CHECK(nxdn_system_key(2, NXDN_CIPHER_SCRAMBLE, 63) == 0x1234);
 	for (uint8_t id = 2; id <= 4; id++)

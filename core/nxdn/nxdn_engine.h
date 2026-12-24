@@ -26,7 +26,7 @@ typedef struct {
 	// every frame is `silence`
 	bool (*tx_voice)(uint8_t ehr[NXDN_EHR_BYTES], void *ctx);
 #if CONFIG_NXDN_SCRAMBLER
-	// Resolve a key when a call needs it. Zero means unavailable.
+	// Resolve a key when a call needs it, in the provider's task: from memory, not flash. Zero means unavailable.
 	uint16_t (*traffic_key)(uint8_t system, uint8_t cipher, uint8_t id, void *ctx);
 #endif
 #if CONFIG_NXDN_AES
@@ -38,8 +38,8 @@ typedef struct {
 typedef struct {
 	bool rate9600;		// 9600 bit/s, 12.5 kHz (EHR voice); else 4800 bit/s, 6.25 kHz
 #if CONFIG_DPMR
-	// dPMR Mode 1 instead of NXDN (dpmr.h): rate9600, the RANs, the squelch and the cipher are not used; every call
-	// is played. What a call sends: dpmr_tx (its calling ID 0: receive only)
+	// dPMR Mode 1 instead of NXDN (dpmr.h): rate9600, the RANs and the squelch are not used; every call
+	// is played, one with AES-256 (dpmr_aes.h) with its key. What a call sends: dpmr_tx (its calling ID 0: receive only)
 	bool dpmr;
 	dpmr_tx_cfg_t dpmr_tx;
 #endif
@@ -100,6 +100,9 @@ typedef struct {
 	aes256_ctx_t tx_aes_key;
 	bool tx_have_key;
 	uint64_t tx_seed;
+#endif
+#if CONFIG_DPMR_AES
+	dmrAesSeq_t *tx_seq;		// a dPMR AES call's MI sequence, an over begun in it; used up by the call. NULL: no call goes
 #endif
 	uint8_t frame[NXDN_FRAME_BYTES];	// the framer's frame buffer ...
 	int8_t soft[NXDN_FRAME_SYMS];		// ... and its soft values, for the Viterbi decoder

@@ -479,7 +479,9 @@ test("vectors: NXDN conventional block, unit ID record", () => {
 	assert.ok(vectors("nxdnconv").length >= 10);
 	for (const l of vectors("nxdnconv")) {
 		const [b, ...p] = l.split(" ");
-		assert.deepEqual(nxdn.decodeConv(bytes(b) ?? new Uint8Array(0)), conv(...p), l);
+		const { dpmr, ...got } = nxdn.decodeConv(bytes(b) ?? new Uint8Array(0));	// (bit 3: ours, not in the vectors)
+		assert.equal(!!dpmr, ((bytes(b)?.[0] ?? 0) & 8) !== 0, l);
+		assert.deepEqual(got, conv(...p), l);
 	}
 	for (const l of vectors("nxdnenc")) {
 		const [rate, rx, tx, sq, b] = l.split(" ");
@@ -723,6 +725,27 @@ test("NXDN: AES-256 keys beside scrambler ones, and a channel that transmits wit
 	txKey.set(a, null);
 	assert.equal(txKey.get(a), null);
 	assert.equal(hexOf(mod.encode(a.params, aes)).slice(6), "0000");
+});
+
+test("NXDN: a channel in dPMR round-trips, and transmits with an AES key only", () => {
+	const { m, a } = nxdnSample();
+	const system = newSystem(m, 4, "Operations");
+	system.trafficKeys = [{ id: 9, seed: 5 }, { id: 9, algorithm: 3, key: "22".repeat(32) }];
+	m.systems.push(system);
+	numberAll(m);
+	a.system = system;
+	a.params = { ...a.params, rate9600: true, squelch: 0, dpmr: true, txKeyId: 9, txCipher: 3 };
+	const mod = KINDS.find((k) => k.id === 4).module, bytes = mod.encode(a.params);
+	assert.equal(bytes[0], 0x0C);
+	const d = decode(encode(m));
+	assert.equal(d.channels[0].params.dpmr, true);
+	assert.deepEqual(encode(d).bytes, encode(m).bytes);
+	assert.ok(!has(validate(d), "dpmr_aes_only", d.channels[0]));
+	d.channels[0].params = { ...d.channels[0].params, txCipher: undefined };
+	assert.ok(has(validate(d), "dpmr_aes_only", d.channels[0]));
+	const { dpmr, ...nxdn } = a.params;
+	assert.equal(mod.encode(nxdn, bytes)[0], 0);
+	assert.equal(mod.decode(mod.encode(nxdn, bytes)).dpmr, undefined);
 });
 
 test("P25: a transmit key round-trips, clears, and another algorithm's fields are kept", () => {

@@ -20,6 +20,9 @@ bool radio_aes_data_config(const channel_t *ch, struct dmrDataPrivacy_s *out);
 uint64_t radio_aes_p25_mi(const uint8_t key[DMR_AES_KEY_BYTES]);
 // The same for an NXDN AES call's first IV seed (docs/spec/nxdn.md 5.1): apart from P25's under the same key
 uint64_t radio_aes_nxdn_seed(const uint8_t key[DMR_AES_KEY_BYTES]);
+// An over of the MI sequence itself for a dPMR AES call (docs/spec/dpmr.md 5), as a DMR call takes one: the call counts
+// its superframes in tx_used. NULL: none (no saved reservation left)
+dmrAesSeq_t *radio_aes_dpmr_over(void);
 // Whether it would give one now
 bool radio_aes_mi_ready(void);
 // Call between overs only, including while tuned to another mode.

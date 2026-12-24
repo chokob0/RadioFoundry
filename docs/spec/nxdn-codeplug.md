@@ -29,10 +29,10 @@ The tag ([channel-modes.md](channel-modes.md) 2): optional system of type 4, fla
 
 | Offset | Size | Field |
 |---|---|---|
-| 0 | 1 | Bits 0-1 squelch: 0 RAN (every call of the RX RAN), 1 selective (2.1); 2 and 3 read as RAN. Bit 2: 4800 bit/s; clear: 9600 bit/s. Bits 3-7: 0 |
+| 0 | 1 | Bits 0-1 squelch: 0 RAN (every call of the RX RAN), 1 selective (2.1); 2 and 3 read as RAN. Bit 2: 4800 bit/s; clear: 9600 bit/s. Bit 3: dPMR ([dpmr.md](dpmr.md) 4), bit 2 set too. Bits 4-7: 0 |
 | 1 | 1 | RX RAN, 0 to 63; 0 = every RAN (TS 1-B 4.1.7.1). Above 63 reads as 0 |
 | 2 | 1 | TX RAN: bit 7 set = bits 5-0 hold it (0 to 63); clear = the RX RAN, 1 when the RX RAN is 0. Bit 6: 0, set reads as clear |
-| 3 | 1 | Transmit cipher: 0 or absent = clear, 1 = NXDN Scrambler, 3 = AES-256 ([nxdn.md](nxdn.md) 5.1). Other values refuse PTT, and so does 3 in firmware up to v26.12.19 |
+| 3 | 1 | Transmit cipher: 0 or absent = clear, 1 = NXDN Scrambler, 3 = AES-256 ([nxdn.md](nxdn.md) 5.1; on dPMR [dpmr.md](dpmr.md) 5). dPMR has no scrambler: 1 refuses PTT there. Other values refuse PTT, and so does 3 in firmware up to v26.12.19 |
 | 4 | 1 | Transmit key ID, 0 to 63, from the channel's system (3). Absent with a nonzero cipher refuses PTT |
 
 A zeroed block, or none, is 9600 bit/s, RAN squelch, every RAN received and RAN 1 sent; with the tag's flag bit 0

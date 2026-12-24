@@ -7,7 +7,7 @@
 #include <string.h>
 #include "radio/radio_air_mem.h"
 #if CONFIG_NXDN
-#include "nxdn/nxdn_engine.h"
+#include "radio/radio_nxdn_mem.h"
 #endif
 #if CONFIG_M17
 #include "radio/radio_m17.h"
@@ -21,7 +21,7 @@
 
 static union {
 #if CONFIG_NXDN
-	nxdn_engine_t nxdn;
+	radio_nxdn_mem_t nxdn;
 #endif
 #if CONFIG_M17
 	radio_m17_mem_t m17;

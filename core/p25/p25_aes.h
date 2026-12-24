@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// P25 AES-256 voice decryption (ALGID 0x84, docs/spec/p25-aes.md): the keys a channel's system holds, the key stream
+// P25 AES-256 voice (ALGID 0x84, docs/spec/p25-aes.md): the keys a channel's system holds, the key stream
 // of a superframe in output feedback mode, and where each voice frame takes its bytes of it.
 //
 // A superframe's key stream (an LDU1 and the LDU2 after it, or a Phase 2 superframe) starts from a 128-bit IV: the
@@ -61,6 +61,10 @@ void p25_aes_apply(p25_aes_t *a, uint16_t off, uint8_t *buf, uint16_t n);
 // LDU1's from octet 27 (after the skipped block and 11 octets), an LDU2's from 128 (right after the LDU1's), and the
 // last frame of each 2 octets further on
 uint16_t p25_aes_ldu_offset(bool ldu2, uint8_t n);
+// Where an LDU's two low speed data octets take theirs: between its last two voice frames
+uint16_t p25_aes_lsd_offset(bool ldu2);
+// The 9 octets of a header or an encryption sync from the MI (the last one is 0)
+void p25_mi_put(uint8_t mi9[9], uint64_t mi);
 
 // Phase 2: AMBE+2 frame n (0..17) of a superframe (four 4V bursts and a 2V, counted from the first 4V after a 2V)
 // takes 7 octets of its key stream from octet 16 on, the first 49 bits; bits holds the frame's 49 parameter bits,

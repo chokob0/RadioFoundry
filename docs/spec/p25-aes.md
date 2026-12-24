@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 The RadioFoundry Authors -->
 
-# P25 AES-256 voice decryption
+# P25 AES-256 voice
 
-Receive only. A P25 call encrypted with AES-256 (algorithm ID 0x84) plays when the channel's system holds the key the call
+Receive (1 to 3) and, on conventional Phase 1 channels, transmit (4). A P25 call encrypted with AES-256 (algorithm ID 0x84) plays when the channel's system holds the key the call
 names. This covers conventional and trunked calls, Phase 1 and Phase 2. Nothing here finds a key. Without the key, a
 call stays silent, as before ([p25.md](p25.md)). Switch: `CONFIG_P25_AES`, on with `CONFIG_P25`.
 
@@ -58,11 +58,51 @@ Editor holds them in the system form. It has a Generate button and handles them 
 The screen shows such a call as a played one marked ENC. The debug link view has `p25.aes_keys`: the keys loaded at
 the last start.
 
-## 4. Tests
+## 4. Transmit
+
+`CONFIG_P25_AES_TX`, on with `CONFIG_P25_AES` and `CONFIG_DMR_AES`. A conventional channel whose parameter block names
+a key ([p25-codeplug.md](p25-codeplug.md) 2.4) sends every call encrypted with it. Trunked channels and the VFO send in
+the clear; Phase 2 has no transmit side.
+
+Ported from RadioFoundry pull requests [2081](https://github.com/RadioFoundry/RadioFoundry/pull/2081) (Trunkmaan) and
+[2015](https://github.com/RadioFoundry/RadioFoundry/pull/2015) (dB-SPL): the frame fields, the encrypted low speed data,
+the refusals and the channel's block are theirs. The message indicators' source is not (below).
+
+| Part | Rule |
+|---|---|
+| Header | The call's first MI, ALGID 0x84, the key ID |
+| Each LDU2 | The next superframe's MI, ALGID, key ID in the encryption sync |
+| Voice | As in 2. Silence that fills an LDU is encrypted too |
+| Low speed data | The two octets before an LDU's last frame's: 115 (LDU1), 216 (LDU2) |
+| Link control, status symbols | In the clear: talk group and unit IDs are readable |
+| Key | Loaded when P25 starts on the channel, apart from the receive keys; wiped when it stops |
+
+| PTT is refused | Reason shown |
+|---|---|
+| The system has no such key, or the channel names another algorithm or encrypted IDs | `aes_key` |
+| No saved MI reservation yet (about 2 s after the first tune) | `aes_wait` |
+| A build without `CONFIG_P25_AES_TX` | refused |
+
+A channel set to encrypt is never sent in the clear: the engine checks key and MI again when a call begins.
+
+**First MI of a call.** OFB must never start twice from one MI under one key. Each call uses up one position of the
+sequence DMR AES keeps and saves ([dmr-voice.md](dmr-voice.md) 5.1.1), so no position comes back after a restart. The
+MI is the first 64 bits of AES-256, under the channel's key, of the chip's UID (its first word XORed with `P25A`) and
+that position. Later superframes step the LFSR. Two calls share a key stream only if their stretches of the 2^64 - 1
+sequence meet, which is improbable, not impossible. The limits of the DMR sequence hold here too: change the key after a
+factory reset or a settings restore made with the radio off.
+
+Checked on a PC: 540 speech frames encrypted by this transmit path and modulated. DSD-FME with the key gives back 516
+of them exactly, and 518 of the same speech sent in the clear (the rest differ by 1 to 3 bits); with another key, none.
+Not yet tried on air. The pull request was, with a Kenwood NX-5200.
+
+## 5. Tests
 
 | Test | What |
 |---|---|
 | `tests/host/p25AesTest` | The LFSR both ways, the IV, the key stream against vectors from an independent AES implementation (OpenSSL), the offsets |
+| `tests/host/p25EngineTest` | An encrypted call between two engines: every frame back with the key, none without it; no key, no MI, another algorithm: refused |
+| `tests/host/radioCoreTest` (`test_p25_aes_tx`) | A stored channel: refused without key or reservation, then encrypted; a new MI each call and after a restart |
 | `tests/host/p25p2Test` | A Phase 2 channel encrypted here: every frame back with the key, late entry, a key ID not held |
 | `tools/bench/p25tool.py selftest` | Phase 1: `p25tool gen --aes-key` and `decode --aes-key`, late entry, no key and another key ID |
 | DSD-FME | `p25tool gen --aes-key` decoded by DSD-FME with the same key gives the same audio as the clear call, sample for sample |

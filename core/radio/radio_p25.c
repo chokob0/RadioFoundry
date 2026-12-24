@@ -29,6 +29,10 @@
 #include "codeplug/codeplug_records.h"
 #include "codeplug/codeplug_tag.h"
 #endif
+#if CONFIG_P25_AES_TX
+#include "radio/radio_aes.h"
+#include "radio/radio.h"
+#endif
 #if CONFIG_P25_TRUNK
 #include "hal_time.h"
 #include "p25/p25_follow.h"
@@ -124,11 +128,19 @@ typedef struct {
 		};
 #endif
 	};
-	p25_trunk_t trunk;
+	union {
+		p25_trunk_t trunk;
+#if CONFIG_P25_AES_TX
+		p25_aes_t tx_aes;	// a conventional channel's transmit key: a trunked one doesn't encrypt what it sends
+#endif
+	};
 #else
 	p25_engine_t eng;
 #if CONFIG_IMBE
 	p25_voice_mem_t voice;
+#endif
+#if CONFIG_P25_AES_TX
+	p25_aes_t tx_aes;
 #endif
 #endif
 #if CONFIG_P25_AES
@@ -325,6 +337,34 @@ static void keys_load(p25_aes_t *a, const channel_t *ch)
 }
 #endif
 
+#if CONFIG_P25_AES_TX
+// The key a conventional channel transmits with, into its own memory: the receiver's task uses mem->aes
+static void tx_key_load(p25_mem_t *m, const channel_t *ch, p25_engine_cfg_t *cfg)
+{
+	uint8_t key[AES256_KEY_BYTES];
+
+	p25_aes_clear(&m->tx_aes);
+	cfg->tx_aes = &m->tx_aes;
+	if (cfg->tx_alg == P25_ALGID_AES256 && ch->system != CODEPLUG_SYSTEM_NONE &&
+	    codeplug_traffic_key(ch->system, P25_ALGID_AES256, cfg->tx_kid, key, sizeof key) == (int)sizeof key)
+		p25_aes_add(&m->tx_aes, cfg->tx_kid, key);
+	dmrAesWipe(key, sizeof key);
+}
+
+const uint8_t *radio_p25_tx_key(void)
+{
+	return mem != NULL && !radio_p25_trunked() && mem->eng.cfg.tx_alg != 0 && mem->tx_aes.keys_n != 0 ?
+	       mem->tx_aes.keys[0].key : NULL;
+}
+
+uint8_t radio_p25_tx_deny(void)
+{
+	if (mem == NULL || radio_p25_trunked() || mem->eng.cfg.tx_alg == 0)
+		return TXDENY_NONE;
+	return radio_p25_tx_key() == NULL ? TXDENY_AES_KEY : radio_aes_mi_ready() ? TXDENY_NONE : TXDENY_AES_WAIT;
+}
+#endif
+
 void radio_p25_params(const channel_t *ch, uint16_t number, uint32_t own_id, p25_engine_cfg_t *cfg)
 {
 	p25_conv_cfg_t cc;
@@ -341,6 +381,10 @@ void radio_p25_params(const channel_t *ch, uint16_t number, uint32_t own_id, p25
 		cfg->unit_id = (set.unit_id != 0 ? set.unit_id : cc.unit_id) & 0xFFFFFFu;
 		talk_lc(&cfg->tx_lc, cc.target_unit, cc.target);
 		cfg->talkaround = cc.talkaround;
+		cfg->tx_alg = cc.conv.tx_alg;
+#if CONFIG_P25_AES_TX
+		cfg->tx_kid = cc.conv.tx_kid;
+#endif
 		return;
 	}
 	cfg->rx_nac = set.rx_nac;
@@ -1025,7 +1069,12 @@ bool radio_p25_begin(const channel_t *ch, uint16_t number, uint32_t own_id)
 		ttx = (mem->trunk.cfg.flags & P25_FOLLOW_TX) != 0;
 	} else
 #endif
+	{
 		radio_p25_params(ch, number, own_id, &cfg);
+#if CONFIG_P25_AES_TX
+		tx_key_load(mem, ch, &cfg);
+#endif
+	}
 #if CONFIG_IMBE
 	p25VoiceBegin(&mem->voice);
 	hooks = p25VoiceHooks();
@@ -1062,6 +1111,10 @@ bool radio_p25_begin(const channel_t *ch, uint16_t number, uint32_t own_id)
 	if (!p25_engine_begin(&mem->eng, board.air, &cfg, hooks, NULL)) {
 #if CONFIG_P25_AES
 		p25_aes_wipe(&mem->aes);
+#endif
+#if CONFIG_P25_AES_TX
+		if (!radio_p25_trunked())
+			p25_aes_wipe(&mem->tx_aes);
 #endif
 #if CONFIG_P25_TRUNK
 		if (trunk)
@@ -1128,8 +1181,12 @@ void radio_p25_end(void)
 		p25_engine_view(&mem->eng, &ev);
 		count(&ev);
 	}
-	if (!radio_p25_trunked())
+	if (!radio_p25_trunked()) {
 		conv_keep();
+#if CONFIG_P25_AES_TX
+		p25_aes_wipe(&mem->tx_aes);
+#endif
+	}
 #if CONFIG_P25_TRUNK
 	if (trunk) {
 		p25_follow_end(&mem->trunk.f);
@@ -1179,6 +1236,9 @@ void radio_p25_apply(const channel_t *ch, uint16_t number, uint32_t own_id)
 #if CONFIG_P25_AES
 	cfg.aes = e->cfg.aes;
 #endif
+#if CONFIG_P25_AES_TX
+	tx_key_load(mem, ch, &cfg);
+#endif
 	p25_engine_set(e, &cfg);
 }
 
@@ -1194,6 +1254,9 @@ static void settings_view(radio_p25_view_t *n)
 	n->talk = s.tx_dst;
 	if (s.unit_call)
 		n->flags |= RADIO_P25_TALK_UNIT;
+#if CONFIG_P25_AES_TX
+	n->tx_enc = mem != NULL && !radio_p25_trunked() && mem->eng.cfg.tx_alg != 0;
+#endif
 }
 
 bool radio_p25_poll(radio_p25_view_t *v)
@@ -1331,6 +1394,12 @@ bool radio_p25_tx_prepare(void)
 		}
 		trunk_tx_nac(mem);
 	}
+#endif
+#if CONFIG_P25_AES_TX
+	const uint8_t *key = radio_p25_tx_key();
+
+	if (key != NULL && p25_engine_tx_state(&mem->eng) == AIR_TX_IDLE)
+		mem->eng.tx_mi = radio_aes_p25_mi(key);
 #endif
 	if (!p25_engine_tx_prepare(&mem->eng)) {
 		return false;

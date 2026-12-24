@@ -26,17 +26,25 @@
 
 // A conventional channel's parameter block (2)
 #define P25_CP_CONV_LEN		5u
+// ... then what the channel transmits with (2.4): ALGID, key ID, flags. RadioFoundry's layout (its pull request 2081)
+#define P25_CP_CONV_ENC_LEN	9u
+#define P25_CP_ALG_CLEAR	0x80u
+#define P25_CP_ALG_OTHER	0x01u	// p25_conv_t.tx_alg: encryption this firmware doesn't have
+#define P25_CP_LC_PROTECT	0x01u	// flags: the link control encrypted too
 enum { P25_SQUELCH_NORMAL, P25_SQUELCH_SELECTIVE };
 typedef struct {
 	uint16_t rx_nac;	// P25_NAC_ANY: every NAC
 	uint16_t tx_nac;
 	uint8_t squelch;	// P25_SQUELCH_*
+	uint8_t tx_alg;		// decoded only: 0 = transmits in the clear, else the ALGID or P25_CP_ALG_OTHER
+	uint16_t tx_kid;
 } p25_conv_t;
 
 // Decode len bytes of a block (a short one, or none, takes the defaults); never fails: a value out of range is read as
 // its default
 void p25_conv_decode(const uint8_t *b, int len, p25_conv_t *out);
-// The block for c (P25_CP_CONV_LEN bytes): a NAC equal to its default is stored as "default"
+// The block for c (P25_CP_CONV_LEN bytes): a NAC equal to its default is stored as "default". The encryption fields
+// aren't in it: an edited channel keeps its stored ones (p25_conv_save)
 void p25_conv_encode(const p25_conv_t *c, uint8_t out[P25_CP_CONV_LEN]);
 // The radio-wide unit ID from the kind's record (len bytes, -1 = none): the DMR ID when unset or out of range
 uint32_t p25_unit_id_decode(const uint8_t *b, int len, uint32_t dmr_id);

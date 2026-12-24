@@ -215,34 +215,65 @@ void p25_call_rx_init(p25_call_rx_t *c, uint16_t nac, const p25_call_sink_t *sin
 // ── Transmit ──
 enum { TX_HDU, TX_LDU1, TX_LDU2, TX_TERM, TX_DONE };
 
+#if CONFIG_P25_AES_TX
+// The encryption octets of a header or an encryption sync: ALGID and key ID at alg, the MI at the start
+static void tx_crypt_put(const p25_call_tx_t *t, uint8_t *b, uint8_t alg)
+{
+	b[alg] = P25_ALGID_CLEAR;
+	if (t->aes) {
+		p25_mi_put(b, t->mi);
+		b[alg] = P25_ALGID_AES256;
+		b[alg + 1] = (uint8_t)(t->kid >> 8);
+		b[alg + 2] = (uint8_t)t->kid;
+	}
+}
+#else
+#define tx_crypt_put(t, b, alg)	((b)[alg] = P25_ALGID_CLEAR)
+#endif
+
 static void tx_unit(p25_call_tx_t *t, uint8_t state)
 {
 	t->state = state;
 	t->sent = 0;
 	t->nvoice = 0;
 	if (state == TX_HDU) {
-		uint8_t hdr[P25_HDR_BYTES] = { 0 };	// no message indicator: clear voice
+		uint8_t hdr[P25_HDR_BYTES] = { 0 };	// clear voice: no message indicator
 
-		hdr[10] = P25_ALGID_CLEAR;
+		tx_crypt_put(t, hdr, 10);
 		hdr[13] = (uint8_t)(t->tgid >> 8);
 		hdr[14] = (uint8_t)t->tgid;
 		t->nsyms = t->ready = P25_HDU_SYMS;
 		p25_unit_begin(t->unit, t->nsyms, t->nac, P25_DUID_HDU, t->ss);
 		p25_hdu_put(t->unit, hdr);
 	} else if (state == TX_LDU1 || state == TX_LDU2) {
+#if CONFIG_P25_AES_TX
+		uint8_t lsd[2] = { 0, 0 };	// none to send
+#else
 		static const uint8_t lsd[2] = { 0, 0 };
+#endif
 
 		// Nothing of an LDU goes out before its first voice frame: an end that comes first sends the terminator
 		// right after the LDU before (8.2.2), not an LDU of silence
 		t->nsyms = P25_LDU_SYMS;
 		t->ready = 0;
 		p25_unit_begin(t->unit, t->nsyms, t->nac, state == TX_LDU1 ? P25_DUID_LDU1 : P25_DUID_LDU2, t->ss);
+#if CONFIG_P25_AES_TX
+		// An LDU1 starts a superframe's key stream, the LDU2 after it goes on with it and carries the next one's
+		// MI. Low speed data is encrypted as the voice is
+		if (t->aes) {
+			if (state == TX_LDU1)
+				p25_aes_start(t->aes, t->mi);
+			else
+				t->mi = p25_mi_next(t->mi);
+			p25_aes_apply(t->aes, p25_aes_lsd_offset(state == TX_LDU2), lsd, sizeof lsd);
+		}
+#endif
 		if (state == TX_LDU1) {
 			p25_ldu_lc_put(t->unit, t->lc);
 		} else {
 			uint8_t es[P25_ES_BYTES] = { 0 };
 
-			es[9] = P25_ALGID_CLEAR;
+			tx_crypt_put(t, es, 9);
 			p25_ldu_es_put(t->unit, es);
 		}
 		p25_ldu_lsd_put(t->unit, lsd);
@@ -263,6 +294,16 @@ void p25_call_tx_begin(p25_call_tx_t *t, uint16_t nac, const p25_lc_t *lc, uint8
 	p25_lc_build(lc, t->lc);
 	tx_unit(t, TX_HDU);
 }
+
+#if CONFIG_P25_AES_TX
+void p25_call_tx_aes(p25_call_tx_t *t, struct p25_aes *a, uint16_t kid, uint64_t mi)
+{
+	t->aes = a;
+	t->kid = kid;
+	t->mi = mi;
+	tx_unit(t, TX_HDU);	// the header again, now with them
+}
+#endif
 
 uint16_t p25_call_tx_ready(const p25_call_tx_t *t, uint16_t *first)
 {
@@ -301,6 +342,15 @@ void p25_call_tx_voice(p25_call_tx_t *t, const uint8_t imbe[P25_IMBE_BYTES])
 {
 	if (!p25_call_tx_wants_voice(t))
 		return;
+#if CONFIG_P25_AES_TX
+	uint8_t enc[P25_IMBE_BYTES];
+
+	if (t->aes) {
+		memcpy(enc, imbe, sizeof enc);
+		p25_aes_apply(t->aes, p25_aes_ldu_offset(t->state == TX_LDU2, t->nvoice), enc, sizeof enc);
+		imbe = enc;
+	}
+#endif
 	p25_ldu_voice_put(t->unit, t->nvoice, imbe);
 	t->nvoice++;
 	t->ready = p25_ldu_voice_sym(t->nvoice);

@@ -42,6 +42,14 @@ void p25_conv_decode(const uint8_t *b, int len, p25_conv_t *out)
 	}
 	out->rx_nac = rx;
 	out->tx_nac = tx;
+	uint8_t alg = len >= 6 && b[5] != P25_CP_ALG_CLEAR ? b[5] : 0u;
+#if CONFIG_P25_AES_TX	// (without it, any of them refuses PTT)
+	if (alg != 0u && len >= (int)P25_CP_CONV_ENC_LEN && (b[8] & P25_CP_LC_PROTECT) != 0) {
+		alg = P25_CP_ALG_OTHER;		// IDs asked encrypted, not written here: refused, never sent in the clear
+	}
+	out->tx_kid = rd16(b, len, 6);
+#endif
+	out->tx_alg = alg;
 }
 
 void p25_conv_encode(const p25_conv_t *c, uint8_t out[P25_CP_CONV_LEN])
@@ -145,7 +153,8 @@ bool p25_conv_save(uint16_t number, const channel_t *ch, const p25_conv_t *conv)
 	// A tag of the kind that followed the record keeps its fallback, its other flags and what it stores after this
 	// block (an editor's or a later firmware's); else a new one
 	return codeplug_set_channel(number, &c) && (codeplug_tag_rewrite(number, c.name, &t, blk, sizeof blk) ||
-						     codeplug_tag_write(number, c.name, &t, blk, sizeof blk));
+						     // (an encrypted channel is never written again as a clear one)
+						     (conv->tx_alg == 0u && codeplug_tag_write(number, c.name, &t, blk, sizeof blk)));
 }
 
 #if CONFIG_P25_TRUNK

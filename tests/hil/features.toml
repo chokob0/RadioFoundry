@@ -98,6 +98,11 @@ switch = "P25_AES"
 spec = "docs/spec/p25-aes.md"
 source = ["core/p25/p25_aes.c", "core/p25/p25_aes.h", "core/crypto/aes256.c", "core/crypto/aes256.h"]
 
+[feature.p25_aes_tx]
+switch = "P25_AES_TX"
+spec = "docs/spec/p25-aes.md"
+source = ["core/p25/p25_call.c", "core/p25/p25_engine.c", "core/radio/radio_aes.c", "core/radio/radio_p25.c"]
+
 [feature.nxdn]
 switch = "NXDN"
 spec = "docs/spec/nxdn.md"

@@ -220,9 +220,19 @@ typedef struct {
 	bool ending;
 	uint16_t nsyms, ready, sent;	// of the unit in hand: its length, how far it is final, how far it went out
 	uint8_t unit[P25_UNIT_BYTES_MAX];
+#if CONFIG_P25_AES_TX
+	struct p25_aes *aes;	// its key in use encrypts the voice (NULL: clear)
+	uint64_t mi;		// the superframe's message indicator
+	uint16_t kid;
+#endif
 } p25_call_tx_t;
 
 void p25_call_tx_begin(p25_call_tx_t *t, uint16_t nac, const p25_lc_t *lc, uint8_t ss);
+#if CONFIG_P25_AES_TX
+// Right after p25_call_tx_begin: the call goes out encrypted with the key a has in use (p25_aes_use), key ID kid, its
+// first superframe on mi, which no call of this key used before. a is the call's alone until it is done
+void p25_call_tx_aes(p25_call_tx_t *t, struct p25_aes *a, uint16_t kid, uint64_t mi);
+#endif
 // The symbols that can go out now: n of t->unit from symbol *first. 0: waiting for a voice frame, or done
 uint16_t p25_call_tx_ready(const p25_call_tx_t *t, uint16_t *first);
 // n of them went out

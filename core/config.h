@@ -403,6 +403,14 @@
 #ifndef CONFIG_P25_AES
 #define CONFIG_P25_AES			0
 #endif
+// ... and encryption of what conventional channels send (p25-aes.md 4). Its message indicators come from DMR AES's
+// saved sequence
+#ifndef CONFIG_P25_AES_TX
+#define CONFIG_P25_AES_TX		0
+#endif
+#if CONFIG_P25_AES_TX && !(CONFIG_P25_AES && CONFIG_DMR_AES)
+#error "CONFIG_P25_AES_TX needs CONFIG_P25_AES and CONFIG_DMR_AES"
+#endif
 #if CONFIG_P25_AES && !CONFIG_P25
 #error "CONFIG_P25_AES needs CONFIG_P25"
 #endif

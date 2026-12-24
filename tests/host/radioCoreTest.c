@@ -7387,6 +7387,9 @@ static bool scan_holds_on(uint16_t number, uint32_t ms, uint16_t *visits)
 // ---- P25 conventional in the radio core (docs/spec/p25.md 7): the far radio is a P25 engine on the other fake
 // provider; it transmits calls the radio under test hears, and hears what the radio sends ----
 #include "p25/p25Voice.h"
+#if CONFIG_P25_AES_TX
+#include "p25/p25_aes.h"
+#endif
 
 static p25_engine_t far_eng;
 static bool far_running, far_tx;
@@ -8039,7 +8042,7 @@ static void test_p25_scan(void)
 	add(3, "P25 rptr", 446100000, RADIO_MODE_DMR, false, 2);	// zone Local, position 2
 	chans[3].kind = CODEPLUG_KIND_P25;
 	chans[3].system = 0xFF;
-	stored_p25[3] = (p25_conv_cfg_t){ .conv = { 0x2A0, 0x2A0, P25_SQUELCH_SELECTIVE }, .unit_id = 1234567,
+	stored_p25[3] = (p25_conv_cfg_t){ .conv = { 0x2A0, 0x2A0, P25_SQUELCH_SELECTIVE, 0, 0 }, .unit_id = 1234567,
 					  .target = 201, .target_unit = false, .talkaround = true };
 	start();
 	p25_defaults();
@@ -8115,7 +8118,7 @@ static void test_p25_dual(void)
 	add(3, "P25 rptr", 446100000, RADIO_MODE_DMR, false, 2);	// zone Local, position 2
 	chans[3].kind = CODEPLUG_KIND_P25;
 	chans[3].system = 0xFF;
-	stored_p25[3] = (p25_conv_cfg_t){ .conv = { 0x2A0, 0x2A0, P25_SQUELCH_SELECTIVE }, .unit_id = 1234567,
+	stored_p25[3] = (p25_conv_cfg_t){ .conv = { 0x2A0, 0x2A0, P25_SQUELCH_SELECTIVE, 0, 0 }, .unit_id = 1234567,
 					  .target = 201, .target_unit = false, .talkaround = true };
 	start();
 	p25_defaults();
@@ -8169,6 +8172,89 @@ static void test_p25_dual(void)
 
 // A P25 conventional channel in the codeplug (kind 2, docs/spec/p25-codeplug.md 2): the radio runs it on its own
 // parameters, the debug link's unit ID overrides for a session, and it is parked where the board can't carry P25
+#if CONFIG_P25_AES_TX
+// A stored channel that transmits with AES-256: refused without its key, then until the MI reservation is saved; then
+// on air encrypted, each call on an MI of its own, also after a restart. Never in the clear
+static void test_p25_aes_tx(void)
+{
+	static const hal_flash_map_t map = {
+		.settings_addr = 0x11000u, .settings_size = 0x8000u, .journal_addr = 0x19000u,
+		.openfw_eeprom = 0, .openfw_flash = 0x20000u, .openfw_end = 0x30000u,
+		.calibration_addr = 0x10000u, .calibration_size = 0x200u,
+		.native_addr = 0x30000u, .native_size = 0x4000u,
+	};
+	uint8_t traffic[CODEPLUG_TRAFFIC_HDR + 32] = { 2, P25_ALGID_AES256, 0x34, 0x12, 0, 9, 8, 7 };
+	uint64_t mi[4];
+
+	setup_codeplug_p25();
+	add(3, "P25 aes", 446100000, RADIO_MODE_DMR, false, 2);
+	chans[3].kind = CODEPLUG_KIND_P25;
+	chans[3].system = 2;
+	stored_p25[3] = (p25_conv_cfg_t){ .conv = { 0x293, 0x293, P25_SQUELCH_NORMAL, P25_ALGID_AES256, 0x1234 },
+					  .unit_id = 1234567, .target = 201, .talkaround = true };
+	sim_flash_create(0x40000u, &map);
+	CHECK(storage_init());
+	settings_init();
+	start();
+	p25_defaults();
+	far_begin(0x293, 1001, false, 1);
+	req(RREQ_ZONE_POS, 2);
+	CHECK(radio_p25_running() && sm.view.p25.tx_enc);
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.tx_deny == TXDENY_AES_KEY && sm.view.state != RS_TX && !hw.keyed);
+	req(RREQ_PTT, 0);
+	kv_t3_set(CODEPLUG_KEY_TRAFFIC, traffic, sizeof traffic);
+	req(RREQ_ZONE_POS, 0);
+	req(RREQ_ZONE_POS, 2);
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.tx_deny == TXDENY_AES_WAIT && sm.view.state != RS_TX && !hw.keyed);
+	req(RREQ_PTT, 0);
+	for (int i = 0; i < 4; i++) {
+		if (i == 2) {		// a restart
+			CHECK(settings_flush());
+			settings_init();
+			start();
+			far_begin(0x293, 1001, false, 1);
+			req(RREQ_ZONE_POS, 0);
+			req(RREQ_ZONE_POS, 2);
+			req(RREQ_PTT, 1);
+			CHECK(sm.view.tx_deny == TXDENY_AES_WAIT && !hw.keyed);
+			req(RREQ_PTT, 0);
+		}
+		run(50);
+		CHECK(settings_flush());
+		run(50);
+		memset(&far_heard, 0, sizeof(far_heard));
+		req(RREQ_PTT, 1);
+		CHECK(sm.view.state == RS_TX && sm.view.tx_deny == TXDENY_NONE);
+		run(1000);
+		mi[i] = far_eng.rx.mi;	// the call's sequence after this long: another start, another value
+		CHECK(far_heard.starts == 0 && far_heard.voice == 0);	// (the far radio has no key: nothing to play)
+		CHECK(far_eng.view.rx.algid == P25_ALGID_AES256 && far_eng.view.rx.kid == 0x1234 &&
+		      far_eng.view.rx.lc.src == 1234567);
+		req(RREQ_PTT, 0);
+		run(600);
+		CHECK(sm.view.state == RS_IDLE && !hw.keyed);
+		for (int k = 0; k < i; k++)
+			CHECK(mi[k] != mi[i]);
+		CHECK(mi[i] != 0);
+	}
+	// An algorithm the radio doesn't have: refused
+	stored_p25[3].conv.tx_alg = 0xAA;
+	req(RREQ_ZONE_POS, 0);
+	req(RREQ_ZONE_POS, 2);
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.tx_deny == TXDENY_AES_KEY && !hw.keyed);
+	req(RREQ_PTT, 0);
+	req(RREQ_ZONE_POS, 0);
+	far_stop();
+	kv_t3_clear();
+	sim_flash.map = NULL;
+	storage_init();
+	settings_init();
+}
+#endif
+
 static void test_p25_stored(void)
 {
 	static char buf[4096];
@@ -8180,7 +8266,7 @@ static void test_p25_stored(void)
 	chans[3].tx_hz = 451100000;
 	chans[3].kind = CODEPLUG_KIND_P25;
 	chans[3].system = 0xFF;	// no system
-	stored_p25[3] = (p25_conv_cfg_t){ .conv = { 0x2A0, 0x2A1, P25_SQUELCH_SELECTIVE }, .unit_id = 1234567,
+	stored_p25[3] = (p25_conv_cfg_t){ .conv = { 0x2A0, 0x2A1, P25_SQUELCH_SELECTIVE, 0, 0 }, .unit_id = 1234567,
 					  .target = 201, .target_unit = false, .talkaround = false };
 	start();
 	p25_defaults();
@@ -9290,7 +9376,7 @@ static void test_p25_conv_wacn_nogo(void)
 {
 	setup_codeplug_p25();
 	add(3, "P25 rpt", TS_CC1, RADIO_MODE_P25, false, 2);
-	stored_p25[3] = (p25_conv_cfg_t){ .conv = { TS_NAC, TS_NAC, P25_SQUELCH_SELECTIVE }, .unit_id = 1234567 };
+	stored_p25[3] = (p25_conv_cfg_t){ .conv = { TS_NAC, TS_NAC, P25_SQUELCH_SELECTIVE, 0, 0 }, .unit_id = 1234567 };
 	memset(&site, 0, sizeof site);
 	site.cc_hz = TS_CC1;
 	site.voice_hz = TS_VOICE;
@@ -9365,7 +9451,7 @@ static void test_p25_block_scope(void)
 	chans[3].kind = CODEPLUG_KIND_P25_TRUNK;
 	chans[3].system = 0;
 	add(4, "P25 simp", NF_SIMPLEX, RADIO_MODE_P25, false, 2);
-	stored_p25[4] = (p25_conv_cfg_t){ .conv = { TS_NAC, TS_NAC, P25_SQUELCH_SELECTIVE }, .unit_id = 1234567 };
+	stored_p25[4] = (p25_conv_cfg_t){ .conv = { TS_NAC, TS_NAC, P25_SQUELCH_SELECTIVE, 0, 0 }, .unit_id = 1234567 };
 	add(5, "P25 rpt2", NF_RPT, RADIO_MODE_P25, false, 2);
 	stored_p25[5] = stored_p25[4];
 	memset(&stored_trunk, 0, sizeof stored_trunk);
@@ -9480,6 +9566,9 @@ static void test_p25(void)
 	test_p25_rx();
 	test_p25_begin_retry();
 	test_p25_stored();
+#if CONFIG_P25_AES_TX
+	test_p25_aes_tx();
+#endif
 #if CONFIG_SCAN
 	test_p25_scan();
 #if CONFIG_DUAL_WATCH
@@ -10401,7 +10490,7 @@ static void test_nxdn_system(void)
 	add(3, "NXDN system", 446100000, RADIO_MODE_DMR, false, 2);
 	chans[3].kind = CODEPLUG_KIND_NXDN;
 	chans[3].system = 2;
-	stored_nxdn[3] = (nxdn_conv_cfg_t){ .conv = { .rate9600 = true, .rx_ran = 7, .tx_ran = 7 },
+	stored_nxdn[3] = (nxdn_conv_cfg_t){ .conv = { .rate9600 = true, .rx_ran = 7, .tx_ran = 7, 0, 0 },
 					    .unit_id = 4321, .target = 20,
 					    .tx_cipher = NXDN_CIPHER_SCRAMBLE, .tx_key_id = 12 };
 	start();

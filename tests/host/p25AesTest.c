@@ -40,6 +40,10 @@ static void test_lfsr(void)
 	CHECK(m == 0xfedcba9876543210ull, "20 superframes on and back");
 	uint8_t mi9[9] = { 0x12, 0x34, 0x56, 0x78, 0x90, 0xab, 0xcd, 0xef, 0x00 };
 	CHECK(p25_mi_get(mi9) == MI, "MI from its octets");
+	uint8_t put[9];
+	memset(put, 0xFF, sizeof put);
+	p25_mi_put(put, MI);
+	CHECK(!memcmp(put, mi9, 9), "MI to its octets");
 }
 
 static void test_stream(void)
@@ -95,6 +99,7 @@ static void test_offsets(void)
 	CHECK(p25_aes_ldu_offset(false, 8) == 117, "LDU1 frame 8");
 	CHECK(p25_aes_ldu_offset(true, 0) == 128, "LDU2 frame 0");
 	CHECK(p25_aes_ldu_offset(true, 8) == 218, "LDU2 frame 8");
+	CHECK(p25_aes_lsd_offset(false) == 115 && p25_aes_lsd_offset(true) == 216, "low speed data");
 	CHECK(p25_aes_ldu_offset(true, 8) + 11u <= P25_AES_KS_BYTES, "fits");
 }
 

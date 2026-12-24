@@ -82,6 +82,9 @@ enum {
 // The radio view's part (radio_view_t.p25): the call heard now, or the last one
 typedef struct {
 	uint8_t flags;		// RADIO_P25_*
+#if CONFIG_P25_AES_TX
+	bool tx_enc;		// PTT sends encrypted, or is refused (p25-aes.md 4)
+#endif
 	uint8_t tx;		// air_tx_state_t of the engine
 	uint16_t nac;
 	uint16_t rx_nac;	// the NAC received (the settings' rx_nac; 0xF7E: any)
@@ -198,6 +201,12 @@ void radio_p25_stats(radio_p25_stats_t *out);
 void radio_p25_reset_stats(void);
 
 // The transmit side above as radio_sm.c drives every air-framed mode
+#if CONFIG_P25_AES_TX
+// The AES-256 key the running channel transmits with, NULL when it sends in the clear or its key is missing
+const uint8_t *radio_p25_tx_key(void);
+// TXDENY_AES_KEY or TXDENY_AES_WAIT while the running channel's encrypted PTT can't go out, else TXDENY_NONE
+uint8_t radio_p25_tx_deny(void);
+#endif
 extern const radio_air_ops_t radio_p25_air;
 #if !defined(HAL_VOCODER_LEND_BYTES) || CONFIG_M17 || CONFIG_DSTAR || CONFIG_YSF
 // The memory P25 runs in while it doesn't (another air mode runs in it, one at a time): NULL while P25 runs. Where P25

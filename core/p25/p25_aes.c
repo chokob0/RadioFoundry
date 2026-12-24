@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// P25 AES-256 voice decryption (p25_aes.h, docs/spec/p25-aes.md). The IV expansion and the key stream layout follow
+// P25 AES-256 voice (p25_aes.h, docs/spec/p25-aes.md). The IV expansion and the key stream layout follow
 // the ISC-licensed DSD-FME decoder's description of them; the code is our own, its output checked against DSD-FME's.
 
 #include <string.h>
@@ -44,6 +44,13 @@ uint64_t p25_mi_get(const uint8_t mi9[9])
 	for (int i = 0; i < 8; i++)
 		mi = mi << 8 | mi9[i];
 	return mi;
+}
+
+void p25_mi_put(uint8_t mi9[9], uint64_t mi)
+{
+	for (int i = 0; i < 8; i++)
+		mi9[i] = (uint8_t)(mi >> (56 - 8 * i));
+	mi9[8] = 0;
 }
 
 void p25_aes_iv(uint64_t mi, uint8_t iv[16])
@@ -139,6 +146,11 @@ void p25_aes_apply(p25_aes_t *a, uint16_t off, uint8_t *buf, uint16_t n)
 uint16_t p25_aes_ldu_offset(bool ldu2, uint8_t n)
 {
 	return (uint16_t)(AES256_BLOCK_BYTES + (ldu2 ? 101u : 0u) + 11u + 11u * n + (n == 8 ? 2u : 0u));
+}
+
+uint16_t p25_aes_lsd_offset(bool ldu2)
+{
+	return (uint16_t)(p25_aes_ldu_offset(ldu2, 8) - 2u);
 }
 
 void p25_aes_p2_frame(p25_aes_t *a, uint8_t n, uint8_t bits[49])

@@ -10,6 +10,9 @@
 #include "dmr/dmrPrivacy.h"
 #include "radio/radio.h"
 #include "radio/radio_aes.h"
+#if CONFIG_P25_AES_TX
+#include "radio/radio_p25.h"
+#endif
 #include "settings/settings.h"
 
 static dmrAesState_t channel_keys;
@@ -81,6 +84,49 @@ bool radio_aes_data_config(const channel_t *ch, dmrDataPrivacy_t *out)
 	return true;
 }
 
+// The chip, its UID zeros where the board has none
+static void chip_read(hal_chip_t *chip)
+{
+	memset(chip, 0, sizeof(*chip));
+	if (board.system == NULL || board.system->chip == NULL || !board.system->chip(chip))
+		memset(chip->uid, 0, sizeof(chip->uid));
+}
+
+#if CONFIG_P25_AES_TX
+bool radio_aes_mi_ready(void)
+{
+	return aes_seq.next != 0 && aes_seq.left != 0;
+}
+
+uint64_t radio_aes_p25_mi(const uint8_t key[DMR_AES_KEY_BYTES])
+{
+	hal_chip_t chip;
+	uint32_t in[4];
+	uint8_t b[AES256_BLOCK_BYTES];
+	aes256_ctx_t aes;
+	uint64_t mi = 0;
+
+	dmrAesSeqSettle(&aes_seq);
+	if (!radio_aes_mi_ready())
+		return 0;
+	// One superframe's position, as an over of one superframe takes it
+	in[3] = aes_seq.tx_mi = aes_seq.next;
+	aes_seq.tx_used = 1;
+	dmrAesSeqSettle(&aes_seq);
+	chip_read(&chip);
+	_Static_assert(sizeof(chip.uid) == 12, "the UID and a position fill a block");
+	memcpy(in, chip.uid, sizeof(chip.uid));
+	in[0] ^= 0x50323541u;	// "P25A": apart from any other use of the UID under this key
+	memcpy(b, in, sizeof b);
+	aes256Init(&aes, key);
+	aes256Encrypt(&aes, b, b);
+	for (int i = 0; i < 8; i++)
+		mi = mi << 8 | b[i];
+	dmrAesWipe(&aes, sizeof aes);
+	return mi;
+}
+#endif
+
 void radio_aes_poll(const channel_t *ch, uint32_t own_id, uint32_t now_ms)
 {
 	dmrAesSeqSettle(&aes_seq);
@@ -101,16 +147,22 @@ void radio_aes_poll(const channel_t *ch, uint32_t own_id, uint32_t now_ms)
 		settings_end(now_ms);
 		return;
 	}
-	if (ch->kind != CODEPLUG_KIND_DMR_AES)
-		return;
+	const uint8_t *key = channel_keys.keys[0].key;
+	bool have = channel_key_ref != 0;
+	if (ch->kind != CODEPLUG_KIND_DMR_AES) {
+#if CONFIG_P25_AES_TX
+		key = radio_p25_tx_key();
+		have = key != NULL;
+		if (!have)
+#endif
+			return;
+	}
 	if (aes_seq.next == 0) {
-		if (channel_key_ref == 0)
+		if (!have)
 			return;
 		hal_chip_t chip;
-		memset(&chip, 0, sizeof(chip));
-		if (board.system == NULL || board.system->chip == NULL || !board.system->chip(&chip))
-			memset(chip.uid, 0, sizeof(chip.uid));
-		aes_seq.next = dmrAesSeqSeed(channel_keys.keys[0].key, chip.uid, own_id, now_ms);
+		chip_read(&chip);
+		aes_seq.next = dmrAesSeqSeed(key, chip.uid, own_id, now_ms);
 	}
 	uint32_t r = dmrAesSeqReserve(&aes_seq);
 	if (r != 0) {

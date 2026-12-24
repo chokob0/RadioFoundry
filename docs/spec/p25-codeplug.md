@@ -36,9 +36,13 @@ parameter block:
 | 1 | 2 | RX NAC: bit 15 set = bits 11-0 hold the NAC, 0xF7E = any NAC; clear = 0x293. Bits 12-14: 0 |
 | 3 | 2 | TX NAC: the same encoding; clear = the RX NAC, 0x293 when the RX NAC is any |
 
+| 5 | 1 | ALGID the channel transmits with (2.4): 0x84 AES-256; 0, 0x80 or absent = clear |
+| 6 | 2 | Key ID, of a key of the channel's system (5) |
+| 8 | 1 | Bit 0: encrypt the link control too (not written: PTT is refused). Bits 1-7: 0 |
+
 A zeroed block, or none, is normal squelch on NAC 0x293 both ways; with the tag's flag bit 0 clear, receive only.
 0xF7F is refused as an RX NAC (read as 0x293), and 0xF7E and 0xF7F as a TX NAC (read as the default). Receive needs
-no encryption field: an encrypted call names its key ID, looked up in the system's keys (5).
+no encryption field (5 to 8 are for transmit): an encrypted call names its key ID, looked up in the system's keys (5).
 
 The base record carries:
 
@@ -89,6 +93,12 @@ stay, and under a tag with the base-record flag the record keeps its own mode. A
 edited NACs in place of the settings'. A channel the editor's Mode row made P25 is written the same way with a new
 tag and block: NAC 0x293 both ways (unless edited), squelch normal, its talk target and talkaround as the editor shows
 them.
+
+### 2.4 Encrypted transmit
+
+Offsets 5 to 8, the layout of RadioFoundry pull request 2081. A channel that names an algorithm never transmits in the
+clear: where the radio can't encrypt as asked, PTT is refused ([p25-aes.md](p25-aes.md) 4). Firmware up to v26.12.19
+doesn't read these fields and transmits in the clear. An edit on the radio keeps them.
 
 ## 3. Trunked system (type 3)
 

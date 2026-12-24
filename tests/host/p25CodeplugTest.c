@@ -98,7 +98,7 @@ static void test_vectors(void)
 			p25_conv_decode(b, unhex(w[1], b, sizeof b), &c);
 			CHECK(c.rx_nac == h(w[2]) && c.tx_nac == h(w[3]) && c.squelch == h(w[4]));
 		} else if (strcmp(w[0], "p25enc") == 0) {
-			p25_conv_t c = { (uint16_t)h(w[1]), (uint16_t)h(w[2]), (uint8_t)h(w[3]) };
+			p25_conv_t c = { (uint16_t)h(w[1]), (uint16_t)h(w[2]), (uint8_t)h(w[3]), 0, 0 };
 			uint8_t e[P25_CP_CONV_LEN];
 			p25_conv_encode(&c, e);
 			CHECK(unhex(w[4], b, sizeof b) == P25_CP_CONV_LEN && memcmp(e, b, P25_CP_CONV_LEN) == 0);
@@ -148,13 +148,43 @@ static channel_t make(const char *name, uint32_t rx, uint32_t tx)
 	return c;
 }
 
+// The encryption a channel transmits with (2.4), and an edit that must not lose it
+static void test_conv_enc(void)
+{
+	static const struct { uint8_t b[9]; uint8_t len, alg; uint16_t kid; } v[] = {
+		{ { 0 }, 5, 0, 0 },
+		{ { 0, 0, 0, 0, 0, 0x80, 0, 0, 0 }, 9, 0, 0 },
+		{ { 0, 0, 0, 0, 0, 0x84, 0x34, 0x12, 0 }, 9, 0x84, 0x1234 },
+		{ { 0, 0, 0, 0, 0, 0x84, 0x34, 0x12, 1 }, 9, P25_CP_ALG_OTHER, 0x1234 },	// IDs encrypted: not here
+		{ { 0, 0, 0, 0, 0, 0xAA, 1, 0, 0 }, 9, 0xAA, 1 },
+		{ { 0, 0, 0, 0, 0, 0x84 }, 6, 0x84, 0 },	// cut short: still not clear
+	};
+	p25_conv_t c;
+
+	for (unsigned i = 0; i < sizeof v / sizeof v[0]; i++) {
+		p25_conv_decode(v[i].b, v[i].len, &c);
+		CHECK(c.tx_alg == v[i].alg && c.tx_kid == v[i].kid);
+	}
+	fresh();
+	channel_t ch = make("Enc", 453100000, 453100000);
+	CHECK(codeplug_set_channel(40, &ch));
+	codeplug_tag_t t = { .kind = CODEPLUG_KIND_P25, .system = 3, .flags = CODEPLUG_TAG_TX };
+	CHECK(codeplug_tag_write(40, "Enc", &t, v[2].b, 9) && codeplug_channel(40, &ch));
+	CHECK(p25_conv_params(40, &ch, &c) && c.tx_alg == 0x84);
+	c.rx_nac = 0x123;
+	CHECK(p25_conv_save(40, &ch, &c) && codeplug_channel(40, &ch) && ch.system == 3);
+	CHECK(p25_conv_params(40, &ch, &c) && c.rx_nac == 0x123 && c.tx_alg == 0x84 && c.tx_kid == 0x1234);
+	// No tag to follow: refused rather than written as a clear channel
+	CHECK(!p25_conv_save(41, &ch, &c));
+}
+
 static void test_conv_load(void)
 {
 	fresh();
 	CHECK(codeplug_set_dmr_id(1234567));
 	channel_t c = make("P25 Ops", 453100000, 458100000);
 	CHECK(codeplug_set_channel(10, &c));
-	p25_conv_t pc = { 0x34, 0x293, P25_SQUELCH_SELECTIVE };
+	p25_conv_t pc = { 0x34, 0x293, P25_SQUELCH_SELECTIVE, 0, 0 };
 	uint8_t blk[P25_CP_CONV_LEN];
 	p25_conv_encode(&pc, blk);
 	codeplug_tag_t t = { .kind = CODEPLUG_KIND_P25, .system = CODEPLUG_SYSTEM_NONE, .flags = CODEPLUG_TAG_TX };
@@ -204,7 +234,7 @@ static void test_conv_save(void)
 	c.mode = RADIO_MODE_P25;	// as the radio core runs it
 	c.rx_only = false;
 	c.contact = 0;
-	p25_conv_t pc = { 0x2A0, 0x2A1, P25_SQUELCH_SELECTIVE };
+	p25_conv_t pc = { 0x2A0, 0x2A1, P25_SQUELCH_SELECTIVE, 0, 0 };
 	// Over a plain channel with a stale tag of another kind at the number: the tag is replaced
 	channel_t old = make("Old", 453100000, 453100000);
 	CHECK(codeplug_set_channel(30, &old));
@@ -246,7 +276,7 @@ static void test_conv_save(void)
 	strcpy(r.name, "Kept");
 	r.rx_only = false;
 	r.mode = RADIO_MODE_P25;
-	p25_conv_t ed = { 0x123, 0x124, P25_SQUELCH_NORMAL };
+	p25_conv_t ed = { 0x123, 0x124, P25_SQUELCH_NORMAL, 0, 0 };
 	CHECK(p25_conv_save(33, &r, &ed));
 	CHECK(codeplug_channel(33, &r) && r.kind == CODEPLUG_KIND_P25 && r.system == 2 && !r.rx_only &&
 	      r.mode == RADIO_MODE_DMR && strcmp(r.name, "Kept") == 0);
@@ -390,6 +420,7 @@ int main(void)
 	test_vectors();
 	test_conv_load();
 	test_conv_save();
+	test_conv_enc();
 #if CONFIG_P25_TRUNK
 	test_trunk_load();
 #endif

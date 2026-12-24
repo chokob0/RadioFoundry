@@ -37,6 +37,12 @@ typedef struct {
 	uint32_t unit_id;	// ours: the source of what we send
 	p25_lc_t tx_lc;		// what we call: a talk group or a unit (src is set from unit_id)
 	bool talkaround;	// status symbols say direct (P25_SS_TALKAROUND); else unknown, as to a repeater
+	uint8_t tx_alg;		// what we send is encrypted with this algorithm (P25_ALGID_AES256), 0 = clear. Never sent
+				// clear instead: without the key, the MI or CONFIG_P25_AES_TX, PTT is refused
+#if CONFIG_P25_AES_TX
+	uint16_t tx_kid;
+	struct p25_aes *tx_aes;	// the key tx_kid, the caller's and not cfg.aes: the receiver's task uses that one
+#endif
 	const uint8_t *silence;	// a voice frame of silence (P25_IMBE_BYTES), from the vocoder
 #if CONFIG_P25_AES
 	struct p25_aes *aes;	// the keys encrypted calls are decrypted with, the caller's (NULL: none)
@@ -69,6 +75,9 @@ typedef struct {
 	volatile bool recheck;		// p25_engine_set changed what passes it
 	volatile uint8_t seq;		// odd while the provider's task writes view
 	p25_engine_view_t view;
+#if CONFIG_P25_AES_TX
+	uint64_t tx_mi;			// the next encrypted call's first MI, set before each prepare, which takes it (0: none)
+#endif
 	uint8_t frame[P25_UNIT_BYTES_MAX];	// the framer's unit buffer
 } p25_engine_t;
 

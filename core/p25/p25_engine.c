@@ -2,6 +2,9 @@
 // Copyright (c) 2026 The RadioFoundry Authors
 // P25 conventional voice on a channel (p25_engine.h).
 #include "p25_engine.h"
+#if CONFIG_P25_AES_TX
+#include "p25_aes.h"
+#endif
 
 #include <string.h>
 
@@ -222,9 +225,24 @@ bool p25_engine_tx_prepare(p25_engine_t *e)
 	if (!air_session_is_open(&e->session) || !(e->session.fit & AIR_FIT_TX) || !e->cfg.silence)
 		return false;
 	if (air_session_tx_state(&e->session) == AIR_TX_IDLE) {
+#if CONFIG_P25_AES_TX
+		uint64_t mi = e->tx_mi;
+
+		e->tx_mi = 0;		// one call's only
+		if (e->cfg.tx_alg && (e->cfg.tx_alg != P25_ALGID_AES256 || !mi || !e->cfg.tx_aes ||
+				      !p25_aes_use(e->cfg.tx_aes, e->cfg.tx_kid)))
+			return false;
+#else
+		if (e->cfg.tx_alg)
+			return false;
+#endif
 		lc.src = e->cfg.unit_id;
 		e->tx_stop = e->tx_ended = false;
 		p25_call_tx_begin(&e->tx, e->cfg.tx_nac, &lc, e->cfg.talkaround ? P25_SS_TALKAROUND : P25_SS_UNKNOWN);
+#if CONFIG_P25_AES_TX
+		if (e->cfg.tx_alg)
+			p25_call_tx_aes(&e->tx, e->cfg.tx_aes, e->cfg.tx_kid, mi);
+#endif
 	}
 	return air_session_tx_prime(&e->session);
 }

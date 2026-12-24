@@ -302,6 +302,11 @@ static uint8_t rssi_bars(int16_t dbm)
 static const char *mode_word(const radio_view_t *v)
 {
 	if (v->ch.kind != CODEPLUG_KIND_NONE) {
+#if CONFIG_P25_AES_TX
+		if (v->ch.kind == CODEPLUG_KIND_P25 && v->p25.tx_enc) {
+			return "P-AES";		// what we send there is encrypted
+		}
+#endif
 		return codeplug_kind_name(v->ch.kind);
 	}
 #if CONFIG_DPMR

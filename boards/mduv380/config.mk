@@ -52,6 +52,9 @@ BOARD_UNSUPPORTED += FAULT_TRACE	# needs a host UART: the host port is USB, and 
 # a wide language is in use (core/ui/ui_screens.c, docs/spec/ui.md 2.5), so a 16 px CJK glyph fits; Home then has no
 # zone line and a list shows 5 rows instead of 7. Off by default like on every radio. Its glyph table (about 27 KB,
 # docs/feature-matrix.md) is far smaller than the old GB2312 one: the `chinese` CI extra builds it beside the default build
+# P25 AES-256 on transmit: in the release profiles only (about 1.2 KB short in the full image, which still plays such
+# calls and refuses PTT on a channel set to send them)
+CONFIG_P25_AES_TX ?= $(if $(VARIANT),$(if $(filter y,$(CONFIG_DMR_AES)),$(CONFIG_P25_AES),n),n)
 # RF panorama and SSTV (Tools): in the release profiles only. The full image has no room left for it (about 2.2 KB
 # short); a profile leaves out modes and has
 CONFIG_PANORAMA ?= $(if $(VARIANT),y,n)

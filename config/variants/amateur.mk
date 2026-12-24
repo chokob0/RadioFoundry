@@ -11,6 +11,8 @@ CONFIG_DMR_PRIVACY ?= n
 CONFIG_NXDN_SCRAMBLER ?= n
 # AES-256 voice encryption, for the same reason
 CONFIG_DMR_AES ?= n
+# P25 AES-256 on transmit, for the same reason (calls heard still play with their key)
+CONFIG_P25_AES_TX ?= n
 # Motorola text message format: business radio fleets and dispatch software
 CONFIG_DMR_TMS ?= n
 # Registration with a presence server: dispatch systems

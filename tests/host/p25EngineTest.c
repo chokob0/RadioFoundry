@@ -372,8 +372,92 @@ static void testSquelch(void)
 	p25_engine_end(&r[1].e);
 }
 
+#if CONFIG_P25_AES_TX
+#include "p25/p25_aes.h"
+// Radio 0 encrypts: radio 1 plays it with the key, and nothing without it; no key, no MI or another algorithm refuses
+// the call, never sends it in the clear
+static void testAesTx(void)
+{
+	static p25_aes_t txa, rxa;
+	p25_engine_cfg_t cfg = { .rx_nac = 0x293, .tx_nac = 0x293, .unit_id = 1001, .silence = silence,
+				 .tx_lc = { .lcf = P25_LCF_GROUP, .tgid = 77 }, .tx_alg = P25_ALGID_AES256, .tx_kid = 0x1234 };
+	uint8_t key[AES256_KEY_BYTES];
+	uint16_t bad = 0, clear = 0;
+
+	for (unsigned i = 0; i < sizeof key; i++)
+		key[i] = (uint8_t)rng();
+	p25_aes_clear(&txa);
+	p25_aes_clear(&rxa);
+	CHECK(p25_aes_add(&rxa, 0x1234, key), "rx key");
+	begin(0, &cfg, &hooks);
+	r[0].e.tx_mi = 5;
+	CHECK(!p25_engine_tx_prepare(&r[0].e), "no key memory: refused");
+	p25_engine_end(&r[0].e);
+	cfg.tx_aes = &txa;
+	begin(0, &cfg, &hooks);
+	r[0].e.tx_mi = 5;
+	CHECK(!p25_engine_tx_prepare(&r[0].e), "no key: refused");
+	CHECK(p25_aes_add(&txa, 0x1234, key), "tx key");
+	CHECK(!p25_engine_tx_prepare(&r[0].e), "the MI was that call's only: refused without one");
+	cfg.tx_alg = 0xAA;
+	p25_engine_set(&r[0].e, &cfg);
+	r[0].e.tx_mi = 5;
+	CHECK(!p25_engine_tx_prepare(&r[0].e), "another algorithm: refused");
+	cfg.tx_alg = P25_ALGID_AES256;
+	p25_engine_set(&r[0].e, &cfg);
+
+	for (int with = 1; with >= 0; with--) {
+		p25_engine_cfg_t far = { .rx_nac = 0x293, .tx_nac = 0x293, .unit_id = 2002, .silence = silence,
+					 .aes = with ? &rxa : NULL };
+
+		begin(1, &far, &hooks);
+		r[0].enc_made = r[0].enc_taken = 0;
+		r[0].e.tx_mi = 0x0123456789ABCDEFull + (uint64_t)with;
+		over(100, 0, 0);
+		CHECK((r[1].call.lc.tgid == 77 && r[1].call.lc.src == 1001) || !with, "fields");
+		if (!with) {
+			CHECK(r[1].nvoice == 0, "without the key %u frames were handed on", r[1].nvoice);
+			p25_engine_end(&r[1].e);
+			continue;
+		}
+		CHECK(r[1].call.algid == P25_ALGID_AES256 && r[1].call.kid == 0x1234 && r[1].call.decrypted, "alg %02X kid %04X", r[1].call.algid, r[1].call.kid);
+		CHECK(r[1].nvoice >= r[0].enc_made && r[0].enc_made > 100, "frames: made %u heard %u", r[0].enc_made, r[1].nvoice);
+		for (uint16_t i = 0, k = 0; i < r[1].nvoice; i++) {
+			if (!memcmp(r[1].voice[i], silence, P25_IMBE_BYTES))
+				continue;
+			if (k >= r[0].enc_made || memcmp(r[1].voice[i], r[0].enc[k++], P25_IMBE_BYTES))
+				bad++;
+		}
+		CHECK(bad == 0, "%u frames wrong after decryption", bad);
+		p25_engine_end(&r[1].e);
+	}
+	// What is on air is not the voice: the same frames through the call layer, read back without the key
+	{
+		static p25_call_tx_t t;
+		p25_lc_t lc = { .lcf = P25_LCF_GROUP, .tgid = 77 };
+		uint8_t out[P25_IMBE_BYTES];
+		uint16_t first;
+
+		p25_call_tx_begin(&t, 0x293, &lc, P25_SS_UNKNOWN);
+		CHECK(p25_aes_use(&txa, 0x1234), "key in use");
+		p25_call_tx_aes(&t, &txa, 0x1234, 77);
+		p25_call_tx_sent(&t, p25_call_tx_ready(&t, &first));
+		for (uint8_t n = 0; n < P25_VOICE_FRAMES; n++) {
+			p25_call_tx_voice(&t, silence);
+			p25_ldu_voice_get(t.unit, n, out);
+			clear += !memcmp(out, silence, sizeof out);
+		}
+		CHECK(clear == 0, "%u frames in the clear", clear);
+	}
+	p25_engine_end(&r[0].e);
+}
+#endif
+
 int main(void)
 {
+#if CONFIG_P25_AES_TX
+	testAesTx();
+#endif
 	testCall();
 	testSquelch();
 	printf("p25EngineTest: %d checks, %d failed\n", checks, failures);

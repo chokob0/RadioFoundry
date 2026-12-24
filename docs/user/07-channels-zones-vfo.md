@@ -373,8 +373,7 @@ silent.
 #### Encrypted P25 calls (AES-256)
 
 Calls encrypted with AES-256 play when the radio has their key, on radios whose firmware includes P25 AES
-([feature matrix](../feature-matrix.md)). This works on conventional and trunked channels, Phase 1 and Phase 2. It is
-receive only. In the editor, add a **P25 Conventional** system on the **Systems** tab, put each key in its **AES-256
+([feature matrix](../feature-matrix.md)). This works on conventional and trunked channels, Phase 1 and Phase 2. In the editor, add a **P25 Conventional** system on the **Systems** tab, put each key in its **AES-256
 keys** table with the key ID the calls use, and pick that system on the channel. A trunked system has the same table.
 **Generate** makes a random key, for tests between your own radios.
 
@@ -385,6 +384,18 @@ keys** table with the key ID the calls use, and pick that system on the channel.
   frames may be noise.
 - A system can hold any number of keys; a channel uses up to 4 key IDs of its system at a time.
 - With **Skip encrypted** on, a trunked system still skips grants marked encrypted, so turn it off to hear them.
+
+To **transmit** encrypted, on a conventional channel (Phase 1), pick the **Transmit key** on the channel too. Home then
+shows **P-AES** as the mode.
+
+- The channel never transmits in the clear: with its key missing, PTT is refused. The first PTT after power on may have
+  to wait about 2 seconds.
+- Talkgroup and unit IDs are not encrypted. Trunked channels and the VFO transmit in the clear.
+- Every radio needs firmware with P25 AES transmit: v26.12.19 and earlier transmit such a channel **in the clear**.
+- Firmware without P25 AES transmit, such as the Amateur variant and some radios' full image
+  ([feature matrix](../feature-matrix.md)), refuses PTT on such a channel.
+- Most countries don't allow encryption on the amateur bands
+  ([Encryption on amateur frequencies](04-programming.md#encryption-on-amateur-frequencies)).
 
 ### P25 trunked channels
 

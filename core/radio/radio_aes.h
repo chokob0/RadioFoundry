@@ -5,6 +5,7 @@
 
 #include "codeplug/codeplug.h"
 #include "dmr/call/dmr_call.h"
+#include "dmr/dmrAes.h"
 
 // Radio-task-only integration for conventional DMR AES (docs/spec/dmr-voice.md 5.1).
 void radio_aes_start(uint32_t saved);
@@ -14,6 +15,11 @@ bool radio_aes_configure(const channel_t *ch, dmr_call_config_t *cfg);
 // has no data form yet, so packets are held back (DMR_DATA_PRIVACY_BLOCK), never sent in the clear; signaling still goes
 struct dmrDataPrivacy_s;
 bool radio_aes_data_config(const channel_t *ch, struct dmrDataPrivacy_s *out);
+// The 64-bit MI an encrypted P25 call starts from (docs/spec/p25-aes.md 4): a position of the radio's one MI sequence,
+// used up by it and never given again, encrypted under key with the chip's UID. 0: none (no saved reservation left)
+uint64_t radio_aes_p25_mi(const uint8_t key[DMR_AES_KEY_BYTES]);
+// Whether it would give one now
+bool radio_aes_mi_ready(void);
 // Call between overs only, including while tuned to another mode.
 void radio_aes_poll(const channel_t *ch, uint32_t own_id, uint32_t now_ms);
 

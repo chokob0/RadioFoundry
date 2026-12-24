@@ -392,7 +392,7 @@ shows **P-AES** as the mode.
   to wait about 2 seconds.
 - Talkgroup and unit IDs are not encrypted. Trunked channels and the VFO transmit in the clear.
 - Every radio needs firmware with P25 AES transmit: v26.12.19 and earlier transmit such a channel **in the clear**.
-- Firmware without P25 AES transmit, such as the Amateur variant and some radios' full image
+- Firmware without P25 AES transmit, such as the Amateur variant
   ([feature matrix](../feature-matrix.md)), refuses PTT on such a channel.
 - Most countries don't allow encryption on the amateur bands
   ([Encryption on amateur frequencies](04-programming.md#encryption-on-amateur-frequencies)).

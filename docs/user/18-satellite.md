@@ -4,7 +4,9 @@
 # Satellite Tracking
 
 Satellite tracking uses TLE records installed from a computer. The radio does not download orbital data. The optional
-`CONFIG_SATELLITE_TLE` feature requires a board build with dedicated satellite storage and debug link support.
+`CONFIG_SATELLITE_TLE` feature requires a board build with dedicated satellite storage and debug link support. Some
+radios' full image leaves it out for lack of flash and their release profiles have it
+([feature matrix](../feature-matrix.md)).
 
 ## Install orbital data
 

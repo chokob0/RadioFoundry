@@ -72,7 +72,7 @@ make BOARD=<id> VARIANT=commercial       # build/<id>-commercial/
 | Variant | Leaves out |
 |---|---|
 | (none: full) | nothing |
-| `amateur` | basic privacy, AES voice encryption (DMR, and P25 on transmit), NXDN Scrambler, Motorola TMS, ARS, LRRP, control station mode, SNMP |
+| `amateur` | basic privacy, AES voice encryption (DMR, and P25 and NXDN on transmit), NXDN Scrambler, Motorola TMS, ARS, LRRP, control station mode, SNMP |
 | `commercial` | the MMDVM hotspot (and split duplex), APRS (and KISS, APRS-IS), satellite tracking |
 | `hamdv` | P25 (with its trunking, both phases), NXDN, dPMR |
 | `scanner` | M17 (and Codec2), D-STAR, YSF |
@@ -156,6 +156,8 @@ below are for an STM32F4 radio.
 | `CONFIG_SSTV` | = APRS_RX (a board near its RAM limit may leave it to one profile) | SSTV receive, **Tools > SSTV** (`docs/spec/sstv.md`): Robot, Martin, Scottie and PD pictures from the FM receive audio. About 5 KB of flash; its picture borrows the air modes' idle memory, which grows to 16 KB where it is smaller (`RADIO_AIR_TOOL_BYTES`). Needs `CONFIG_APRS_RX` |
 | `CONFIG_NXDN` | = DMR | NXDN conventional voice at 4800 and 9600 bit/s (`docs/spec/nxdn.md`): the frame codec, receive, the call layer and its engine, and the air interface under them. The radio core's NXDN mode (the VFO's mode tile, a temporary mode change, the debug link), RAM settings, the home screen; NXDN conventional channels in the codeplug (`docs/spec/nxdn-codeplug.md`); voice through the DMR side's vocoder path. Needs `DMR`. With P25 on and no lending vocoder it shares P25's engine memory |
 | `CONFIG_NXDN_SCRAMBLER` | = NXDN | 15-bit NXDN Scrambler for conventional voice calls. Needs `NXDN`. |
+| `CONFIG_NXDN_AES` | = NXDN | NXDN AES-256 voice decryption (`docs/spec/nxdn.md` 5.1): conventional calls whose key the channel's system holds play. Needs `NXDN` |
+| `CONFIG_NXDN_AES_TX` | = NXDN_AES with DMR_AES | NXDN AES-256 on transmit: conventional channels set to a key send encrypted, never in the clear. Needs NXDN_AES and DMR_AES |
 | `CONFIG_DSTAR` | n | D-STAR DV voice (`core/dstar`, `docs/spec/dstar.md`): the engine on the air interface, the 2400 bit/s MBE codec, the VFO's D-STAR mode and D-STAR channels. Runs in P25's idle memory |
 | `CONFIG_MBE2400` | n | the 2400 bit/s MBE voice codec, compatible with D-STAR's voice frames (`core/mbe/mbe2400.h`, `docs/spec/mbe-2400.md`): the encoder, the decoder and the frame's FEC on the MBE core. On with `CONFIG_DSTAR` |
 | `CONFIG_YSF` | n | YSF (System Fusion) conventional voice (`core/ysf`, `docs/spec/ysf.md`): lyra XE1POC's frames, FEC and engine on the air interface, DN and V/D mode 1 voice through the DMR vocoder, the VFO's YSF mode and YSF channels. Needs `CONFIG_DMR`; runs in P25's idle memory |

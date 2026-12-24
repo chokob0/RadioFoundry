@@ -13,6 +13,9 @@
 #if CONFIG_P25_AES_TX
 #include "radio/radio_p25.h"
 #endif
+#if CONFIG_NXDN_AES_TX
+#include "radio/radio_nxdn.h"
+#endif
 #include "settings/settings.h"
 
 static dmrAesState_t channel_keys;
@@ -92,13 +95,13 @@ static void chip_read(hal_chip_t *chip)
 		memset(chip->uid, 0, sizeof(chip->uid));
 }
 
-#if CONFIG_P25_AES_TX
+#if CONFIG_P25_AES_TX || CONFIG_NXDN_AES_TX
 bool radio_aes_mi_ready(void)
 {
 	return aes_seq.next != 0 && aes_seq.left != 0;
 }
 
-uint64_t radio_aes_p25_mi(const uint8_t key[DMR_AES_KEY_BYTES])
+static uint64_t mi_take(const uint8_t key[DMR_AES_KEY_BYTES], uint32_t use)
 {
 	hal_chip_t chip;
 	uint32_t in[4];
@@ -116,7 +119,7 @@ uint64_t radio_aes_p25_mi(const uint8_t key[DMR_AES_KEY_BYTES])
 	chip_read(&chip);
 	_Static_assert(sizeof(chip.uid) == 12, "the UID and a position fill a block");
 	memcpy(in, chip.uid, sizeof(chip.uid));
-	in[0] ^= 0x50323541u;	// "P25A": apart from any other use of the UID under this key
+	in[0] ^= use;		// apart from any other use of the UID under this key
 	memcpy(b, in, sizeof b);
 	aes256Init(&aes, key);
 	aes256Encrypt(&aes, b, b);
@@ -124,6 +127,20 @@ uint64_t radio_aes_p25_mi(const uint8_t key[DMR_AES_KEY_BYTES])
 		mi = mi << 8 | b[i];
 	dmrAesWipe(&aes, sizeof aes);
 	return mi;
+}
+#endif
+
+#if CONFIG_P25_AES_TX
+uint64_t radio_aes_p25_mi(const uint8_t key[DMR_AES_KEY_BYTES])
+{
+	return mi_take(key, 0x50323541u);	// "P25A"
+}
+#endif
+
+#if CONFIG_NXDN_AES_TX
+uint64_t radio_aes_nxdn_seed(const uint8_t key[DMR_AES_KEY_BYTES])
+{
+	return mi_take(key, 0x4E584145u);	// "NXAE"
 }
 #endif
 
@@ -150,11 +167,16 @@ void radio_aes_poll(const channel_t *ch, uint32_t own_id, uint32_t now_ms)
 	const uint8_t *key = channel_keys.keys[0].key;
 	bool have = channel_key_ref != 0;
 	if (ch->kind != CODEPLUG_KIND_DMR_AES) {
+		key = NULL;
 #if CONFIG_P25_AES_TX
 		key = radio_p25_tx_key();
+#endif
+#if CONFIG_NXDN_AES_TX
+		if (key == NULL)
+			key = radio_nxdn_tx_key();
+#endif
 		have = key != NULL;
 		if (!have)
-#endif
 			return;
 	}
 	if (aes_seq.next == 0) {

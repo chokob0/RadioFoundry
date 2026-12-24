@@ -1803,6 +1803,13 @@ static uint8_t tx_check(const radio_sm_t *sm)
 			return deny;
 	}
 #endif
+#if CONFIG_NXDN_AES_TX
+	if (ch->kind == CODEPLUG_KIND_NXDN) {
+		uint8_t deny = radio_nxdn_tx_deny();
+		if (deny != TXDENY_NONE)
+			return deny;
+	}
+#endif
 	if (trunk) {
 		// Its tag's receive only, the system's listen only, or no follower with a transmit side (p25-trunking.md 7)
 #if CONFIG_P25_TRUNK
@@ -7266,6 +7273,9 @@ static uint8_t air_heard(const radio_sm_t *sm)
 		rx = (v->flags & RADIO_NXDN_RX) != 0;
 		played = (v->flags & RADIO_NXDN_PLAYED) != 0;
 		pending = (v->flags & RADIO_NXDN_ENC) == 0 && v->src == 0;	// no VCALL yet: nothing decided
+#if CONFIG_NXDN_AES
+		pending = pending || v->aes_wait;
+#endif
 	} else
 #endif
 	{

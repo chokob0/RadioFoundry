@@ -58,6 +58,12 @@ typedef struct {
 	bool dpmr;
 	uint8_t dpmr_cc;
 	char dpmr_src[8], dpmr_dst[8], dpmr_talk[8];
+#if CONFIG_NXDN_AES
+	bool aes_wait;		// an AES call whose key is here, joined midway: it plays once its IV comes
+#endif
+#if CONFIG_NXDN_AES_TX
+	bool tx_enc;		// PTT sends AES-256, or is refused (nxdn.md 5.1)
+#endif
 } radio_nxdn_view_t;
 
 // Counters for the debug link (any task reads them; the radio task writes them while NXDN runs)
@@ -103,6 +109,13 @@ void radio_nxdn_retuned(void);
 void radio_nxdn_apply(const channel_t *ch, uint16_t number);
 // Every tick: the view and the counters. True when the view changed
 bool radio_nxdn_poll(radio_nxdn_view_t *v);
+
+#if CONFIG_NXDN_AES_TX
+// The AES-256 key the running channel transmits with, NULL when it sends otherwise or its key is missing
+const uint8_t *radio_nxdn_tx_key(void);
+// TXDENY_AES_KEY or TXDENY_AES_WAIT while the running channel's AES PTT can't go out, else TXDENY_NONE
+uint8_t radio_nxdn_tx_deny(void);
+#endif
 
 void radio_nxdn_stats(radio_nxdn_stats_t *out);
 void radio_nxdn_reset_stats(void);

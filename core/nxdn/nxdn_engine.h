@@ -29,6 +29,10 @@ typedef struct {
 	// Resolve a key when a call needs it. Zero means unavailable.
 	uint16_t (*traffic_key)(uint8_t system, uint8_t cipher, uint8_t id, void *ctx);
 #endif
+#if CONFIG_NXDN_AES
+	// The AES-256 key an encrypted call heard names; false: not there
+	bool (*aes_key)(uint8_t system, uint8_t id, uint8_t key[AES256_KEY_BYTES], void *ctx);
+#endif
 } nxdn_engine_hooks_t;
 
 typedef struct {
@@ -51,7 +55,7 @@ typedef struct {
 	bool tx_inhibit;
 	uint8_t tx_cipher;
 	uint8_t tx_key_id;
-#if CONFIG_NXDN_SCRAMBLER
+#if CONFIG_NXDN_SCRAMBLER || CONFIG_NXDN_AES
 	uint8_t system;		// traffic-key system for this channel
 #endif
 	const uint8_t *silence;	// a voice frame of silence (NXDN_EHR_BYTES), from the vocoder
@@ -91,6 +95,12 @@ typedef struct {
 	volatile bool recheck;		// nxdn_engine_set changed what passes it
 	volatile uint8_t seq;		// odd while the provider's task writes view
 	nxdn_engine_view_t view;
+#if CONFIG_NXDN_AES_TX
+	// The key of tx_cipher AES (nxdn_engine_tx_key) and the next call's IV seed, used up by it; 0: none, no call goes
+	aes256_ctx_t tx_aes_key;
+	bool tx_have_key;
+	uint64_t tx_seed;
+#endif
 	uint8_t frame[NXDN_FRAME_BYTES];	// the framer's frame buffer ...
 	int8_t soft[NXDN_FRAME_SYMS];		// ... and its soft values, for the Viterbi decoder
 } nxdn_engine_t;
@@ -122,6 +132,11 @@ void nxdn_engine_tx_stop(nxdn_engine_t *e);
 void nxdn_engine_tx_abort(nxdn_engine_t *e);
 air_tx_state_t nxdn_engine_tx_state(const nxdn_engine_t *e);
 void nxdn_engine_tx_clear(nxdn_engine_t *e);
+
+#if CONFIG_NXDN_AES_TX
+// The key an AES channel transmits with, NULL: none. Not while transmitting
+void nxdn_engine_tx_key(nxdn_engine_t *e, const uint8_t key[AES256_KEY_BYTES]);
+#endif
 
 // A copy of the state for the radio core's task
 void nxdn_engine_view(const nxdn_engine_t *e, nxdn_engine_view_t *out);

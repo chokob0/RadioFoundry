@@ -62,6 +62,18 @@ static uint16_t key_for(const nxdn_engine_t *e, uint8_t cipher, uint8_t id)
 	return 0;
 }
 
+#if CONFIG_NXDN_AES
+static void aes_load(nxdn_engine_t *e, uint8_t id)
+{
+	uint8_t key[AES256_KEY_BYTES];
+
+	e->rx.aes_have_key = id < NXDN_KEY_IDS && e->hooks.aes_key && e->hooks.aes_key(e->cfg.system, id, key, e->ctx);
+	if (e->rx.aes_have_key)
+		aes256Init(&e->rx.aes_key, key);
+	nxdn_aes_wipe(key, sizeof key);
+}
+#endif
+
 static void rx_fields(nxdn_engine_t *e, const nxdn_call_t *c, bool start)
 {
 	bool play;
@@ -69,9 +81,18 @@ static void rx_fields(nxdn_engine_t *e, const nxdn_call_t *c, bool start)
 	if (is_dpmr(e)) {
 		play = true;		// dPMR: every call on the channel (no squelch by ID yet, no cipher)
 	} else {
-		if (start || c->vcall.cipher != e->view.rx.vcall.cipher || c->vcall.key_id != e->view.rx.vcall.key_id)
+		if (start || c->vcall.cipher != e->view.rx.vcall.cipher || c->vcall.key_id != e->view.rx.vcall.key_id) {
 			e->rx.scramble_key = key_for(e, c->vcall.cipher, c->vcall.key_id);
+#if CONFIG_NXDN_AES
+			if (c->vcall.cipher == NXDN_CIPHER_AES)
+				aes_load(e, c->vcall.key_id);
+#endif
+		}
 		play = wanted(e, c) && !c->iv && (c->vcall.cipher == NXDN_CIPHER_NONE || e->rx.scramble_key);
+#if CONFIG_NXDN_AES
+		if (c->vcall.cipher == NXDN_CIPHER_AES)
+			play = wanted(e, c) && c->aes_ready;
+#endif
 	}
 
 	view_begin(e);
@@ -263,7 +284,26 @@ bool nxdn_engine_begin(nxdn_engine_t *e, const hal_air_t *air, const nxdn_engine
 void nxdn_engine_end(nxdn_engine_t *e)
 {
 	air_session_close(&e->session);
+#if CONFIG_NXDN_AES
+	if (!is_dpmr(e))
+		nxdn_call_rx_clear_aes(&e->rx);
+#endif
+#if CONFIG_NXDN_AES_TX
+	nxdn_aes_wipe(&e->tx, sizeof e->tx);
+	nxdn_engine_tx_key(e, NULL);
+#endif
 }
+
+#if CONFIG_NXDN_AES_TX
+void nxdn_engine_tx_key(nxdn_engine_t *e, const uint8_t key[AES256_KEY_BYTES])
+{
+	e->tx_have_key = key != NULL;
+	if (key != NULL)
+		aes256Init(&e->tx_aes_key, key);
+	else
+		nxdn_aes_wipe(&e->tx_aes_key, sizeof e->tx_aes_key);
+}
+#endif
 
 void nxdn_engine_retuned(nxdn_engine_t *e)
 {
@@ -295,7 +335,13 @@ bool nxdn_engine_tx_prepare(nxdn_engine_t *e)
 	if (cfg->tx_inhibit)
 		return false;
 	uint16_t key = key_for(e, cipher, id);
-	if (cipher != NXDN_CIPHER_NONE && !key)
+	bool aes = false;
+#if CONFIG_NXDN_AES_TX
+	aes = cipher == NXDN_CIPHER_AES && id < NXDN_KEY_IDS && e->tx_have_key && !is_dpmr(e);
+	if (aes && !e->tx_seed && air_session_tx_state(&e->session) == AIR_TX_IDLE)
+		return false;
+#endif
+	if (cipher != NXDN_CIPHER_NONE && !key && !aes)
 		return false;
 	if (!air_session_is_open(&e->session) || !(e->session.fit & AIR_FIT_TX) || !e->cfg.silence)
 		return false;
@@ -325,8 +371,20 @@ bool nxdn_engine_tx_prepare(nxdn_engine_t *e)
 
 		e->tx_stop = e->tx_ended = false;
 		// A subscriber unit sends inbound, direct or through a repeater (table 5.2-2)
-		nxdn_call_tx_begin(&e->tx, &v, e->cfg.tx_ran, NXDN_DIR_INBOUND, e->cfg.rate9600);
-		e->tx.scramble_key = key;
+#if CONFIG_NXDN_AES_TX
+		if (aes) {
+			uint64_t seed = e->tx_seed;
+
+			e->tx_seed = 0;
+			if (!nxdn_call_tx_begin_aes(&e->tx, &v, e->cfg.tx_ran, NXDN_DIR_INBOUND, e->cfg.rate9600,
+						    &e->tx_aes_key, seed))
+				return false;
+		} else
+#endif
+		{
+			nxdn_call_tx_begin(&e->tx, &v, e->cfg.tx_ran, NXDN_DIR_INBOUND, e->cfg.rate9600);
+			e->tx.scramble_key = key;
+		}
 	}
 	return air_session_tx_prime(&e->session);
 }

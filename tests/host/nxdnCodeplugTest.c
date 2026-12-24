@@ -330,6 +330,13 @@ static void test_traffic_keys(void)
 	CHECK(codeplug_kv_set(CODEPLUG_KEY_TRAFFIC + 4, key, sizeof key));
 	CHECK(nxdn_system_load(2, &own_id) && own_id == 0x1337);
 	CHECK(nxdn_system_key(2, NXDN_CIPHER_SCRAMBLE, 0) == 0x1278);
+	// An AES-256 key at an ID a scrambler key has too; one cut short is no key
+	uint8_t aes[5 + AES256_KEY_BYTES] = { 2, NXDN_CIPHER_AES, 63, 0, 0, 7, 8, 9 }, got[AES256_KEY_BYTES];
+	CHECK(!nxdn_system_aes_key(2, 63, got));
+	CHECK(codeplug_kv_set(CODEPLUG_KEY_TRAFFIC + 5, aes, sizeof aes));
+	CHECK(nxdn_system_aes_key(2, 63, got) && !memcmp(got, aes + 5, sizeof got));
+	CHECK(!nxdn_system_aes_key(2, 0, got) && !nxdn_system_aes_key(1, 63, got) && !nxdn_system_aes_key(2, 64, got));
+	CHECK(codeplug_kv_set(CODEPLUG_KEY_TRAFFIC + 5, aes, sizeof aes - 1) && !nxdn_system_aes_key(2, 63, got));
 	CHECK(nxdn_system_key(2, NXDN_CIPHER_SCRAMBLE, 63) == 0x1234);
 	for (uint8_t id = 2; id <= 4; id++)
 		CHECK(!nxdn_system_key(2, NXDN_CIPHER_SCRAMBLE, id));

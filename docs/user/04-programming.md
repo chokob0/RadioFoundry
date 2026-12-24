@@ -181,8 +181,8 @@ To use the NXDN scrambler:
 
 1. In **Systems**, choose **Add System** and set the type to **NXDN Conventional**. Leave **Radio ID on this system**
    blank to use the **NXDN unit ID** from the **Radio** tab on channels without their own **Own ID**.
-2. Under **Traffic keys**, select **Add key**. Enter a **Key ID** from 0 to 63 and a **Scrambler seed** from
-   1 to 32767. Use each key ID once per system. Radios exchanging scrambled calls need the same key ID and seed.
+2. Under **Traffic keys**, select **Add key**. Enter a **Key ID** from 0 to 63, leave **Algorithm** on **Scrambler**
+   and enter a seed from 1 to 32767. Use each key ID once per system and algorithm. Radios exchanging scrambled calls need the same key ID and seed.
 3. Edit an NXDN channel, select the **System**, and choose a **Transmit key**. Choose **Clear** to transmit without
    scrambling while still receiving scrambled calls with matching system keys. Save the channel and write the
    codeplug to the radio.
@@ -191,8 +191,21 @@ The radio shows **ENC** when it plays scrambled voice. If a scrambled call has n
 shows **Encrypted: not played**. If a channel's selected transmit key is missing, pressing PTT on that channel
 does not transmit.
 
-**Show scrambler seeds** reveals the stored values. File exports omit the keys by default. Zone shares omit them
+**Show keys** reveals the stored values. File exports omit the keys by default. Zone shares omit them
 as well.
+
+#### NXDN AES-256
+
+NXDN channels can also receive and transmit conventional voice encrypted with AES-256, on radios that have it
+([feature matrix](../feature-matrix.md)). It is set up like the scrambler: add a key to the **NXDN Conventional** system
+with **Algorithm** on **AES-256** (**Generate** makes a random one), and pick it as the channel's **Transmit key**. Home
+then shows **N-AES** as the mode. Every radio needs the same key ID and key.
+
+- The channel never transmits in the clear: with its key missing, PTT is refused. The first PTT after power on may have
+  to wait about 2 seconds.
+- Group and unit IDs are not encrypted.
+- A call joined midway can take a second or two to be heard.
+- The Amateur firmware variant receives such calls but doesn't transmit them.
 
 #### Encryption on amateur frequencies
 

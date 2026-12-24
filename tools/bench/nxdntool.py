@@ -9,7 +9,7 @@ than its sources).
     nxdntool.py gen OUT.dibits --expect EXP.json [--9600] [--ran 1] [--group N | --unit N] [--src N]
                [--voice-frames 48] [--voice HEX18 | --random-voice SEED | --voice-file FILE] [--emergency]
                [--lead N] [--tail N]
-               [--ber P --seed S] [--unpacked]
+               [--ber P --seed S] [--unpacked] [--aes-key HEX64 [--aes-key-id 1] [--aes-seed HEX16]]
     nxdntool.py decode IN.dibits [--9600] [--expect EXP.json] [--ran N] [--unpacked | --records | --air-jsonl]
     nxdntool.py disc IN.raw --rate HZ [--9600] [--full HZ | --counts-per-khz N] [--invert] [--expect EXP.json] [--ran N]
     nxdntool.py mod IN.dibits OUT.raw [--9600] [--rate HZ] [--full HZ] [--dev-scale PCT] [--offset HZ] [--noise HZ]
@@ -31,6 +31,10 @@ four VCH as on air) and the call's start, updates and end. The input is what p25
 per frame (before FEC), VCH handed on that differ from the ones sent. The last line sums it up: RAN, source,
 destination, call type, frames, voice frames, CRC failures. Exit code 0 when a call was heard (and, with --expect, its
 fields match), else 1.
+
+--aes-key: gen encrypts the call with AES-256 under --aes-key-id from the IV seed --aes-seed (test keys only; each voice
+frame then gets a FEC of its own, and the expect file lists it before encryption); decode and disc play the calls of
+that key ID with it.
 
 disc reads discriminator samples (int16 LE) through the soft modem first: 8 kHz up to ten samples a symbol (24 kHz at
 4800 bit/s, 48 kHz at 9600). --full is the deviation at full scale in Hz, --counts-per-khz the tap's scale.
@@ -231,7 +235,8 @@ def pass_opts(a, names):
 
 GEN_OPTS = ["--9600", "--ran", "--group", "--unit", "--src", "--voice-frames", "--voice", "--random-voice",
             "--voice-file",
-            "--emergency", "--lead", "--tail", "--ber", "--seed", "--unpacked"]
+            "--aes-key", "--aes-key-id", "--aes-seed", "--emergency", "--lead", "--tail", "--ber", "--seed", "--unpacked"]
+AES_OPTS = ["--aes-key", "--aes-key-id"]
 MOD_OPTS = ["--9600", "--rate", "--full", "--dev-scale", "--offset", "--noise", "--invert", "--carrier-gap", "--seed",
             "--unpacked"]
 
@@ -257,12 +262,12 @@ def cmd_decode(a):
     if a.records or a.air_jsonl:
         with tempfile.TemporaryDirectory() as tmp:
             sp = records_to_syms(a.input, tmp)
-            return report(run(["decode", sp, "--unpacked"] + pass_opts(a, ["--9600", "--ran"])), a)
-    return report(run(["decode", a.input] + pass_opts(a, ["--9600", "--ran", "--unpacked"])), a)
+            return report(run(["decode", sp, "--unpacked"] + pass_opts(a, ["--9600", "--ran"] + AES_OPTS)), a)
+    return report(run(["decode", a.input] + pass_opts(a, ["--9600", "--ran", "--unpacked"] + AES_OPTS)), a)
 
 
 def cmd_disc(a):
-    return report(run(["disc", a.input] + pass_opts(a, ["--9600", "--ran", "--rate", "--full", "--counts-per-khz", "--invert"])), a)
+    return report(run(["disc", a.input] + pass_opts(a, ["--9600", "--ran", "--rate", "--full", "--counts-per-khz", "--invert"] + AES_OPTS)), a)
 
 
 def cmd_mod(a):
@@ -311,6 +316,14 @@ def cmd_selftest(a):
             r = cmp("clean%d" % rate, run(["disc", p("clean%d.raw" % rate), "--rate", srate, "--full", "5000"] + extra))
             check("%d through the soft modem at %d Hz, noise %d Hz" % (rate, srate, noise), r["voice_wrong"] == 0 and
                   r["voice_heard"] == r["voice_sent"] and r["vcall_ok"] and r["ended"], r)
+            key = ["--aes-key", "5a" * 32, "--aes-key-id", "9"]
+            gen("aes%d" % rate, "--random-voice", "5", "--ran", "7", "--voice-frames", "100", "--lead", "200", "--tail",
+                "200", "--aes-seed", "0123456789abcdef", *key, *extra)
+            r = cmp("aes%d" % rate, run(["decode", p("aes%d.dibits" % rate)] + key + extra))
+            check("%d AES-256" % rate, r["voice_wrong"] == 0 and r["voice_heard"] == r["voice_sent"] and r["vcall_ok"], r)
+            for what, k in (("without the key", []), ("another key ID", key[:3] + ["8"])):
+                r = cmp("aes%d" % rate, run(["decode", p("aes%d.dibits" % rate)] + k + extra))
+                check("%d AES-256 %s" % (rate, what), r["voice_heard"] == 0 and r["vcall_ok"], r)
         # The same call as the bench receiver's records, cut into chunks that end inside a byte
         with open(p("clean4800.dibits"), "rb") as f:
             packed = f.read()
@@ -351,11 +364,14 @@ def main(argv=None):
     common(s)
     for n in ("--ran", "--group", "--unit", "--src", "--voice-frames", "--random-voice", "--lead", "--tail", "--seed"):
         s.add_argument(n, type=int)
+    s.add_argument("--aes-seed")
     s.add_argument("--voice")
     s.add_argument("--voice-file")
     s.add_argument("--ber", type=float)
     s.add_argument("--emergency", action="store_true")
     s.add_argument("--unpacked", action="store_true")
+    s.add_argument("--aes-key")
+    s.add_argument("--aes-key-id", type=int)
     s.set_defaults(fn=cmd_gen)
 
     s = sub.add_parser("decode")
@@ -367,6 +383,8 @@ def main(argv=None):
     g.add_argument("--records", action="store_true", help="fsk4_bench.py rx --records")
     g.add_argument("--air-jsonl", action="store_true", help="rfoundry_debug.py air rx records")
     common(s)
+    s.add_argument("--aes-key")
+    s.add_argument("--aes-key-id", type=int)
     s.set_defaults(fn=cmd_decode)
 
     s = sub.add_parser("disc")
@@ -378,6 +396,8 @@ def main(argv=None):
     s.add_argument("--counts-per-khz", type=float)
     s.add_argument("--invert", action="store_true")
     common(s)
+    s.add_argument("--aes-key")
+    s.add_argument("--aes-key-id", type=int)
     s.set_defaults(fn=cmd_disc)
 
     s = sub.add_parser("mod")

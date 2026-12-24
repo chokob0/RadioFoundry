@@ -58,6 +58,8 @@ is `tools/bringup.py list --radio <id>`.
 | `p25_aes_tx` | not recorded | not recorded | not recorded | not recorded | off | not recorded | not recorded | not recorded |
 | `nxdn` | not recorded | not recorded | not recorded | not recorded | not written | not recorded | not recorded | partial, needs re-run |
 | `nxdn_scrambler` | not recorded | not recorded | not recorded | not recorded | not written | not recorded | not recorded | not recorded |
+| `nxdn_aes` | not recorded | not recorded | not recorded | not recorded | not written | not recorded | not recorded | not recorded |
+| `nxdn_aes_tx` | not recorded | not recorded | not recorded | not recorded | not written | not recorded | not recorded | not recorded |
 | `m17` | not recorded | not recorded | off | off | off | not recorded | not recorded | off |
 | `dpmr` | not recorded | not recorded | not recorded | not recorded | off | not recorded | not recorded | not recorded |
 | `sstv` | not recorded | off | not recorded | off | off | off | not recorded | not recorded |
@@ -99,7 +101,7 @@ is `tools/bringup.py list --radio <id>`.
 | `signaling_tones` | not recorded | not recorded | not recorded | not recorded | off | not recorded | not recorded | not recorded |
 | `vibrate` | off | ✕ | not recorded | ✕ | ✕ | ✕ | ✕ | ✕ |
 | `gps` | pass (seed) | not recorded | ✕ | not recorded | not recorded | not recorded | not recorded | ✕ |
-| `satellite_tle` | not recorded | not recorded | not recorded | not recorded | not recorded | off | not recorded | not recorded |
+| `satellite_tle` | not recorded | off | not recorded | not recorded | not recorded | off | not recorded | not recorded |
 | `gps_icon` | not recorded | not recorded | ✕ | not recorded | not recorded | not recorded | not recorded | ✕ |
 | `position` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run |
 | `dmr_data_rx` | not recorded | pass (seed) | pass (seed) | not recorded | not recorded | not recorded | pass, needs re-run | pass, needs re-run |
@@ -311,7 +313,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `APRS_RX` | ● | ● | ● | … | … | ● | ● | ● |
 | `APRS_IGATE` | ● | ○ | ● | … | … | ○ | ● | ● |
 | `GPS_SKY` | ● | ● | ✕ | ● | ● | ● | ● | ✕ |
-| `SATELLITE_TLE` | ● | ● | ● | ● | ● | ○ | ● | ● |
+| `SATELLITE_TLE` | ● | ○ | ● | ● | ● | ○ | ● | ● |
 | `KEY_ASSIGN` | ● | ● | ● | ● | ● | ● | ● | ● |
 | `CHANNEL_LIST` | ● | ● | ● | ● | ● | ● | ● | ✕ |
 | `CHANNEL_EDIT` | ● | ● | ● | ● | ● | ● | ● | ✕ |
@@ -325,6 +327,8 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `P25_AES_TX` | ● | ● | ● | ● | ○ | ● | ● | ● |
 | `NXDN` | ● | ● | ● | ● | … | ● | ● | ● |
 | `NXDN_SCRAMBLER` | ● | ● | ● | ● | … | ● | ● | ● |
+| `NXDN_AES` | ● | ● | ● | ● | … | ● | ● | ● |
+| `NXDN_AES_TX` | ● | ● | ● | ● | … | ● | ● | ● |
 | `DPMR` | ● | ● | ● | ● | ○ | ● | ● | ● |
 | `M17` | ● | ● | ○ | ○ | ○ | ● | ● | ○ |
 | `DSTAR` | ● | ● | ○ | ○ | ○ | ● | ● | ○ |
@@ -359,6 +363,8 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | P25 Phase 1 conventional: the air interface (framer, soft modem, shared FEC), the engine, the P25 channel mode and the full-rate voice decoder on the MBE core | `P25` | 40,588 | 24,640* | Needs a board with an air interface provider (`board.air`); without one nothing runs ([air-interface.md](spec/air-interface.md)). Off on the MD-380 until receive is written ([hardware-md380.md](spec/hardware-md380.md) 4.11). Receive and transmit checked on air against the SDR bench on the DM-32UV and the DM-1701, receive, zone scan and dual watch on the MD-9600; the VFO's mode tile, the debug link or a stored P25 channel sets it ([p25.md](spec/p25.md)). RAM: 6,640 B on the DM-1701, 424 B on the MD-380 |
 | NXDN conventional voice, 4800 and 9600 bit/s: the frame codec, receive, the call layer, the engine and the NXDN mode in the radio core | `NXDN` | 10,512 | — | Needs `DMR` (its voice goes through the DMR vocoder path) and a board with an air interface provider (`board.air`); where the provider only receives a rate, PTT is refused at that rate. The VFO's mode tile, the debug link or a stored NXDN channel sets it ([nxdn.md](spec/nxdn.md) 6, [nxdn-codeplug.md](spec/nxdn-codeplug.md)). On the DM-1701 and the DM-32UV transmit is checked off air at both rates and receive with a bench transmitter, speech frames through the vocoder included (DM-1701); on the HR_C6000 radios the speaker plays NXDN speech through the chip's prompt tone FIFO, checked by ear on the DM-1701 and the MD-9600 ([modem-hrc6000.md](spec/modem-hrc6000.md) 10.6). RAM: 2,184 B on the DM-1701; with `P25` also on it shares P25's engine memory (9,464 B flash, 256 B RAM on top of P25) |
 | NXDN Scrambler (15-bit) | `NXDN_SCRAMBLER` | 448 | — | Needs `NXDN`; supports conventional voice calls. The NXDN air interface must support the requested direction. Checked on air against another radio running RadioFoundry and a commercial portable ([bring-up record](testing/dm32-bringup.md#nxdn-scrambler-interoperability)). |
+| NXDN AES-256 receive: conventional calls with a key the user loads (key ID, cipher 3) | `NXDN_AES` | 1,100 | — | Needs `NXDN`. Keys are traffic keys of the channel's system, entered in the Codeplug Editor ([nxdn.md](spec/nxdn.md) 5.1) |
+| NXDN AES-256 transmit: conventional channels, with the key the channel names | `NXDN_AES_TX` | 656 | — | Needs `NXDN_AES` and `DMR_AES`. Not tried on air ([nxdn.md](spec/nxdn.md) 5.1) |
 | M17 stream voice, Codec2 3200 in software: the frames, the engine on the air interface, the voice task and Settings > M17 | `M17` | — | — | Needs `DMR` and a board with an air interface provider (`board.air`); off by default and left out of CI's maximal build, as it fits only beside a trimmed set (the MD-UV380's `m17` CI configuration: no `SATELLITE_TLE`, `DMR_IP_GATEWAY`, `USB_NETWORK`). Receive and transmit checked against an MMDVM hotspot's echo on the MD-UV380 ([m17.md](spec/m17.md)). On the MD-UV380: 39,244 B flash, 21,068 B RAM (the 16 KB Codec2 stack included) |
 | dPMR Mode 1 voice (ETSI TS 102 658) on the NXDN engine: the frames, receive with late entry, the dial-string IDs, the VFO's dPMR mode and the channel editor's rate | `DPMR` | ~4,000 | — | Needs `NXDN`. Checked on air on the MD-UV380: transmit against dsd-fme, receive from an SDR ([dpmr.md](spec/dpmr.md)) |
 | OOK remote controls: fixed-code 433 MHz remotes (EV1527, PT2262, binary) in named memories, sent with PTT (Tools > OOK remote) | `OOK` | ~4,600 | ~700 | Needs a board that keys its carrier fast enough (`hal_radio_t.ook_start`). Checked on the MD-UV380 against a real receiver ([ook.md](spec/ook.md)) |
@@ -469,7 +475,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 |---|---|---:|---:|---|
 | Settings menu on the radio | `UI_SETTINGS` | 13,984 | 11,000 |  |
 | Diagnostics page | `DIAG` | 4,216 | 4,556 |  |
-| Satellite TLE catalog, pass prediction and Doppler compensation | `SATELLITE_TLE` | 28,184 | 27,724 | Needs `DEBUGLINK`. MD-UV380: in the release profiles only (flash). RAM: 1,280 B on DM-1701 (656 B linked, 624 B from the existing heap), 1,272 B on MD-380 (648 B linked, 624 B heap), and 1,264 B on DM-32UV (656 B linked, 608 B heap). Heap figures include allocation overhead and are already reserved in linked RAM. The DM-1701 and MD-UV380 maximal builds keep it on; the MD-9600 maximal build leaves it off to fit app flash. Default builds keep it on ([satellite.md](spec/satellite.md)). |
+| Satellite TLE catalog, pass prediction and Doppler compensation | `SATELLITE_TLE` | 28,184 | 27,724 | Needs `DEBUGLINK`. MD-UV380 and DM-1701: in the release profiles only (flash). RAM: 1,280 B on DM-1701 (656 B linked, 624 B from the existing heap), 1,272 B on MD-380 (648 B linked, 624 B heap), and 1,264 B on DM-32UV (656 B linked, 608 B heap). Heap figures include allocation overhead and are already reserved in linked RAM. The DM-1701 and MD-UV380 maximal builds keep it on; the MD-9600 maximal build leaves it off to fit app flash. Default builds keep it on ([satellite.md](spec/satellite.md)). |
 | Support info on About and the debug link (build source, chips, image hash) | `SUPPORT_INFO` | 3,016 | 2,572 | About 515 bytes of RAM, most of it About's longer text. Read only when About opens or a host asks ([support-info.md](spec/support-info.md)) |
 | Backlight test pages | `BACKLIGHT_TEST` | 1,320* | 1,196* | Off by default; bench work ([backlight-curve.md](testing/backlight-curve.md)) |
 | Color screen settings (theme, highlight color, filled status bar) | `UI_COLOR` | 1,088 | 1,040 | Off on the DM-1801 Pro (monochrome screen) |

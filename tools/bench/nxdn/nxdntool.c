@@ -12,6 +12,8 @@
 // --9600: the 9600 bit/s mode (4800 symbols/s), else 4800 bit/s (2400 symbols/s).
 // Dibit files: four symbols to a byte, the first in bits 7-6; 01 = +3, 00 = +1, 10 = -1, 11 = -3 (hal/hal_air.h).
 // --unpacked: one symbol a byte, in its low two bits.
+// --aes-key HEX64 --aes-key-id N: gen sends an AES-256 call (its first IV seed --aes-seed HEX16; the voice's 49 bits
+// made up again with their FEC, listed in EXPECT as before encryption), decode and disc play a call of that key ID.
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,6 +21,7 @@
 
 #include "air/air_softmodem.h"
 #include "air/air_syms.h"
+#include "dmr/ambe/ambeFec.h"
 #include "nxdn/nxdn.h"
 
 static void die(const char *msg, const char *arg)
@@ -229,6 +232,27 @@ static bool vch_voice(uint8_t lich, uint8_t n)
 // ── gen: the transmit path of nxdn_call.c, frame by frame ──
 #define GEN_MAX_SYMS	(1u << 22)
 
+static int aes_opt(const opts_t *o, aes256_ctx_t *ctx)
+{
+	uint8_t key[AES256_KEY_BYTES];
+
+	if (!opt(o, "--aes-key"))
+		return 0;
+	parse_hex(opt(o, "--aes-key"), key, sizeof key, "--aes-key");
+	aes256Init(ctx, key);
+	return 1;
+}
+
+// A frame whose FEC holds: the 49 bits its own gives, coded again
+static void ehr_valid(uint8_t ehr[NXDN_EHR_BYTES])
+{
+	uint8_t bits[AMBE_PARAM_BITS];
+	ambe_fec_result_t r;
+
+	ambeFecDecode(ehr, bits, &r);
+	ambeFecEncode(bits, ehr);
+}
+
 static int cmd_gen(const char *out_path, const char *exp_path, const opts_t *o)
 {
 	static nxdn_call_tx_t t;
@@ -246,6 +270,9 @@ static int cmd_gen(const char *out_path, const char *exp_path, const opts_t *o)
 	long given = 0, nflip = 0, nframes = 0;
 	FILE *e = fopen(exp_path, "w"), *vf = NULL;
 	int ended = 0;
+	static aes256_ctx_t aes;
+	int crypt = aes_opt(o, &aes);
+	uint8_t clear[NXDN_VOICE_FRAMES][NXDN_EHR_BYTES], seed[8] = { 0, 0, 0, 0, 0, 0, 0, 1 };
 
 	if (!syms || !e)
 		die("can't write", exp_path);
@@ -271,17 +298,29 @@ static int cmd_gen(const char *out_path, const char *exp_path, const opts_t *o)
 			die("can't read", opt(o, "--voice-file"));
 	}
 
+	if (crypt) {
+		v.cipher = NXDN_CIPHER_AES;
+		v.key_id = (uint8_t)opt_long(o, "--aes-key-id", 1);
+		if (opt(o, "--aes-seed"))
+			parse_hex(opt(o, "--aes-seed"), seed, sizeof seed, "--aes-seed");
+		ehr_valid(fixed);
+	}
 	fprintf(e, "{\"format\":\"nxdn-expect/1\",\"rate\":%u,\"ran\":%ld,\"vcall\":", r9600 ? 9600 : 4800, ran);
 	vcall_json(e, &v);
 	fprintf(e, ",\"lead_syms\":%ld,\"frames\":[", lead);
 	for (long i = 0; i < lead; i++)
 		syms[n++] = (uint8_t)((idle >> (6 - 2 * (i & 3))) & 3);
-	nxdn_call_tx_begin(&t, &v, (uint8_t)ran, NXDN_DIR_INBOUND, r9600);
+	if (!crypt)
+		nxdn_call_tx_begin(&t, &v, (uint8_t)ran, NXDN_DIR_INBOUND, r9600);
+	else if (!nxdn_call_tx_begin_aes(&t, &v, (uint8_t)ran, NXDN_DIR_INBOUND, r9600, &aes, nxdn_aes_read_seed(seed)))
+		die("an AES call needs a seed that isn't 0", NULL);
 	while (!nxdn_call_tx_done(&t)) {
 		uint16_t first, k;
 
 		// The last voice frame given, the key lets go at once
 		if (given == frames && !ended) {
+			for (uint8_t i = t.nvoice; i < NXDN_VOICE_FRAMES; i++)
+				memcpy(clear[i], fixed, sizeof fixed);
 			nxdn_call_tx_end(&t, fixed);
 			ended = 1;
 		}
@@ -298,7 +337,10 @@ static int cmd_gen(const char *out_path, const char *exp_path, const opts_t *o)
 				fprintf(e, "%s{\"at\":%zu,\"lich\":%d,\"voice\":[", nframes ? "," : "", frame_at, lich);
 				for (uint8_t vn = 0, c = 0; vn < NXDN_VOICE_FRAMES; vn++)
 					if (lich >= 0 && vch_voice((uint8_t)lich, vn)) {
-						nxdn_vch_get(t.frame, vn, frame);
+						if (crypt)
+							memcpy(frame, clear[vn], sizeof frame);
+						else
+							nxdn_vch_get(t.frame, vn, frame);
 						fputs(c++ ? "," : "", e);
 						put_hex(e, frame, sizeof frame);
 					}
@@ -320,6 +362,10 @@ static int cmd_gen(const char *out_path, const char *exp_path, const opts_t *o)
 				memcpy(fixed, frame, sizeof fixed);
 			else
 				memcpy(frame, fixed, sizeof frame);
+			if (crypt) {
+				ehr_valid(frame);
+				memcpy(clear[t.nvoice], frame, sizeof frame);
+			}
 			nxdn_call_tx_voice(&t, frame);
 			given++;
 		} else if (!ended) {
@@ -412,8 +458,16 @@ static void call_json(const char *ev, const nxdn_call_t *c)
 	printf("}\n");
 }
 
-static void on_start(const nxdn_call_t *c, void *ctx) { (void)ctx; call_json("call_start", c); }
-static void on_update(const nxdn_call_t *c, void *ctx) { (void)ctx; call_json("call_update", c); }
+static const opts_t *g_opts;
+// The key of an AES call, as the engine gives it once the VCALL names it
+static void key_fill(const nxdn_call_t *c)
+{
+	if (c->have_vcall && c->vcall.cipher == NXDN_CIPHER_AES && c->vcall.key_id == opt_long(g_opts, "--aes-key-id", 1) &&
+	    !g_call.aes_have_key)
+		g_call.aes_have_key = aes_opt(g_opts, &g_call.aes_key);
+}
+static void on_start(const nxdn_call_t *c, void *ctx) { (void)ctx; key_fill(c); call_json("call_start", c); }
+static void on_update(const nxdn_call_t *c, void *ctx) { (void)ctx; key_fill(c); call_json("call_update", c); }
 static void on_voice(const uint8_t ehr[NXDN_EHR_BYTES], void *ctx)
 {
 	(void)ctx;
@@ -432,6 +486,7 @@ static void rx_setup(const opts_t *o)
 	static int8_t soft[NXDN_FRAME_SYMS];
 
 	g_mode = mode_of(o);
+	g_opts = o;
 	nxdn_call_rx_init(&g_call, (uint8_t)opt_long(o, "--ran", NXDN_RAN_ANY), &sink, NULL);
 	g_call_frame = g_call.rx.frame;
 	g_call.rx.frame = frame_hook;

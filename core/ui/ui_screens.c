@@ -307,6 +307,11 @@ static const char *mode_word(const radio_view_t *v)
 			return "P-AES";		// what we send there is encrypted
 		}
 #endif
+#if CONFIG_NXDN_AES_TX
+		if (v->ch.kind == CODEPLUG_KIND_NXDN && v->nxdn.tx_enc) {
+			return "N-AES";
+		}
+#endif
 		return codeplug_kind_name(v->ch.kind);
 	}
 #if CONFIG_DPMR

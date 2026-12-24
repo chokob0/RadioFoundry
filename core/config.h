@@ -353,6 +353,17 @@
 #ifndef CONFIG_NXDN_SCRAMBLER
 #define CONFIG_NXDN_SCRAMBLER		0
 #endif
+// NXDN AES-256 voice with a key of the channel's system (docs/spec/nxdn.md 5.1): calls heard, and what conventional
+// channels send, its IVs from DMR AES's saved sequence
+#ifndef CONFIG_NXDN_AES
+#define CONFIG_NXDN_AES			0
+#endif
+#ifndef CONFIG_NXDN_AES_TX
+#define CONFIG_NXDN_AES_TX		0
+#endif
+#if CONFIG_NXDN_AES_TX && !(CONFIG_NXDN_AES && CONFIG_DMR_AES)
+#error "CONFIG_NXDN_AES_TX needs CONFIG_NXDN_AES and CONFIG_DMR_AES"
+#endif
 // dPMR Mode 1 voice on the NXDN engine (core/nxdn/dpmr.h, docs/spec/dpmr.md)
 #ifndef CONFIG_DPMR
 #define CONFIG_DPMR			0

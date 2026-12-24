@@ -18,6 +18,8 @@ bool radio_aes_data_config(const channel_t *ch, struct dmrDataPrivacy_s *out);
 // The 64-bit MI an encrypted P25 call starts from (docs/spec/p25-aes.md 4): a position of the radio's one MI sequence,
 // used up by it and never given again, encrypted under key with the chip's UID. 0: none (no saved reservation left)
 uint64_t radio_aes_p25_mi(const uint8_t key[DMR_AES_KEY_BYTES]);
+// The same for an NXDN AES call's first IV seed (docs/spec/nxdn.md 5.1): apart from P25's under the same key
+uint64_t radio_aes_nxdn_seed(const uint8_t key[DMR_AES_KEY_BYTES]);
 // Whether it would give one now
 bool radio_aes_mi_ready(void);
 // Call between overs only, including while tuned to another mode.

@@ -34,7 +34,7 @@ static uint32_t rng(void)
 typedef struct {
 	air_event_cb_t cb;
 	void *ctx;
-	bool open, on, begun_ev;
+	bool open, on, begun_ev, deaf, gap;
 	uint16_t chunk;
 	air_tx_chunk_t q[DEPTH];
 	uint8_t qn;
@@ -59,6 +59,13 @@ static void deliver(prov_t *to, const uint8_t *syms, uint16_t n)
 
 	for (uint16_t i = 0; i < n; i++)
 		soft[i] = (int8_t)(32 * air_sym_level(air_sym_get(syms, i)));
+	if (to->deaf) {		// the receiver hears nothing: its next chunk comes after a gap
+		to->gap = true;
+		return;
+	}
+	if (to->gap)
+		c.flags = AIR_CHUNK_GAP;
+	to->gap = false;
 	if (to->open && !to->on)
 		ev(to, AIR_EV_RX, &c);
 }
@@ -192,17 +199,32 @@ static uint16_t h_key(uint8_t system, uint8_t cipher, uint8_t id, void *ctx)
 	return id == 63 ? seeds[(radio_t *)ctx - r] : 0;
 }
 #endif
+#if CONFIG_NXDN_AES
+static uint8_t aes_keys[2];	// each radio's key 9 of system 2, every byte this; 0: it has none
+static bool h_aes_key(uint8_t system, uint8_t id, uint8_t key[AES256_KEY_BYTES], void *ctx)
+{
+	uint8_t v = aes_keys[(radio_t *)ctx - r];
+
+	if (system != 2 || id != 9 || !v)
+		return false;
+	memset(key, v, AES256_KEY_BYTES);
+	return true;
+}
+#endif
 static const nxdn_engine_hooks_t hooks = {
-	h_start, h_update, h_voice, h_end, h_tx_voice,
+	.rx_start = h_start, .rx_update = h_update, .rx_voice = h_voice, .rx_end = h_end, .tx_voice = h_tx_voice,
 #if CONFIG_NXDN_SCRAMBLER
-	h_key,
+	.traffic_key = h_key,
+#endif
+#if CONFIG_NXDN_AES
+	.aes_key = h_aes_key,
 #endif
 };
 
 static void encode(radio_t *x, uint8_t n)
 {
 	while (n-- && x->enc_made < VMAX) {
-		if (x->e.cfg.tx_cipher == NXDN_CIPHER_SCRAMBLE) {
+		if (x->e.cfg.tx_cipher != NXDN_CIPHER_NONE) {
 			uint8_t bits[AMBE_PARAM_BITS];
 			for (uint8_t k = 0; k < AMBE_PARAM_BITS; k++)
 				bits[k] = (uint8_t)(rng() & 1u);
@@ -327,6 +349,152 @@ static void testSystemKeys(bool rate9600)
 	nxdn_engine_end(&r[0].e);
 }
 
+#if CONFIG_NXDN_AES_TX
+static uint32_t frame_errs(const radio_t *x) { return x->e.rx.stats.sacch_fail; }
+
+// AES-256 (nxdn.md 5.1): nothing goes without key or seed; a call heard with its key, another key or none; a late
+// entry; frames lost; the seed is one call's only
+static void testAes(bool rate9600)
+{
+	static const uint8_t valid_silence[9] = { 0xb9, 0xe8, 0x81, 0x52, 0x61, 0x73, 0x00, 0x2a, 0x6b };
+	unsigned rate = rate9600 ? 9600u : 4800u;
+	nxdn_engine_cfg_t tx = base_cfg(rate9600), rx = base_cfg(rate9600);
+	uint8_t key[AES256_KEY_BYTES];
+	nxdn_engine_view_t w;
+	uint16_t first, n;
+
+	memset(key, 1, sizeof key);
+	tx.tx_cipher = NXDN_CIPHER_AES;
+	tx.tx_key_id = 9;
+	tx.system = rx.system = 2;
+	tx.silence = rx.silence = valid_silence;
+	aes_keys[1] = 1;
+	begin(0, &tx, &hooks);
+	begin(1, &rx, &hooks);
+	r[0].e.tx_seed = 5;
+	CHECK(!nxdn_engine_tx_prepare(&r[0].e) && !prov[0].qn, "%u: no key, no transmit", rate);
+	nxdn_engine_tx_key(&r[0].e, key);
+	r[0].e.tx_seed = 0;
+	CHECK(!nxdn_engine_tx_prepare(&r[0].e) && !prov[0].qn, "%u: no seed, no transmit", rate);
+	r[0].e.tx_seed = UINT64_C(0xabcdef1234567890);
+	over(120, 0, 0);
+	CHECK(r[1].starts == 1 && r[1].ends == 1 && r[1].nvoice > 90 && check_order(&r[1], &r[0], &first) == 0 && first == 0,
+	      "AES at %u: starts %u ends %u voice %u first %u", rate, r[1].starts, r[1].ends, r[1].nvoice, first);
+	CHECK(!r[1].e.rx.aes_have_key, "%u: the key is wiped after the call", rate);
+	CHECK(!nxdn_engine_tx_prepare(&r[0].e), "%u: a seed is one call's only", rate);
+
+	// Another key: plays, wrong (nothing in the call tells); none: held
+	n = r[1].nvoice;
+	aes_keys[1] = 2;
+	r[1].nvoice = r[0].enc_made = r[0].enc_taken = 0;
+	r[0].e.tx_seed = 77;
+	over(40, 0, 0);
+	CHECK(n && r[1].nvoice > 20 && check_order(&r[1], &r[0], &first) != 0, "%u: another key gives other voice", rate);
+	aes_keys[1] = 0;
+	r[1].nvoice = r[1].starts = 0;
+	r[0].e.tx_seed = 78;
+	over(40, 0, 0);
+	nxdn_engine_view(&r[1].e, &w);
+	CHECK(r[1].starts == 0 && r[1].nvoice == 0 && w.rx.vcall.cipher == NXDN_CIPHER_AES && w.rx.vcall.key_id == 9 &&
+	      w.rx.iv, "%u: without the key it is held", rate);
+
+	// Late entry, then six chunks not heard: silent, never wrong, until the next IV
+	aes_keys[1] = 1;
+	r[0].enc_made = r[0].enc_taken = 0;
+	r[0].e.tx_seed = 1234;
+	CHECK(nxdn_engine_tx_prepare(&r[0].e), "%u: prepare", rate);
+	prov[0].keyed = true;
+	CHECK(nxdn_engine_tx_go(&r[0].e), "%u: go", rate);
+	for (n = 0; n < 150; n++) {
+		if (n == 33)
+			begin(1, &rx, &hooks);
+		if (n == 90) {
+			CHECK(r[1].starts == 1 && r[1].call.late && r[1].nvoice > 10 && check_order(&r[1], &r[0], &first) == 0 &&
+			      first >= 40, "%u late entry: starts %u voice %u first %u", rate, r[1].starts, r[1].nvoice, first);
+			r[1].nvoice = 0;
+			prov[1].deaf = true;
+		}
+		if (n == 96)
+			prov[1].deaf = false;
+		encode(&r[0], (uint8_t)(1 + (n & 1)));
+		steps(1);
+	}
+	nxdn_engine_tx_stop(&r[0].e);
+	steps(20);
+	CHECK(r[1].nvoice > 20 && check_order(&r[1], &r[0], &first) == 0 && first >= 120,
+	      "%u after a loss: starts %u voice %u first %u", rate, r[1].starts, r[1].nvoice, first);
+	prov[0].keyed = false;
+	nxdn_engine_end(&r[1].e);
+	nxdn_engine_end(&r[0].e);
+	CHECK(!r[0].e.tx_have_key && !r[0].e.tx_aes_key.rk[0], "%u: the key is wiped at the end", rate);
+}
+
+// A frame's SACCH spoiled in step: its voice still plays (its place is known by its time), and so does a session
+// whose IV message it was part of
+static void testAesSacch(void)
+{
+	static const uint8_t valid_silence[9] = { 0xb9, 0xe8, 0x81, 0x52, 0x61, 0x73, 0x00, 0x2a, 0x6b };
+	static uint8_t frames[40][NXDN_FRAME_BYTES], clear[160][NXDN_EHR_BYTES];
+	nxdn_engine_cfg_t rx = base_cfg(false);
+	nxdn_vcall_t v = { NXDN_MSG_VCALL, 0, NXDN_CALL_GROUP, NXDN_VOICE_4800_EHR, 1001, 77, NXDN_CIPHER_AES, 9 };
+	uint8_t key[AES256_KEY_BYTES], syms[NXDN_PREAMBLE_SYMS / 4 + 40 * NXDN_FRAME_BYTES + 200];
+	aes256_ctx_t ctx;
+	nxdn_call_tx_t t;
+	uint16_t nf = 0, nv = 0, at = 0, first, bad = 0, k = 0;
+
+	memset(key, 1, sizeof key);
+	aes256Init(&ctx, key);
+	CHECK(nxdn_call_tx_begin_aes(&t, &v, 5, NXDN_DIR_INBOUND, false, &ctx, 99), "begin");
+	memset(syms, 0x5F, sizeof syms);
+	while (!nxdn_call_tx_done(&t) && nf < 40) {
+		uint16_t n = nxdn_call_tx_ready(&t, &first);
+
+		if (!n) {
+			uint8_t bits[AMBE_PARAM_BITS];
+
+			for (uint8_t i = 0; i < AMBE_PARAM_BITS; i++)
+				bits[i] = (uint8_t)(rng() & 1u);
+			ambeFecEncode(bits, clear[nv]);
+			CHECK(nxdn_call_tx_voice(&t, clear[nv]), "voice");
+			nv++;
+			continue;
+		}
+		if (first + n == t.nsyms) {
+			if (t.nsyms == NXDN_PREAMBLE_SYMS) {
+				memcpy(syms, nxdn_call_tx_syms(&t), NXDN_PREAMBLE_SYMS / 4);
+				at = NXDN_PREAMBLE_SYMS / 4;
+			} else {
+				memcpy(frames[nf], nxdn_call_tx_syms(&t), NXDN_FRAME_BYTES);
+				// The SACCH (after the FSW and LICH: symbols 18 to 47) of a frame in each of a few places, one in
+				// the superframe of the first IV message
+				if (nf == 3 || nf == 7 || nf == 14 || nf == 21)
+					for (uint8_t i = 5; i < 11; i++)
+						frames[nf][i] ^= 0xAA;
+				memcpy(syms + at, frames[nf++], NXDN_FRAME_BYTES);
+				at = (uint16_t)(at + NXDN_FRAME_BYTES);
+			}
+		}
+		nxdn_call_tx_sent(&t, n);
+		if (nf == 32 && !t.ending)
+			nxdn_call_tx_end(&t, valid_silence);
+	}
+	rx.system = 2;
+	rx.silence = valid_silence;
+	aes_keys[1] = 1;
+	begin(1, &rx, &hooks);
+	for (uint16_t p = 0; p + 18 <= sizeof syms; p = (uint16_t)(p + 18)) {
+		prov[1].now_us += 30000;
+		deliver(&prov[1], syms + p, 72);
+	}
+	for (; k < r[1].nvoice; k++)
+		bad = (uint16_t)(bad + (k >= nv || memcmp(r[1].voice[k], clear[k], NXDN_EHR_BYTES) != 0));
+	CHECK(frame_errs(&r[1]) == 4 && r[1].starts == 1 && r[1].nvoice >= nv && bad == 0,
+	      "spoiled SACCHs %u: starts %u voice %u of %u, %u wrong", (unsigned)frame_errs(&r[1]), r[1].starts, r[1].nvoice,
+	      nv, bad);
+	nxdn_engine_end(&r[1].e);
+}
+#endif
+
 static void testCall(bool rate9600)
 {
 	nxdn_engine_cfg_t cfg = base_cfg(rate9600);
@@ -418,6 +586,11 @@ static void send_encrypted(void)
 
 	memset(syms, 0x5F, sizeof syms);
 	nxdn_call_tx_begin(&t, &v, 5, NXDN_DIR_INBOUND, false);
+	CHECK(nxdn_call_tx_done(&t), "the clear builder makes nothing of an AES call");
+	v.cipher = NXDN_CIPHER_NONE;	// its signaling over made-up voice, no key
+	nxdn_call_tx_begin(&t, &v, 5, NXDN_DIR_INBOUND, false);
+	v.cipher = NXDN_CIPHER_AES;
+	nxdn_vcall_build(&v, t.msg, sizeof t.msg);
 	while (!nxdn_call_tx_done(&t)) {
 		uint16_t first, n = nxdn_call_tx_ready(&t, &first);
 
@@ -914,6 +1087,11 @@ int main(void)
 {
 	testSystemKeys(false);
 	testSystemKeys(true);
+#if CONFIG_NXDN_AES_TX
+	testAes(false);
+	testAes(true);
+	testAesSacch();
+#endif
 	testCall(false);
 	testCall(true);
 	testSquelch();

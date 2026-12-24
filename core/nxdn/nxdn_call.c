@@ -25,6 +25,73 @@ static void bit_put(uint8_t *p, uint16_t i, uint8_t b)
 }
 
 // ── Receive ──
+#if CONFIG_NXDN_AES
+void nxdn_call_rx_clear_aes(nxdn_call_rx_t *c)
+{
+	nxdn_aes_wipe(&c->aes_key, sizeof c->aes_key);
+	nxdn_aes_wipe(&c->aes, sizeof c->aes);
+	c->aes_have_key = c->aes_have_time = false;
+	c->call.aes_ready = false;
+	c->aes_seed = c->aes_pending = 0;
+	c->aes_half = c->aes_part = c->aes_cur = 0;
+}
+
+static void aes_sync(nxdn_call_rx_t *c, bool ready)
+{
+	if (c->call.aes_ready == ready)
+		return;
+	c->call.aes_ready = ready;
+	if (c->sink->update)
+		c->sink->update(&c->call, c->ctx);
+}
+
+// A superframe's frame of an AES call: the place of its voice in the session (TS 1-D 7.2: two superframes). In step,
+// a frame whose SACCH is lost takes the place its time gives it, and a session whose IV message is lost starts from
+// the seed the last one leads to. Frames missing, or out of order: silent until the next session whose IV comes
+static void aes_rx_frame(nxdn_call_rx_t *c, const nxdn_rx_frame_t *f)
+{
+	uint32_t frame_us = (c->call.vcall.voice_opt & 7) == NXDN_VOICE_9600_EHR ? 40000u : 80000u;
+	uint32_t gap = f->t_us - c->aes_t_us;
+	bool missed = c->aes_have_time && (gap > frame_us * 3u / 2u || gap < frame_us / 2u);
+	uint8_t part;
+
+	c->aes_t_us = f->t_us;
+	c->aes_have_time = true;
+	if (missed) {
+		c->aes_pending = 0;
+		aes_sync(c, false);
+	}
+	if (f->sacch_errs < 0 && !c->call.aes_ready && !c->aes_pending)
+		return;
+	part = f->sacch_errs < 0 ? c->aes_part : NXDN_SR_PART(f->sacch[0]);
+	if (part != c->aes_part) {
+		// (an IV already in still starts the next session, at the part 0 it was sent for)
+		if (part != 0)
+			c->aes_pending = 0;
+		aes_sync(c, false);
+	}
+	c->aes_part = (uint8_t)((part + 1) & 3);
+	c->aes_cur = part;
+	if (part != 0)
+		return;
+	if (c->aes_pending || (c->call.aes_ready && c->aes_half == 1)) {
+		c->aes_seed = c->aes_pending ? c->aes_pending : nxdn_aes_next_seed(c->aes_seed);
+		c->aes_pending = 0;
+		c->aes_half = 0;
+		if (c->aes_have_key)
+			nxdn_aes_start(&c->aes, &c->aes_key, c->aes_seed);
+		aes_sync(c, c->aes_have_key);
+	} else if (c->call.aes_ready) {
+		c->aes_half = 1;
+	}
+}
+
+static bool is_aes(const nxdn_call_rx_t *c)
+{
+	return c->active && c->call.have_vcall && c->call.vcall.cipher == NXDN_CIPHER_AES;
+}
+#endif
+
 static void call_start(nxdn_call_rx_t *c, const nxdn_rx_frame_t *f, bool late)
 {
 	memset(&c->call, 0, sizeof c->call);
@@ -41,6 +108,9 @@ static void call_end(nxdn_call_rx_t *c)
 {
 	c->sf_parts = 0;
 	c->sf_next = -1;
+#if CONFIG_NXDN_AES
+	nxdn_call_rx_clear_aes(c);
+#endif
 	if (!c->active)
 		return;
 	c->active = false;
@@ -49,15 +119,20 @@ static void call_end(nxdn_call_rx_t *c)
 }
 
 // Voice that can be played: the call's VCALL is in (a late entry waits for a whole superframe of SACCH, TS 1-B
-// 4.1.6), clear (TS 1-B 4.1.7: encrypted voice is noise without the key) and half rate (the vocoder's)
+// 4.1.6), clear or with its key here (TS 1-B 4.1.7: encrypted voice is noise without it) and half rate (the vocoder's)
 static bool playable(const nxdn_call_rx_t *c)
 {
 	const nxdn_call_t *call = &c->call;
 	uint8_t mode = call->vcall.voice_opt & 7;
 
+	if (mode != NXDN_VOICE_4800_EHR && mode != NXDN_VOICE_9600_EHR)
+		return false;
+#if CONFIG_NXDN_AES
+	if (call->vcall.cipher == NXDN_CIPHER_AES)
+		return call->have_vcall && call->aes_ready;
+#endif
 	return call->have_vcall && (call->vcall.cipher == NXDN_CIPHER_NONE ||
-	       (CONFIG_NXDN_SCRAMBLER && call->vcall.cipher == NXDN_CIPHER_SCRAMBLE && c->scramble_key)) && !call->iv &&
-	       (mode == NXDN_VOICE_4800_EHR || mode == NXDN_VOICE_9600_EHR);
+	       (CONFIG_NXDN_SCRAMBLER && call->vcall.cipher == NXDN_CIPHER_SCRAMBLE && c->scramble_key)) && !call->iv;
 }
 
 // A layer 3 message from a FACCH1 or a superframe's SACCH. head: from a call's first frame (non-superframe)
@@ -69,6 +144,14 @@ static void on_msg(nxdn_call_rx_t *c, const nxdn_rx_frame_t *f, const uint8_t *m
 	case NXDN_MSG_VCALL:
 		if (!nxdn_vcall_parse(msg, &v))
 			return;
+#if CONFIG_NXDN_AES
+		if (is_aes(c)) {
+			if (head && c->call.iv)
+				call_end(c);	// another call, its IV a new one, even from the same radio
+			else if (!head && (v.cipher != NXDN_CIPHER_AES || v.key_id != c->call.vcall.key_id))
+				return;		// the cipher and the key are a call's from start to end
+		}
+#endif
 		// A header after voice: a new call whose start the old one's release was lost before
 		if (c->active && head && c->call.have_vcall && memcmp(&v, &c->call.vcall, sizeof v))
 			call_end(c);
@@ -83,6 +166,17 @@ static void on_msg(nxdn_call_rx_t *c, const nxdn_rx_frame_t *f, const uint8_t *m
 		break;
 	case NXDN_MSG_VCALL_IV:
 		// DES and AES calls send it (TS 1-B 4.1.5): the call is encrypted whatever else is lost
+#if CONFIG_NXDN_AES
+		// (from the header or a whole SACCH message: the session that starts with the next superframe)
+		if (is_aes(c) && (head || msg == c->sf)) {
+			c->aes_pending = nxdn_aes_read_seed(msg + 1);
+			if (head) {
+				c->aes_part = 0;
+				c->aes_t_us = f->t_us;
+				c->aes_have_time = true;
+			}
+		}
+#endif
 		if (c->active && !c->call.iv) {
 			c->call.iv = true;
 			if (c->sink->update)
@@ -133,6 +227,10 @@ static void on_frame(const nxdn_rx_frame_t *f, void *ctx)
 		c->stats.lich_fail++;
 	if (f->rssi_dbm)
 		c->call.rssi_dbm = f->rssi_dbm;
+#if CONFIG_NXDN_AES
+	if (sf && is_aes(c))
+		aes_rx_frame(c, f);
+#endif
 	if (f->sacch_errs < 0) {
 		c->stats.sacch_fail++;
 		c->sf_parts = 0;
@@ -177,6 +275,13 @@ static void on_frame(const nxdn_rx_frame_t *f, void *ctx)
 			continue;
 		}
 		nxdn_vch_get(f->hard, n, ehr);
+#if CONFIG_NXDN_AES
+		if (c->call.vcall.cipher == NXDN_CIPHER_AES &&
+		    (!sf || !nxdn_aes_voice(&c->aes, (uint8_t)(4 * c->aes_half + c->aes_cur), n, ehr))) {
+			c->stats.voice_held++;
+			continue;
+		}
+#endif
 #if CONFIG_NXDN_SCRAMBLER
 		if (c->call.vcall.cipher == NXDN_CIPHER_SCRAMBLE &&
 		    (!sf || f->sacch_errs < 0 || !nxdn_scramble_vch(c->scramble_key, NXDN_SR_PART(f->sacch[0]), n, ehr))) {
@@ -227,7 +332,15 @@ static void sacch(nxdn_call_tx_t *t, uint8_t part, const uint8_t *msg, uint16_t 
 static void tx_frame(nxdn_call_tx_t *t, uint8_t state)
 {
 	static const uint8_t idle[3] = { NXDN_MSG_IDLE, 0, 0 };
+	const uint8_t *second = state == TX_HEAD ? t->msg : t->rel;	// the header's or release's second FACCH1
+	const uint8_t *sf = t->msg;					// the superframe's SACCH message
 
+#if CONFIG_NXDN_AES_TX
+	if (t->aes.key && state == TX_HEAD)
+		second = t->aes_iv;
+	if (t->aes.key && t->aes_second)
+		sf = t->aes_iv;
+#endif
 	t->state = state;
 	t->sent = 0;
 	t->nvoice = 0;
@@ -242,16 +355,16 @@ static void tx_frame(nxdn_call_tx_t *t, uint8_t state)
 		nxdn_frame_begin(t->frame, NXDN_LICH(NXDN_RF_RDCH, NXDN_USC_SACCH_NS, NXDN_STEAL_BOTH, t->dir));
 		sacch(t, 3, idle, 0);
 		nxdn_facch1_put(t->frame, 0, state == TX_HEAD ? t->msg : t->rel);
-		nxdn_facch1_put(t->frame, 1, state == TX_HEAD ? t->msg : t->rel);
+		nxdn_facch1_put(t->frame, 1, second);
 		t->nsyms = t->ready = NXDN_FRAME_SYMS;
 		break;
 	case TX_SF:
-		// SACCH part k of the VCALL (structure 1/4 .. 4/4)
+		// SACCH part k of the VCALL, or an AES call's VCALL_IV (structure 1/4 .. 4/4)
 		t->nsyms = NXDN_FRAME_SYMS;
 		if (facch_frame(t)) {
 			// (what a FACCH1 frame carries in a call is open: the VCALL again, nxdn.md 9)
 			nxdn_frame_begin(t->frame, NXDN_LICH(NXDN_RF_RDCH, NXDN_USC_SACCH_SF, NXDN_STEAL_BOTH, t->dir));
-			sacch(t, t->sf_frame, t->msg, (uint16_t)(18 * t->sf_frame));
+			sacch(t, t->sf_frame, sf, (uint16_t)(18 * t->sf_frame));
 			nxdn_facch1_put(t->frame, 0, t->msg);
 			nxdn_facch1_put(t->frame, 1, t->msg);
 			t->ready = NXDN_FRAME_SYMS;
@@ -259,7 +372,7 @@ static void tx_frame(nxdn_call_tx_t *t, uint8_t state)
 			// Nothing of a voice frame goes out before its first VCH: an end that comes first sends the release
 			// frame right after the frame before
 			nxdn_frame_begin(t->frame, NXDN_LICH(NXDN_RF_RDCH, NXDN_USC_SACCH_SF, NXDN_STEAL_NONE, t->dir));
-			sacch(t, t->sf_frame, t->msg, (uint16_t)(18 * t->sf_frame));
+			sacch(t, t->sf_frame, sf, (uint16_t)(18 * t->sf_frame));
 			t->ready = 0;
 		}
 		break;
@@ -269,7 +382,7 @@ static void tx_frame(nxdn_call_tx_t *t, uint8_t state)
 	}
 }
 
-void nxdn_call_tx_begin(nxdn_call_tx_t *t, const nxdn_vcall_t *v, uint8_t ran, uint8_t dir, bool rate9600)
+static void tx_begin(nxdn_call_tx_t *t, const nxdn_vcall_t *v, uint8_t ran, uint8_t dir, bool rate9600)
 {
 	nxdn_vcall_t rel = *v;
 
@@ -282,6 +395,46 @@ void nxdn_call_tx_begin(nxdn_call_tx_t *t, const nxdn_vcall_t *v, uint8_t ran, u
 	nxdn_vcall_build(&rel, t->rel, sizeof t->rel);
 	tx_frame(t, TX_PRE);
 }
+
+void nxdn_call_tx_begin(nxdn_call_tx_t *t, const nxdn_vcall_t *v, uint8_t ran, uint8_t dir, bool rate9600)
+{
+	if (v->cipher == NXDN_CIPHER_AES) {
+		memset(t, 0, sizeof *t);
+		t->state = TX_DONE;
+		return;
+	}
+	tx_begin(t, v, ran, dir, rate9600);
+}
+
+#if CONFIG_NXDN_AES_TX
+bool nxdn_call_tx_begin_aes(nxdn_call_tx_t *t, const nxdn_vcall_t *v, uint8_t ran, uint8_t dir, bool rate9600,
+			    const aes256_ctx_t *key, uint64_t seed)
+{
+	if (v->cipher != NXDN_CIPHER_AES || !key || !seed) {
+		memset(t, 0, sizeof *t);
+		t->state = TX_DONE;
+		return false;
+	}
+	tx_begin(t, v, ran, dir, rate9600);
+	t->aes_seed = seed;
+	t->aes_iv[0] = NXDN_MSG_VCALL_IV;
+	nxdn_aes_write_seed(t->aes_iv + 1, seed);
+	nxdn_aes_start(&t->aes, key, seed);
+	return true;
+}
+
+// A superframe is over: the session's second one announces the next session's seed, then that session starts
+static void aes_tx_superframe(nxdn_call_tx_t *t)
+{
+	if (t->aes_second) {
+		nxdn_aes_start(&t->aes, t->aes.key, t->aes_seed);
+	} else {
+		t->aes_seed = nxdn_aes_next_seed(t->aes_seed);
+		nxdn_aes_write_seed(t->aes_iv + 1, t->aes_seed);
+	}
+	t->aes_second = !t->aes_second;
+}
+#endif
 
 uint16_t nxdn_call_tx_ready(const nxdn_call_tx_t *t, uint16_t *first)
 {
@@ -310,6 +463,10 @@ void nxdn_call_tx_sent(nxdn_call_tx_t *t, uint16_t n)
 	case TX_SF:
 		// A release may follow any frame of a superframe (TS 1-B 4.1.3)
 		t->sf_frame = (uint8_t)((t->sf_frame + 1) & 3);
+#if CONFIG_NXDN_AES_TX
+		if (!t->sf_frame && t->aes.key)
+			aes_tx_superframe(t);
+#endif
 		tx_frame(t, t->ending ? TX_END : TX_SF);
 		break;
 	default:
@@ -327,6 +484,16 @@ bool nxdn_call_tx_voice(nxdn_call_tx_t *t, const uint8_t ehr[NXDN_EHR_BYTES])
 {
 	if (!nxdn_call_tx_wants_voice(t))
 		return false;
+#if CONFIG_NXDN_AES_TX
+	if (t->aes.key) {
+		uint8_t enc[NXDN_EHR_BYTES];
+
+		memcpy(enc, ehr, sizeof enc);
+		if (!nxdn_aes_voice(&t->aes, (uint8_t)(t->sf_frame + (t->aes_second ? 4 : 0)), t->nvoice, enc))
+			return false;
+		nxdn_vch_put(t->frame, t->nvoice, enc);
+	} else
+#endif
 #if CONFIG_NXDN_SCRAMBLER
 	if (t->scramble_key) {
 		uint8_t scrambled[NXDN_EHR_BYTES];

@@ -114,6 +114,17 @@ switch = "NXDN_SCRAMBLER"
 spec = "docs/spec/nxdn.md"
 source = ["core/nxdn/nxdn_scramble.c", "core/nxdn/nxdn_call.c", "core/nxdn/nxdn_engine.c"]
 
+[feature.nxdn_aes]
+switch = "NXDN_AES"
+spec = "docs/spec/nxdn.md"
+source = ["core/nxdn/nxdn_aes.c", "core/nxdn/nxdn_aes.h", "core/nxdn/nxdn_call.c", "core/nxdn/nxdn_engine.c",
+          "core/crypto/aes256.c"]
+
+[feature.nxdn_aes_tx]
+switch = "NXDN_AES_TX"
+spec = "docs/spec/nxdn.md"
+source = ["core/nxdn/nxdn_call.c", "core/nxdn/nxdn_engine.c", "core/radio/radio_aes.c", "core/radio/radio_nxdn.c"]
+
 [feature.m17]
 switch = "M17"
 spec = "docs/spec/m17.md"

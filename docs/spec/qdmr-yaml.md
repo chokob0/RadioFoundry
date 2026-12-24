@@ -320,6 +320,24 @@ one undoable change, and the systems and the kinds' radio-wide records when the 
 database) stays. The VFOs lose their contact, list and APRS references, since those pointed into the old tables.
 Records are numbered in file order.
 
+A file can be added to the open codeplug instead (`site/static/js/codeplug/merge.js`). It is imported into an empty
+model, whose records then go after those already there. The general settings, the VFOs and the kinds' radio-wide records
+stay as they were: the file's radio ID, name, boot text and hang times aren't used.
+
+| Record | Is one the codeplug already has when |
+|---|---|
+| Contact | Type, ID and timeslot override are the same; the name it has stays |
+| DTMF contact | The code is the same |
+| RX group list | The contacts are the same, in the same order; the name it has stays |
+| APRS configuration | Every field is the same |
+| Channel | Every field its mode uses is the same |
+| System | The identity (3.7) is the same, or type and name for a type without one; it keeps its keys and entries |
+| Zone | The name and the channels are the same |
+
+A new zone or list whose name is taken gets a number after it. New records are numbered after the last one in use, or
+in the free numbers when they don't all fit there; a number that something refers to without a record isn't used.
+Records beyond the radio's limits are left out and counted.
+
 ## 5. qdmr's own binary encoding
 
 `dmrconf encode -R openuv380` on the same file writes the same channels, contacts, lists, zones, DTMF contacts and

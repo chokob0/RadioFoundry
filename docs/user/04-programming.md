@@ -255,7 +255,20 @@ doesn't use it yet and keeps hunting for a control channel. A trunked channel ha
 
 A link to the editor with `?abrir=` and the `https://` address of a codeplug file (as the M17Forge Telegram bot's
 shared codeplugs give) fetches that file and shows an **Open** button with its name. Read from Radio first, then
-Open: the file replaces the codeplug, and **Write to Radio** offers to keep the radio's own name and DMR ID.
+Open: the file is added to the codeplug or replaces it, as you pick, and **Write to Radio** offers to keep the radio's own name and DMR ID.
+
+A qdmr codeplug can also be **added** to the codeplug open in the editor, to put together partial codeplugs: the air
+band, the repeaters of a region, PMR446. When the open codeplug has channels, zones or contacts, **Open File** (and the
+**Open** button of a link) asks which you want:
+
+- **Add** keeps everything you have, with your DMR ID, radio name and settings. The file's channels go after yours, and
+  so do its zones, contacts, RX group lists, APRS configurations and systems. A contact, channel, list or system you
+  already have isn't repeated, so adding the same file twice adds nothing the second time. A zone or list whose name is
+  taken but holds something else gets a number after its name, such as "Local 2". What doesn't fit in the radio is left
+  out and listed.
+- **Replace** puts the file's channels, zones, contacts and lists in place of yours.
+
+One **Undo** reverses either.
 
 A backup made when RadioFoundry was installed still holds the original firmware's codeplug, because RadioFoundry keeps
 its own codeplug in a different layout. The editor recognizes that codeplug and converts it: channels, zones,

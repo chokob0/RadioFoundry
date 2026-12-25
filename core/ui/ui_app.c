@@ -19,6 +19,7 @@
 #include "ui_nav.h"
 #include "ui_svc.h"
 #include "ui_svc_aprs.h"
+#include "hs_history.h"		// the hotspot screen's recent callers (CONFIG_HOTSPOT_HISTORY)
 #include "ui_screens.h"		// ui_layout_init: a line of Chinese needs a taller font
 #include "fmt.h"
 #include "i18n.h"
@@ -2060,11 +2061,27 @@ bool ui_emergency_key(const input_event_t *ev)
 
 // --- hotspot mode (the host link drives the radio; a screen of its own replaces the others) ---
 #if CONFIG_HOTSPOT
-static hotspot_view_t hs_view;
+static hotspot_view_t hs_view;	// the tick's, which the screen draws
+#if CONFIG_HOTSPOT_HISTORY
+static hs_history_t hs_calls;	// RAM only: kept while the hotspot stops and starts, gone at a restart (ui_app_init)
+#endif
 
 static bool in_hotspot(void)
 {
 	return hostlink_mode() == HOSTLINK_HOTSPOT || view->hotspot;
+}
+
+// Each tick in hotspot mode: the view the screen draws, and the list noted from it, so a short call is not missed
+// between frames. noinline: inlined into ui_app_tick, the list's locals land in ui_task's deepest path, which has no
+// bytes to spare on the boards with the tightest UI stack (make stack-check)
+static __attribute__((noinline)) void hotspot_tick(uint32_t now_ms)
+{
+	hotspot_get_view(&hs_view);
+#if CONFIG_HOTSPOT_HISTORY
+	hs_history_note(&hs_calls, &hs_view, now_ms);
+#else
+	(void)now_ms;
+#endif
 }
 
 static void hotspot_key(const input_event_t *ev)
@@ -2241,6 +2258,9 @@ void ui_app_init(void)
 #endif
 	memset(&ui_st, 0, sizeof ui_st);
 	ui_st.volbar = -1;
+#if CONFIG_HOTSPOT_HISTORY
+	memset(&hs_calls, 0, sizeof hs_calls);
+#endif
 #if CONFIG_VOLUME_BAR
 	knob_seen = -1;
 #endif
@@ -3128,6 +3148,8 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 	fast = fast || in_hotspot();
 	if (!in_hotspot())
 		hs_diag = false;
+	else
+		hotspot_tick(now_ms);
 #endif
 	if (now - last_refresh >= (fast ? REFRESH_FAST_MS : REFRESH_MS)) {
 		last_refresh = now;
@@ -3162,8 +3184,11 @@ static void draw_screen(void)
 {
 #if CONFIG_HOTSPOT
 	if (in_hotspot() && !(CONFIG_DIAG && hs_diag)) {
-		hotspot_get_view(&hs_view);
-		ui_draw_hotspot(view, &hs_view, &ui_st);
+#if CONFIG_HOTSPOT_HISTORY
+		ui_draw_hotspot(view, &hs_view, &hs_calls, &ui_st);
+#else
+		ui_draw_hotspot(view, &hs_view, NULL, &ui_st);
+#endif
 		return;
 	}
 	if (in_hotspot()) {

@@ -9,6 +9,10 @@
 #include <string.h>
 #include "hotspot/mmdvm.h"
 #include "hotspot/hotspot.h"
+#if CONFIG_HOTSPOT_YSF
+#include "hotspot/hotspotYsf.h"	// mmdvmTestYsf: the same suite, and the YSF session
+#include "ysf_shim.h"
+#endif
 #include "dmr/dmrData.h"
 #include "dmr/fec/dmrFec.h"
 #include "hotspot/dmrDataFrame.h"
@@ -128,7 +132,13 @@ static struct {
 	int cw_calls;
 	char cw[64];
 	bool cw_ok, cw_keyed;
+	bool carrier;		// bare carrier on the frequency
 	bool active;		// r_active: the radio has finished a handover enter returned false for
+#if CONFIG_HOTSPOT_YSF
+	bool ysf_can, ysf_ready, ysf_on;	// ysf_on: the last ysf_session()
+	int ysf_opens, ysf_closes, ysf_keys, ysf_aborts;
+	bool ysf_unsettled;			// a posted ysf_session() the radio task hasn't handled yet
+#endif
 } r;
 
 static bool r_enter(uint32_t rx);
@@ -145,19 +155,33 @@ static bool r_cw_id(const char *c, uint8_t len)
 	return r.cw_ok;
 }
 static bool r_cw_busy(void) { return r.cw_keyed; }
+static bool r_carrier(void) { return r.carrier; }
 static bool r_active(void) { return r.active; }
+#if CONFIG_HOTSPOT_YSF
+static bool r_ysf_can(void) { return r.ysf_can; }
+static bool r_ysf_ready(void) { return r.ysf_ready; }
+static hotspot_ysf_mem_t r_ysf_mem;
+static void r_ysf_session(bool on) { if (on) { hotspot_ysf_give(&r_ysf_mem); } else { (void)hotspot_ysf_take(); } r.ysf_on = on; if (on) { r.ysf_opens++; } else { r.ysf_closes++; } }
+static void r_ysf_key(void) { r.ysf_keys++; }
+static void r_ysf_abort(void) { r.ysf_aborts++; }
+static bool r_ysf_settled(void) { return !r.ysf_unsettled; }
+#define YSF_OPS	.ysf_can = r_ysf_can, .ysf_session = r_ysf_session, .ysf_ready = r_ysf_ready, .ysf_key = r_ysf_key, \
+		.ysf_abort = r_ysf_abort, .ysf_settled = r_ysf_settled,
+#else
+#define YSF_OPS
+#endif
 
 static const hotspot_radio_ops_t radio_ops = {
-	.enter = r_enter, .set_freq = r_set_freq, .set_power = r_set_power, .leave = r_leave,
+	.enter = r_enter, .set_freq = r_set_freq, .set_power = r_set_power, .leave = r_leave, YSF_OPS
 };
 // With the optional active op (a radio whose handover finishes after enter returned)
 static const hotspot_radio_ops_t radio_ops_active = {
-	.enter = r_enter, .active = r_active, .set_freq = r_set_freq, .set_power = r_set_power, .leave = r_leave,
+	.enter = r_enter, .active = r_active, .set_freq = r_set_freq, .set_power = r_set_power, .leave = r_leave, YSF_OPS
 };
 // The same with the optional RSSI and CW ID ops
 static const hotspot_radio_ops_t radio_ops_full = {
-	.enter = r_enter, .set_freq = r_set_freq, .set_power = r_set_power, .leave = r_leave,
-	.rssi_dbm = r_rssi, .cw_id = r_cw_id, .cw_busy = r_cw_busy,
+	.enter = r_enter, .set_freq = r_set_freq, .set_power = r_set_power, .leave = r_leave, YSF_OPS
+	.rssi_dbm = r_rssi, .cw_id = r_cw_id, .cw_busy = r_cw_busy, .carrier = r_carrier,
 };
 
 // ---- Helpers ----
@@ -364,6 +388,9 @@ static void reset_world(void)
 {
 	memset(&m, 0, sizeof(m));
 	memset(&r, 0, sizeof(r));
+#if CONFIG_HOTSPOT_YSF
+	r.ysf_can = true;
+#endif
 	m.start_ok = true;
 	m.begin_ok = true;
 	r.enter_ok = true;
@@ -1490,6 +1517,559 @@ static void test_morse(void)
 	CHECK(mo.done && mo.units == 5);
 }
 
+// The UI's view: bare carrier is receiving but no call; a decoded call is both, until the carrier hold after it ends
+static void test_view_rf_call(void)
+{
+	hotspot_view_t v;
+
+	reset_world();
+	hotspot_set_radio(&radio_ops_full);
+	configure(2);
+	set_freq(438800000, 438800000, 255);
+	r.carrier = true;
+	poll_for(10);
+	hotspot_get_view(&v);
+	CHECK(v.receiving && !v.rf_call);
+	r.carrier = false;
+	rf_lc(DMR_BURST_VOICE_LC_HEADER, LC1);
+	poll_for(10);
+	hotspot_get_view(&v);
+	CHECK(v.receiving && v.rf_call);
+	poll_for(1000);		// lost: the call is closed
+	r.carrier = true;
+	poll_for(10);
+	hotspot_get_view(&v);
+	CHECK(v.receiving && !v.rf_call);
+}
+
+#if CONFIG_HOTSPOT_YSF
+// ---- The YSF session (docs/spec/mmdvm-protocol.md 2.15, tests 7.8) ----
+
+#define YSF_LEN		(YSF_FRAME_BYTES + 1)	// the host's YSF_DATA payload
+
+// SET_CONFIG as 7.8 gives it (simplex, YSF only), with the given modes and state bytes
+static void ysf_configure(uint8_t modes, uint8_t state)
+{
+	uint8_t p[23] = { 0x80, modes, 0x0A, state, 0x80, 0x80, 0x01, 0x00, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80,
+			  0x04, 0x80, 0x80, 0x05, 0x05, 0x00, 0x00 };
+	host(MMDVM_SET_CONFIG, p, sizeof(p));
+}
+
+// The YSF session of 7.8, YSF receive running, the frames so far forgotten
+static void ysf_session(void)
+{
+	reset_world();
+	ysf_configure(MMDVM_MODE_BIT_YSF, MMDVM_MODE_IDLE);
+	r.ysf_ready = true;
+	out_count = 0;
+}
+
+// A frame with the given FI; n makes each one differ from the next
+static void ysf_make(uint8_t frame[YSF_FRAME_BYTES], uint8_t fi, unsigned n)
+{
+	ysf_fich_t f = { .fi = fi, .ft = YSF_FT_DN, .dt = YSF_DT_VD2 };
+
+	for (unsigned i = 0; i < YSF_FRAME_BYTES; i++) {
+		frame[i] = (uint8_t)(n * 31 + i);
+	}
+	ysf_frame_begin(frame);
+	ysf_fich_put(frame, &f);
+}
+
+static void ysf_net(uint8_t fi, unsigned n)
+{
+	uint8_t p[YSF_LEN] = { 0 };
+
+	ysf_make(p + 1, fi, n);
+	host(MMDVM_YSF_DATA, p, sizeof(p));
+}
+
+static void ysf_heard(uint8_t fi, unsigned n)
+{
+	uint8_t f[YSF_FRAME_BYTES];
+
+	ysf_make(f, fi, n);
+	hotspot_ysf_air_rx(f, -80);
+}
+
+// The frame is exactly these bytes
+static bool bytes_are(const uint8_t *got, const uint8_t *want, size_t len)
+{
+	return (got != NULL) && (got[1] == len) && (memcmp(got, want, len) == 0);
+}
+#define IS(got, ...)	bytes_are((got), (const uint8_t[]){ __VA_ARGS__ }, sizeof((const uint8_t[]){ __VA_ARGS__ }))
+
+static bool last_is_nak(uint8_t cmd, uint8_t reason)
+{
+	return (out_count > 0) && IS(out[out_count - 1].b, 0xE0, 0x05, 0x7F, cmd, reason);
+}
+
+// Three frames queued and the radio asked to key
+static void ysf_keyed(void)
+{
+	ysf_session();
+	for (unsigned i = 0; i < 3; i++) {
+		ysf_net(YSF_FI_COMMS, i);
+	}
+	poll_for(5);
+	CHECK(r.ysf_keys == 1);
+}
+
+static void test_y1_status(void)
+{
+	reset_world();
+	ysf_configure(MMDVM_MODE_BIT_YSF, MMDVM_MODE_IDLE);
+	CHECK(out_count == 1 && IS(out[0].b, 0xE0, 0x04, 0x70, 0x02));
+	CHECK(hotspot_running() && hotspot_ysf_session());
+	CHECK(r.enters == 1 && r.ysf_on && r.ysf_opens == 1);
+	CHECK(m.starts == 0);		// no DMR modem
+	CHECK(status()[9] == 0);	// YSF receive isn't running yet
+	r.ysf_ready = true;
+	CHECK(IS(status(), 0xE0, 0x0D, 0x01, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0E, 0x00, 0x00, 0x00));
+	// POCSAG alongside, and a state the host enters at once
+	ysf_configure(MMDVM_MODE_BIT_YSF | MMDVM_MODE_BIT_POCSAG, MMDVM_MODE_YSF);
+	CHECK(status()[3] == 0x24 && status()[4] == MMDVM_MODE_YSF);
+	// The bench tools' state DMR: no DMR in this session, so idle
+	ysf_configure(MMDVM_MODE_BIT_YSF, MMDVM_MODE_DMR);
+	CHECK(status()[4] == MMDVM_MODE_IDLE);
+	CHECK(r.ysf_opens == 1 && r.ysf_closes == 0);
+}
+
+static void test_y2_set_mode(void)
+{
+	uint8_t mode = MMDVM_MODE_YSF;
+
+	ysf_session();
+	host(MMDVM_SET_MODE, &mode, 1);
+	CHECK(IS(out[0].b, 0xE0, 0x04, 0x70, 0x03));
+	CHECK(status()[4] == MMDVM_MODE_YSF);
+	mode = MMDVM_MODE_DMR;
+	host(MMDVM_SET_MODE, &mode, 1);
+	CHECK(last_is_nak(0x03, 0x04));
+	mode = MMDVM_MODE_POCSAG;
+	host(MMDVM_SET_MODE, &mode, 1);
+	CHECK(status()[4] == MMDVM_MODE_POCSAG);
+	out_count = 0;
+	ysf_net(YSF_FI_COMMS, 0);
+	CHECK(last_is_nak(MMDVM_YSF_DATA, 0x02));
+	ysf_heard(YSF_FI_HEADER, 1);
+	poll_for(5);
+	CHECK(count_out(MMDVM_YSF_DATA) == 0);	// nothing goes up in state 06
+}
+
+static void test_y3_dmr_session_naks(void)
+{
+	static const uint8_t MODES[2] = { MMDVM_MODE_BIT_DMR, MMDVM_MODE_BIT_DMR | MMDVM_MODE_BIT_YSF };
+
+	for (int i = 0; i < 2; i++) {
+		reset_world();
+		ysf_configure(MODES[i], MMDVM_MODE_IDLE);
+		out_count = 0;
+		ysf_net(YSF_FI_HEADER, 0);
+		CHECK(IS(out[0].b, 0xE0, 0x05, 0x7F, 0x20, 0x02));
+		CHECK(!hotspot_ysf_session() && m.starts == 1 && r.ysf_opens == 0);
+		CHECK(status()[3] == MMDVM_MODE_BIT_DMR && status()[9] == 0);
+	}
+}
+
+static void test_y4_bad_length(void)
+{
+	uint8_t p[YSF_LEN + 1] = { 0 };
+
+	ysf_session();
+	host(MMDVM_YSF_DATA, p, YSF_LEN - 1);	// frame length 7B
+	CHECK(IS(out[0].b, 0xE0, 0x05, 0x7F, 0x20, 0x04));
+	host(MMDVM_YSF_DATA, p, YSF_LEN + 1);	// frame length 7D
+	CHECK(out_count == 2 && IS(out[1].b, 0xE0, 0x05, 0x7F, 0x20, 0x04));
+	CHECK(!hotspot_ysf_transmitting());
+	CHECK(status()[4] == MMDVM_MODE_IDLE);
+}
+
+// The next frame on air is exactly the one the host sent as (fi, n)
+static void ysf_on_air(uint8_t fi, unsigned n)
+{
+	uint8_t got[YSF_FRAME_BYTES] = { 0 }, want[YSF_FRAME_BYTES];
+
+	ysf_make(want, fi, n);
+	CHECK(hotspot_ysf_air_tx_next(got) == HS_YSF_TX_FRAME);
+	CHECK(memcmp(got, want, sizeof(want)) == 0);
+}
+
+static void test_y5_call_down(void)
+{
+	uint8_t frame[YSF_FRAME_BYTES];
+	unsigned sent = 0;
+
+	ysf_session();
+	for (unsigned i = 0; i < 22; i++) {
+		CHECK(status()[9] > 1);
+		ysf_net((i == 0) ? YSF_FI_HEADER : ((i == 21) ? YSF_FI_TERM : YSF_FI_COMMS), i);
+		poll_for(100);
+		CHECK(r.ysf_keys == ((i < 2) ? 0 : 1));
+		if (i == 2) {
+			CHECK(hotspot_ysf_air_tx_next(frame) == HS_YSF_TX_IDLE);	// the preamble
+			CHECK(frame[0] == HS_YSF_IDLE_BYTE && frame[YSF_FRAME_BYTES - 1] == HS_YSF_IDLE_BYTE);
+		} else if (i > 2) {
+			ysf_on_air((sent == 0) ? YSF_FI_HEADER : YSF_FI_COMMS, sent);
+			sent++;
+		}
+	}
+	CHECK(count_out(MMDVM_NAK) == 0);
+	CHECK(status()[4] == MMDVM_MODE_YSF);		// the first frame switched the state
+	while (sent < 21) {
+		ysf_on_air(YSF_FI_COMMS, sent);
+		sent++;
+	}
+	CHECK(status()[5] == MMDVM_STATUS_TX);
+	ysf_on_air(YSF_FI_TERM, 21);
+	CHECK(hotspot_ysf_air_tx_next(frame) == HS_YSF_TX_END);
+	CHECK(status()[5] == MMDVM_STATUS_TX);		// until the radio says it has gone out
+	hotspot_ysf_air_tx_done(true);
+	poll_for(5);
+	CHECK(status()[5] == 0);
+	CHECK(r.ysf_keys == 1 && r.ysf_aborts == 0);
+}
+
+static void test_y8_overflow(void)
+{
+	ysf_session();
+	for (unsigned i = 0; i < 18; i++) {
+		ysf_net(YSF_FI_COMMS, i);
+	}
+	CHECK(out_count == 2);
+	CHECK(IS(out[0].b, 0xE0, 0x05, 0x7F, 0x20, 0x05));
+	CHECK(IS(out[1].b, 0xE0, 0x05, 0x7F, 0x20, 0x05));
+	CHECK((status()[5] & MMDVM_STATUS_TX_OVERFLOW) != 0);
+	CHECK((status()[5] & MMDVM_STATUS_TX_OVERFLOW) == 0);
+	CHECK(status()[9] == 0);
+}
+
+// The n-th frame up is the one heard as (fi, i), with the RSSI bytes
+static void ysf_went_up(int n, uint8_t fi, unsigned i, uint8_t rssi)
+{
+	uint8_t want[126] = { 0xE0, 0x7E, 0x20, 0x01 };
+
+	ysf_make(want + 4, fi, i);
+	want[125] = rssi;
+	CHECK(out_count > n && bytes_are(out[n].b, want, sizeof(want)));
+}
+
+static void test_y9_call_up(void)
+{
+	ysf_session();
+	set_freq(438550000, 438550000, 255);
+	out_count = 0;
+	ysf_heard(YSF_FI_HEADER, 0);
+	poll_for(5);
+	ysf_went_up(0, YSF_FI_HEADER, 0, -80 + 151);	// in state 00
+	ysf_heard(YSF_FI_COMMS, 1);
+	ysf_heard(YSF_FI_TERM, 2);
+	hotspot_ysf_air_lost();
+	poll_for(5);
+	CHECK(out_count == 4);
+	ysf_went_up(1, YSF_FI_COMMS, 1, -80 + 151);
+	ysf_went_up(2, YSF_FI_TERM, 2, -80 + 151);
+	CHECK(IS(out[3].b, 0xE0, 0x03, 0x21));
+}
+
+static void test_y11_rx_drop(void)
+{
+	hotspot_ysf_stats_t s;
+
+	ysf_session();
+	ysf_heard(YSF_FI_HEADER, 0);
+	poll_for(5);
+	out_count = 0;
+	ysf_net(YSF_FI_COMMS, 1);
+	CHECK(out_count == 0);		// no NAK
+	hotspot_ysf_get_stats(&s);
+	CHECK(s.rx_drops == 1);
+	const uint8_t *st = status();
+	CHECK(st[9] == 0 && st[5] == MMDVM_STATUS_CD);
+	CHECK(!hotspot_ysf_transmitting());
+}
+
+static void test_y12_idle(void)
+{
+	uint8_t frame[YSF_FRAME_BYTES], mode = MMDVM_MODE_IDLE;
+
+	ysf_keyed();
+	host(MMDVM_SET_MODE, &mode, 1);
+	CHECK(r.ysf_aborts == 1);
+	CHECK(hotspot_ysf_air_tx_next(frame) == HS_YSF_TX_END);
+}
+
+static void test_y12_freq(void)
+{
+	uint8_t frame[YSF_FRAME_BYTES];
+
+	ysf_keyed();
+	ysf_heard(YSF_FI_HEADER, 9);
+	poll_for(5);
+	out_count = 0;
+	set_freq(438550000, 431000000, 200);
+	CHECK(r.ysf_aborts == 1);
+	CHECK(hotspot_ysf_air_tx_next(frame) == HS_YSF_TX_END);
+	CHECK(r.rx == 438550000 && r.tx == 431000000 && r.level == 200);
+	CHECK(IS(out[0].b, 0xE0, 0x03, 0x21));		// the call being heard ends before the ACK
+	CHECK(out_count == 2 && IS(out[1].b, 0xE0, 0x04, 0x70, 0x04));
+	CHECK(m.restarts == 0 && m.aborts == 0);
+}
+
+static void test_y12_host_gone(void)
+{
+	uint8_t frame[YSF_FRAME_BYTES];
+
+	ysf_keyed();
+	mmdvm_end();
+	CHECK(r.ysf_aborts == 1);
+	CHECK(hotspot_ysf_air_tx_next(frame) == HS_YSF_TX_END);
+	CHECK(!r.ysf_on && r.ysf_closes == 1 && r.leaves == 1);
+	CHECK(!hotspot_running() && !hotspot_ysf_session());
+	CHECK(m.stops == 0);
+}
+
+static void test_y13_back_to_dmr(void)
+{
+	ysf_session();
+	configure(2);
+	CHECK(IS(out[0].b, 0xE0, 0x04, 0x70, 0x02));
+	CHECK(!hotspot_ysf_session() && hotspot_running());
+	CHECK(!r.ysf_on && r.ysf_closes == 1);
+	CHECK(m.starts == 1 && m.cc_filter == 2 && r.enters == 2 && r.leaves == 0);	// still in hotspot mode
+	const uint8_t *s = status();
+	CHECK(s[1] >= 0x0D && s[3] == MMDVM_MODE_BIT_DMR && s[8] >= 10 && s[9] == 0 && s[12] <= 1);
+	net_lc(DMR_TYPE_VOICE_LC_HEADER, LC1);
+	net_voice(0, 1);
+	net_lc(DMR_TYPE_TERMINATOR_LC, LC1);
+	poll_for(5);
+	CHECK(m.begins == 1 && m.ends == 1);
+	out_count = 0;
+	ysf_net(YSF_FI_HEADER, 0);
+	CHECK(IS(out[0].b, 0xE0, 0x05, 0x7F, 0x20, 0x02));
+}
+
+// A running DMR hotspot with calls both ways, then a YSF session: the DMR side ends first
+static void test_ysf_from_running_dmr(void)
+{
+	dmr_burst_t b = { .kind = DMR_BURST_VOICE_LC_HEADER, .crc_ok = true, .lc_valid = true };
+	dmr_event_t ev = { .kind = DMR_EV_BURST_RX, .burst = &b };
+
+	reset_world();
+	configure(2);
+	memcpy(b.lc, LC1, 9);
+	hotspot_modem_event(&ev, NULL);
+	poll_for(5);
+	CHECK(count_out(MMDVM_DMR_DATA2) == 1);
+	out_count = 0;
+	ysf_configure(MMDVM_MODE_BIT_YSF, MMDVM_MODE_IDLE);
+	CHECK(IS(out[0].b, 0xE0, 0x04, 0x70, 0x02));
+	CHECK(out_count == 2 && IS(out[1].b, 0xE0, 0x03, MMDVM_DMR_LOST2));
+	CHECK(m.stops == 1 && m.aborts == 0 && r.ysf_on && r.enters == 1 && r.leaves == 0);
+
+	reset_world();
+	configure(2);
+	net_lc(DMR_TYPE_VOICE_LC_HEADER, LC1);
+	net_lc(DMR_TYPE_TERMINATOR_LC, LC1);
+	poll_for(5);
+	ysf_configure(MMDVM_MODE_BIT_YSF, MMDVM_MODE_IDLE);
+	CHECK(m.aborts == 1 && m.stops == 1);
+	CHECK(status()[5] == 0);
+}
+
+// A call being heard when the host goes back to DMR gets its YSF_LOST, as the switch the other way sends DMR LOST.
+// It comes before the ACK, as at SET_FREQ (2.7): the session ends before the new setup is taken. The host leaving
+// gets none, as for DMR
+static void test_ysf_to_dmr_lost(void)
+{
+	ysf_session();
+	ysf_heard(YSF_FI_HEADER, 0);
+	poll_for(5);
+	CHECK(count_out(MMDVM_YSF_DATA) == 1 && hotspot_ysf_receiving());
+	out_count = 0;
+	configure(2);
+	CHECK(out_count == 2 && IS(out[0].b, 0xE0, 0x03, MMDVM_YSF_LOST));
+	CHECK(IS(out[1].b, 0xE0, 0x04, 0x70, 0x02));
+	CHECK(!hotspot_ysf_receiving() && !hotspot_ysf_session());
+
+	ysf_session();			// no call open: nothing
+	configure(2);
+	CHECK(out_count == 1 && count_out(MMDVM_YSF_LOST) == 0);
+
+	ysf_session();
+	ysf_heard(YSF_FI_HEADER, 0);
+	poll_for(5);
+	out_count = 0;
+	mmdvm_end();
+	CHECK(count_out(MMDVM_YSF_LOST) == 0 && !hotspot_running());
+}
+
+static void test_ysf_can_false(void)
+{
+	reset_world();
+	r.ysf_can = false;
+	ysf_configure(MMDVM_MODE_BIT_YSF, MMDVM_MODE_IDLE);
+	CHECK(IS(out[0].b, 0xE0, 0x04, 0x70, 0x02));
+	CHECK(!hotspot_ysf_session() && m.starts == 1 && r.ysf_opens == 0);
+	CHECK(status()[3] == 0 && status()[9] == 0);
+	out_count = 0;
+	ysf_net(YSF_FI_HEADER, 0);
+	CHECK(IS(out[0].b, 0xE0, 0x05, 0x7F, 0x20, 0x02));
+	ysf_configure(MMDVM_MODE_BIT_YSF, MMDVM_MODE_YSF);
+	CHECK(last_is_nak(MMDVM_SET_CONFIG, 0x04));
+}
+
+static void test_c12_dmr_session(void)
+{
+	uint8_t mode = MMDVM_MODE_YSF;
+
+	reset_world();
+	configure(2);
+	out_count = 0;
+	host(MMDVM_SET_MODE, &mode, 1);
+	CHECK(IS(out[0].b, 0xE0, 0x05, 0x7F, 0x03, 0x04));
+}
+
+// A duplex host's YSF session never looks like an SFR setup to the extension (duplex with RX = TX)
+static bool ysf_ext_simplex;
+static int ysf_ext_configs;
+
+static void ysf_ext_config(bool simplex, uint32_t rx_hz, uint32_t tx_hz)
+{
+	ysf_ext_simplex = simplex;
+	ysf_ext_configs++;
+}
+
+static void test_ysf_simplex_to_ext(void)
+{
+	static const mmdvm_ext_t x = { .config_changed = ysf_ext_config };
+	uint8_t p[23] = { 0x00, MMDVM_MODE_BIT_YSF };	// duplex
+
+	reset_world();
+	mmdvm_set_ext(&x);
+	ysf_ext_configs = 0;
+	host(MMDVM_SET_CONFIG, p, sizeof(p));
+	set_freq(438550000, 438550000, 255);
+	CHECK(ysf_ext_configs == 2 && ysf_ext_simplex);
+	p[1] = MMDVM_MODE_BIT_DMR;	// and as the host says once it is DMR again
+	host(MMDVM_SET_CONFIG, p, sizeof(p));
+	CHECK(!ysf_ext_simplex);
+	mmdvm_set_ext(NULL);
+}
+
+// The radio closes the YSF air session in its own task: the DMR modem waits for that
+static void test_ysf_to_dmr_waits(void)
+{
+	ysf_session();
+	r.ysf_unsettled = true;
+	configure(2);
+	CHECK(IS(out[0].b, 0xE0, 0x04, 0x70, 0x02));
+	CHECK(!r.ysf_on && r.ysf_closes == 1);
+	CHECK(!hotspot_ysf_session() && !hotspot_running());
+	const uint8_t *s = status();
+	CHECK(s[3] == MMDVM_MODE_BIT_DMR && s[8] == 0 && s[9] == 0);
+	poll_for(50);
+	CHECK(m.starts == 0 && r.enters == 1 && r.leaves == 0);
+	r.ysf_unsettled = false;
+	poll_for(5);			// the first poll after: no retry back-off
+	CHECK(m.starts == 1 && hotspot_running() && r.enters == 2 && r.leaves == 0);
+	poll_for(50);
+	CHECK(m.starts == 1);
+	CHECK(status()[8] >= 10);
+	net_lc(DMR_TYPE_VOICE_LC_HEADER, LC1);
+	net_voice(0, 1);
+	net_lc(DMR_TYPE_TERMINATOR_LC, LC1);
+	poll_for(5);
+	CHECK(m.begins == 1 && m.ends == 1);
+
+	// The host goes while the modem still waits: the radio is given back
+	ysf_session();
+	r.ysf_unsettled = true;
+	configure(2);
+	mmdvm_end();
+	CHECK(r.leaves == 1 && m.starts == 0 && m.stops == 0);
+	mmdvm_end();
+	CHECK(r.leaves == 1);
+}
+
+// A duplex host with RX = TX selects the SFR: not before the modem is up (its turn-on asks hotspot_running())
+static bool ysf_ext_running;
+
+static void ysf_ext_running_config(bool simplex, uint32_t rx_hz, uint32_t tx_hz)
+{
+	if (!simplex && (rx_hz == tx_hz) && hotspot_running()) {
+		ysf_ext_running = true;
+	}
+}
+
+static void test_ysf_to_sfr_waits(void)
+{
+	static const mmdvm_ext_t x = { .config_changed = ysf_ext_running_config };
+	uint8_t p[23] = { 0x00, MMDVM_MODE_BIT_DMR };	// duplex
+
+	for (int unsettled = 0; unsettled < 2; unsettled++) {
+		ysf_session();
+		set_freq(438550000, 438550000, 255);
+		mmdvm_set_ext(&x);
+		ysf_ext_running = false;
+		r.ysf_unsettled = unsettled;
+		host(MMDVM_SET_CONFIG, p, sizeof(p));
+		CHECK(!ysf_ext_running);
+		mmdvm_set_ext(NULL);
+	}
+}
+
+// A DMR event that was still on its way when the session changed never reaches a YSF host
+static void test_ysf_late_dmr_event(void)
+{
+	dmr_burst_t b = { .kind = DMR_BURST_VOICE_LC_HEADER, .crc_ok = true, .lc_valid = true };
+	dmr_event_t ev = { .kind = DMR_EV_BURST_RX, .burst = &b };
+
+	ysf_session();
+	memcpy(b.lc, LC1, 9);
+	hotspot_modem_event(&ev, NULL);
+	poll_for(5);
+	CHECK(count_out(MMDVM_DMR_DATA2) == 0);
+}
+
+// Before the radio hands over, there is nothing to queue for
+static void test_ysf_data_not_running(void)
+{
+	reset_world();
+	r.enter_ok = false;
+	ysf_configure(MMDVM_MODE_BIT_YSF, MMDVM_MODE_IDLE);
+	out_count = 0;
+	ysf_net(YSF_FI_HEADER, 0);
+	CHECK(IS(out[0].b, 0xE0, 0x05, 0x7F, 0x20, 0x02));
+	CHECK(!hotspot_ysf_transmitting());
+}
+
+// SET_MODE 03 is a frame a host starts with
+static void test_ysf_trial(void)
+{
+	uint8_t f[4] = { 0xE0, 4, MMDVM_SET_MODE, MMDVM_MODE_YSF };
+
+	reset_world();
+	mmdvm_trial_begin();
+	CHECK(mmdvm_frame(f, sizeof(f), now));
+}
+
+// The hotspot screen's view: the mode and the last call
+static void test_ysf_view(void)
+{
+	hotspot_view_t v;
+
+	ysf_session();
+	ysf_net(YSF_FI_HEADER, 0);	// no CSD in it: no callsign
+	hotspot_get_view(&v);
+	CHECK(v.ysf && v.running && v.from_net && v.ysf_call[0] == '\0');
+	reset_world();
+	configure(2);
+	hotspot_get_view(&v);
+	CHECK(!v.ysf && v.ysf_call[0] == '\0');
+}
+#endif
+
 int main(void)
 {
 	test_framer();
@@ -1519,7 +2099,40 @@ int main(void)
 	test_trial();
 	test_end();
 	if (failures == 0) {
+		test_view_rf_call();
+#if CONFIG_HOTSPOT_YSF
+	test_y1_status();
+	test_y2_set_mode();
+	test_y3_dmr_session_naks();
+	test_y4_bad_length();
+	test_y5_call_down();
+	test_y8_overflow();
+	test_y9_call_up();
+	test_y11_rx_drop();
+	test_y12_idle();
+	test_y12_freq();
+	test_y12_host_gone();
+	test_y13_back_to_dmr();
+	test_ysf_from_running_dmr();
+	test_ysf_to_dmr_lost();
+	test_ysf_can_false();
+	test_c12_dmr_session();
+	test_ysf_simplex_to_ext();
+	test_ysf_to_dmr_waits();
+	test_ysf_to_sfr_waits();
+	test_ysf_late_dmr_event();
+	test_ysf_data_not_running();
+	test_ysf_trial();
+	test_ysf_view();
+	if (failures == 0) {
+		printf("mmdvmTestYsf: all passed\n");
+	}
+#else
+	if (failures == 0) {
 		printf(SPLIT_SUFFIX_LEN ? "mmdvmTestSplit: all passed\n" : "mmdvmTest: all passed\n");
+	}
+#endif
+	printf(SPLIT_SUFFIX_LEN ? "mmdvmTestSplit: all passed\n" : "mmdvmTest: all passed\n");
 	}
 	return failures != 0;
 }

@@ -261,6 +261,8 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `USB_NETWORK` | ✕ | ○ | ✕ | ✕ | ● | ○ | ○ | ✕ |
 | `NET_PPP` | ● | ○ | ● | ● | ○ | ○ | ○ | ○ |
 | `HOTSPOT` | ● | ● | ● | ● | ● | ● | ● | ○ |
+| `HOTSPOT_YSF` | ● | ● | ○ | ○ | ○ | ● | ● | ○ |
+| `HOTSPOT_HISTORY` | ● | ● | ● | ● | ● | ● | ● | ○ |
 | `HOTSPOT_SPLIT` | ○ | ● | ● | … | … | ● | ● | … |
 | `DEBUGLINK` | ● | ● | ● | ● | ● | ● | ● | ● |
 | `DEBUGLINK_DMRIP` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
@@ -439,6 +441,8 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | USB device | `USB` | 212,740 | 182,860 | DM-32 has no USB (host link on the programming cable's UART). Includes everything on USB |
 | Host link: hotspot, CPS, debug link on the host port | `HOSTLINK` | 199,640 | 171,960 | Includes its children |
 | MMDVM hotspot | `HOTSPOT` | 33,868 | 12,700 | Includes split duplex and MMDVM SFR where built. MD-380: size estimated |
+| YSF through the hotspot | `HOTSPOT_YSF` | — | — | About 5,000 B with the list below, and 200 B of RAM: the queues are in the air modes' shared block. Needs `HOTSPOT` and `YSF`. From zyphost's BARF. Tried on air both ways on a UV380 against an MMDVM hotspot. Off: the hotspot takes DMR only ([mmdvm-protocol.md](spec/mmdvm-protocol.md) 2.15) |
+| The hotspot screen's recent callers | `HOTSPOT_HISTORY` | — | — | Needs `HOTSPOT`. From zyphost's BARF. Off: the hotspot screen shows the last call only ([ui.md](spec/ui.md) 2.6) |
 | Split duplex repeater (two radios, one duplex modem) | `HOTSPOT_SPLIT` | 18,356 | — | MD-380: HR_C6000-only glue. DM-1701, DM-32UV, DM-1801 Pro: each half checked alone on the SDR bench; one pair (DM-1801 Pro TX, DM-32UV RX) with a subscriber: 29 of 31 calls on the right slot |
 | Debug link | `DEBUGLINK` | 88,944 | 80,128 |  |
 | Task stacks in the debug link view | `TASK_STACKS` | 976 | 944 | Each task's least free stack, the `tasks` view section ([debuglink](spec/debuglink.md) 3.7) |

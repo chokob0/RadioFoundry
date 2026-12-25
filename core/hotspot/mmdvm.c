@@ -4,6 +4,9 @@
 #include <string.h>
 #include "hotspot/mmdvm.h"
 #include "hotspot/hotspot.h"
+#if CONFIG_HOTSPOT_YSF
+#include "hotspot/hotspotYsf.h"
+#endif
 
 #define DESCRIPTION_MAX		96	// any build ID plus an extension suffix fits (docs/spec/gotchas.md 8.11)
 // a modem doesn't acknowledge DMR data frames (it only NAKs a refused one); hosts don't wait for an answer
@@ -153,6 +156,9 @@ void mmdvm_end(void)
 	}
 #endif
 	hotspot_stop();
+#if CONFIG_HOTSPOT_YSF
+	hotspot_set_ysf(false);		// the next session starts as DMR
+#endif
 	last_frame_ms = 0;
 	trial = false;
 	trial_heard = false;
@@ -185,6 +191,11 @@ static bool host_like(uint8_t command, const uint8_t *p, uint8_t plen)
 	case MMDVM_GET_STATUS:
 		return plen == 0;
 	case MMDVM_SET_MODE:
+#if CONFIG_HOTSPOT_YSF
+		if ((plen == 1) && (p[0] == MMDVM_MODE_YSF)) {
+			return true;
+		}
+#endif
 		return (plen == 1) && ((p[0] == MMDVM_MODE_IDLE) || (p[0] == MMDVM_MODE_DMR) || (p[0] == MMDVM_MODE_POCSAG));
 	case MMDVM_SET_FREQ:
 		return plen >= 9;
@@ -277,6 +288,14 @@ static void get_status(void)
 	p[4] = slot1;		// DMR slot 1: 0 in simplex (the spec allows 0 or 10; the host then never writes DATA1)
 	p[5] = slot2;		// DMR slot 2: frames the host may send
 	p[9] = 0;		// POCSAG space: 0, the host never writes pages (spec 2.6)
+#if CONFIG_HOTSPOT_YSF
+	if (hotspot_ysf_session()) {
+		p[0] = modes;		// YSF is in it
+		p[4] = 0;
+		p[5] = 0;
+		p[6] = hotspot_running() ? hotspot_ysf_space() : 0;
+	}
+#endif
 	if ((EXT != NULL) && (EXT->status_extra != NULL)) {
 		n = (uint8_t)(n + EXT->status_extra(p + n, MMDVM_STATUS_EXTRA_MAX));
 	}
@@ -289,7 +308,15 @@ static void set_config(const uint8_t *p, uint8_t len)
 		nak(MMDVM_SET_CONFIG, MMDVM_NAK_INVALID);
 		return;
 	}
-	if ((p[3] != MMDVM_MODE_IDLE) && (p[3] != MMDVM_MODE_DMR) && (p[3] != MMDVM_MODE_POCSAG)) {
+#if CONFIG_HOTSPOT_YSF
+	// YSF without DMR, on a radio that can: a YSF session in place of the DMR hotspot (spec 2.15)
+	bool ysf = (p[1] & MMDVM_MODE_BIT_YSF) && !(p[1] & MMDVM_MODE_BIT_DMR) && hotspot_ysf_can();
+#endif
+	if ((p[3] != MMDVM_MODE_IDLE) && (p[3] != MMDVM_MODE_DMR) && (p[3] != MMDVM_MODE_POCSAG)
+#if CONFIG_HOTSPOT_YSF
+	    && !(ysf && (p[3] == MMDVM_MODE_YSF))
+#endif
+	    ) {
 		nak(MMDVM_SET_CONFIG, MMDVM_NAK_INVALID);
 		return;
 	}
@@ -300,12 +327,30 @@ static void set_config(const uint8_t *p, uint8_t len)
 	simplex = (p[0] & MMDVM_CONFIG_SIMPLEX) != 0;
 	modes = p[1] & MODES_KNOWN;	// other modes asked for are simply not enabled
 	state = p[3];
+#if CONFIG_HOTSPOT_YSF
+	if (ysf) {
+		modes = p[1] & (MMDVM_MODE_BIT_YSF | MMDVM_MODE_BIT_POCSAG);
+		simplex = true;		// whatever the host is: duplex with RX = TX means SFR, a DMR mode
+		if (state == MMDVM_MODE_DMR) {
+			state = MMDVM_MODE_IDLE;	// no DMR in this session
+		}
+	}
+	// Back to DMR before the extension hears the new setup: the SFR waits for the modem (hotspot_running())
+	if (!ysf) {
+		hotspot_set_ysf(false);
+	}
+#endif
 	hotspot_set_uplink(state != MMDVM_MODE_POCSAG);
 	hotspot_config(p[6], simplex, (uint16_t)(p[2] * 10));
 	if ((EXT != NULL) && (EXT->config_changed != NULL)) {
 		EXT->config_changed(simplex, rx_hz, tx_hz);
 	}
 	ack(MMDVM_SET_CONFIG);
+#if CONFIG_HOTSPOT_YSF
+	if (ysf) {
+		hotspot_set_ysf(true);	// after the ACK: changing over takes the radio a moment
+	}
+#endif
 }
 
 static uint32_t le32(const uint8_t *p)
@@ -339,6 +384,19 @@ static void set_freq(const uint8_t *p, uint8_t len)
 // up while in it, and no page is ever sent (status POCSAG space 0, POCSAG_DATA NAK 2; spec 2.6)
 static void set_mode(const uint8_t *p, uint8_t len)
 {
+#if CONFIG_HOTSPOT_YSF
+	// A YSF session takes 03 in DMR's place; 00 and 06 are as below
+	if ((len >= 1) && hotspot_ysf_session() && ((p[0] == MMDVM_MODE_YSF) || (p[0] == MMDVM_MODE_DMR))) {
+		if (p[0] == MMDVM_MODE_DMR) {
+			nak(MMDVM_SET_MODE, MMDVM_NAK_INVALID);
+			return;
+		}
+		state = MMDVM_MODE_YSF;
+		hotspot_set_uplink(true);
+		ack(MMDVM_SET_MODE);
+		return;
+	}
+#endif
 	if ((len < 1) || ((p[0] != MMDVM_MODE_IDLE) && (p[0] != MMDVM_MODE_DMR) && (p[0] != MMDVM_MODE_POCSAG))) {
 		nak(MMDVM_SET_MODE, MMDVM_NAK_INVALID);
 		return;
@@ -410,6 +468,28 @@ static void dmr_data(uint8_t command, const uint8_t *p, uint8_t len, uint32_t no
 	}
 }
 
+#if CONFIG_HOTSPOT_YSF
+static void ysf_data(const uint8_t *p, uint8_t len, uint32_t now_ms)
+{
+	if (!hotspot_running() || !hotspot_ysf_session() || (state == MMDVM_MODE_POCSAG)) {
+		nak(MMDVM_YSF_DATA, MMDVM_NAK_WRONG_MODE);
+		return;
+	}
+	if (len != (1 + YSF_FRAME_BYTES)) {
+		nak(MMDVM_YSF_DATA, MMDVM_NAK_INVALID);	// payload byte 0 and the frame
+		return;
+	}
+	if (state == MMDVM_MODE_IDLE) {
+		state = MMDVM_MODE_YSF;
+	}
+	uint8_t r = hotspot_ysf_net_frame(p + 1, now_ms);
+
+	if (r != 0) {
+		nak(MMDVM_YSF_DATA, r);		// taken frames aren't ACKed, as DMR's
+	}
+}
+#endif
+
 bool mmdvm_frame(const uint8_t *frame, uint16_t len, uint32_t now_ms)
 {
 	if ((len < 3) || (frame[0] != MMDVM_FRAME_START) || (frame[1] != len)) {
@@ -462,6 +542,11 @@ bool mmdvm_frame(const uint8_t *frame, uint16_t len, uint32_t now_ms)
 	case MMDVM_DMR_DATA2:
 		dmr_data(command, p, plen, now_ms);
 		break;
+#if CONFIG_HOTSPOT_YSF
+	case MMDVM_YSF_DATA:
+		ysf_data(p, plen, now_ms);
+		break;
+#endif
 	case MMDVM_DMR_ABORT:
 		hotspot_net_abort();
 		if (hotspot_alt_active()) {

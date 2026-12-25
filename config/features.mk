@@ -139,6 +139,8 @@ CONFIG_HOTSPOT ?= $(if $(and $(filter y,$(CONFIG_DMR)),$(filter y,$(CONFIG_HOSTL
 # split duplex repeater: two radios as one duplex MMDVM modem through the hotspot's vendor command 0xD6 (needs
 # HOTSPOT; core/hotspot/hotspotSplit.c, core/dmr/bsOutbound.c, core/dmr/slotEpoch.c, docs/spec/split-duplex.md)
 CONFIG_HOTSPOT_SPLIT ?= $(CONFIG_HOTSPOT)
+# ... its screen lists the recent callers (core/ui/hs_history.c; needs HOTSPOT)
+CONFIG_HOTSPOT_HISTORY ?= $(CONFIG_HOTSPOT)
 # VFO: tune a frequency by hand (off: programmed channels only)
 CONFIG_VFO ?= y
 # analog FM VFO (needs VFO and FM)
@@ -376,6 +378,9 @@ $(foreach f,AIR IMBE MBE,$(if $(filter-out undefined,$(origin CONFIG_$(f))),$(er
 CONFIG_AIR := $(if $(filter y,$(CONFIG_P25) $(CONFIG_NXDN) $(CONFIG_M17) $(CONFIG_DSTAR) $(CONFIG_YSF)),y,n)
 # The VFO's AUTO mode: each digital mode in turn until one decodes what is heard (docs/spec/radio-features.md 2.3)
 CONFIG_AUTO_MODE ?= $(if $(and $(filter y,$(CONFIG_AIR)),$(filter y,$(CONFIG_DMR)),$(filter y,$(CONFIG_SCAN)),$(filter y,$(CONFIG_VFO))),y,n)
+# YSF through the hotspot: a session takes DMR or YSF, by the modes the host enables (needs HOTSPOT and YSF;
+# core/hotspot/hotspotYsf.c, core/radio/radio_hs_ysf.c, docs/spec/mmdvm-protocol.md 2.15)
+CONFIG_HOTSPOT_YSF ?= $(if $(filter y,$(CONFIG_YSF)),$(CONFIG_HOTSPOT),n)
 CONFIG_IMBE := $(CONFIG_P25)
 CONFIG_MBE := $(if $(filter y,$(CONFIG_IMBE) $(CONFIG_MBE2400)),y,n)
 # diagnostics: debug link commands that open an air interface session and move raw symbols, for bench tests (needs an
@@ -408,7 +413,7 @@ CONFIG_SATELLITE_TLE ?= $(if $(filter y,$(CONFIG_DEBUGLINK)),y,n)
 
 
 FEATURES := USB_SERIAL_REQUEST FM SUBTONE DMR DMR_PRIVACY DMR_AES DMR_TALKER_ALIAS DMR_GPS DMR_SMS DMR_TMS DMR_ARS DMR_LRRP DMR_SIGNALING DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_TRUNK_TX DMR_TRUNK_SUPL DMR_TRUNK_GW VOICE_CAPTURE DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_HTTP_GZIP NET_WEBCTL NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP TFTP_IDDB IDDB_COMPACT DMR_CONTROL_STATION SNMP SFR SFR_DUALPATH_RX SFR_CWID TASK_STACKS \
-	USB HOSTLINK USB_NETWORK NET_PPP HOTSPOT HOTSPOT_SPLIT DEBUGLINK DEBUGLINK_DMRIP CPS_OPENFW CPS_FAST VFO VFO_FM VFO_DMR DIAG BACKLIGHT_TEST FONT_XL FONT_AA FONT_BIG LANG_ES LANG_IT LANG_FR LANG_ZH CJK_GLYPHS LANG_DEFAULT_ES LANG_DEFAULT_IT LANG_DEFAULT_FR LANG_DEFAULT_ZH UI_COLOR UI_SETTINGS SCAN DUAL_WATCH BEEP SIG_TONES AUTO_MODE FM_TX_TONES DTMF \
+	USB HOSTLINK USB_NETWORK NET_PPP HOTSPOT HOTSPOT_SPLIT HOTSPOT_YSF HOTSPOT_HISTORY DEBUGLINK DEBUGLINK_DMRIP CPS_OPENFW CPS_FAST VFO VFO_FM VFO_DMR DIAG BACKLIGHT_TEST FONT_XL FONT_AA FONT_BIG LANG_ES LANG_IT LANG_FR LANG_ZH CJK_GLYPHS LANG_DEFAULT_ES LANG_DEFAULT_IT LANG_DEFAULT_FR LANG_DEFAULT_ZH UI_COLOR UI_SETTINGS SCAN DUAL_WATCH BEEP SIG_TONES AUTO_MODE FM_TX_TONES DTMF \
 	RX_EXT VOX REF_TRIM BATTERY_SAVE VIBRATE GPS AUDIO_PROBE STUB_ENTRY NAND_STORAGE CRASH_LOG CRASH_SCREEN CRASH_REPORT WATCHDOG SUPPORT_INFO FAULT_TRACE AM_RX BCAST_FM APRS APRS_AFSK APRS_DMR APRS_RX APRS_IGATE GPS_SKY SATELLITE_TLE KEY_ASSIGN CHANNEL_LIST CHANNEL_EDIT ZONE_EDIT CONTACT_EDIT VOLUME_BAR P25 P25_TRUNK P25_PHASE2 P25_AES P25_AES_TX NXDN NXDN_SCRAMBLER NXDN_AES NXDN_AES_TX DPMR DPMR_AES M17 DSTAR YSF OOK PANORAMA SSTV TETRA POCSAG AIR_RAW DATA9600 MBE2400
 
 # The panel's width in pixels: the display class the board's board.toml names (hardware.gallery = "160x128", the width
@@ -473,6 +478,8 @@ ifneq ($(call feature_on,HOTSPOT_SPLIT),)
     $(error CONFIG_HOTSPOT_SPLIT=y needs CONFIG_HOTSPOT=y)
   endif
 endif
+$(if $(and $(call feature_on,HOTSPOT_YSF),$(if $(and $(call feature_on,HOTSPOT),$(call feature_on,YSF)),,x)),$(error CONFIG_HOTSPOT_YSF=y needs CONFIG_HOTSPOT=y and CONFIG_YSF=y))
+$(if $(and $(call feature_on,HOTSPOT_HISTORY),$(if $(call feature_on,HOTSPOT),,x)),$(error CONFIG_HOTSPOT_HISTORY=y needs CONFIG_HOTSPOT=y))
 $(if $(and $(call feature_on,DPMR),$(if $(call feature_on,NXDN),,x)),$(error CONFIG_DPMR=y needs CONFIG_NXDN=y))
 $(if $(and $(call feature_on,DPMR_AES),$(if $(and $(call feature_on,DPMR),$(call feature_on,NXDN_AES_TX)),,x)),$(error CONFIG_DPMR_AES=y needs CONFIG_DPMR=y and CONFIG_NXDN_AES_TX=y))
 $(if $(and $(call feature_on,NXDN_AES),$(if $(call feature_on,NXDN),,x)),$(error CONFIG_NXDN_AES=y needs CONFIG_NXDN=y))

@@ -258,6 +258,15 @@ static const struct { const char *name, *script; } gallery[] = {
 #endif
 	{ "volume_muted", "softvol volkey down down down down down down down down" },
 	{ "hotspot", "hotspot:on" },
+#if CONFIG_HOTSPOT_YSF
+	{ "hotspot_ysf", "hotspot:ysf" },
+#if CONFIG_HOTSPOT_HISTORY
+	// The recent callers: one on the air now, the others with how long ago
+	{ "hotspot_ysf_history", "hotspot:ysfidle hscall:Q0ALF:rf wait:4000 hscall:end wait:120000 hscall:Q0BRV:net "
+	  "wait:8000 hscall:end wait:40000 hscall:Q0CHL:net wait:6000 hscall:end wait:12000 hscall:Q0DLT:rf wait:5000 "
+	  "hscall:end wait:3000 hscall:Q0ECO:net wait:2000" },
+#endif
+#endif
 };
 
 // More screens for --ellipsis: every settings group and the pages under them, lists scrolled through

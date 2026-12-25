@@ -540,6 +540,18 @@ radioCoreTestP25Nxdn: $(RCP25NX) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
 		-DCONFIG_P25=1 -DCONFIG_NXDN=1 -DCONFIG_NXDN_SCRAMBLER=1 -DCONFIG_NXDN_AES=1 -DCONFIG_NXDN_AES_TX=1 -DCONFIG_DPMR=1 -DCONFIG_DPMR_AES=1 -DCONFIG_AIR_RAW=1 -DCONFIG_RADIO_DETOUR=1 -o $@ $(RCP25NX) -lm
 
+# The same with the YSF hotspot (CONFIG_HOTSPOT_YSF): its air session on the fake board.air in the DMR modem's place,
+# keyed by the radio core for the hotspot's engine, through the host link's frames
+TESTS   += radioCoreTestHsYsf
+RCHSYSF := $(sort $(RCP25NX) $(CORE)/radio/radio_ysf.c $(CORE)/ysf/ysf_engine.c $(CORE)/ysf/ysf_codeplug.c $(YSF) $(CORE)/radio/radio_callsign.c $(CORE)/radio/radio_hs_ysf.c \
+           $(CORE)/hotspot/hotspotYsf.c)
+radioCoreTestHsYsf: $(RCHSYSF) ysf_shim.h $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(CORE)/dmr/dmrDataService.h \
+                    $(CORE)/ui/ui_svc.h $(wildcard $(CORE)/nxdn/*.h) $(wildcard $(CORE)/p25/*.h) $(wildcard $(CORE)/ysf/*.h) \
+                    $(wildcard $(CORE)/air/*.h) $(wildcard $(CORE)/dmr/ambe/*.h) $(wildcard $(CORE)/hotspot/*.h)
+	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
+		-DCONFIG_P25=1 -DCONFIG_NXDN=1 -DCONFIG_NXDN_SCRAMBLER=1 -DCONFIG_NXDN_AES=1 -DCONFIG_NXDN_AES_TX=1 -DCONFIG_DPMR=1 \
+		-DCONFIG_DPMR_AES=1 -DCONFIG_YSF=1 -DCONFIG_AIR_RAW=1 -DCONFIG_RADIO_DETOUR=1 -DCONFIG_HOTSPOT_YSF=1 -o $@ $(RCHSYSF) -lm
+
 # The same with APRS: what the data service hears goes into the station list (a DMR APRS position, docs/spec/aprs.md 8.2)
 TESTS   += radioCoreTestAprs
 RCAPRS  := $(RCORE) $(CORE)/aprs/aprs.c $(CORE)/aprs/aprs_ax25.c $(CORE)/radio/fm_rx_audio.c $(CORE)/aprs/aprs_dmr.c $(CORE)/aprs/aprs_host.c $(APRSLIB) \
@@ -672,7 +684,7 @@ boardBandTest: boardBandTest.c $(ROOT)/hal/board.h
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ boardBandTest.c
 
 run: run-core
-run-core: radioCoreTest radioCoreDvTest radioCoreTestNoVfoDmr radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25T radioCoreTestP25T2 radioCoreTestP25T2Lend radioCoreTestNxdn radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest serialmicTest miclevelTest resampleTest \
+run-core: radioCoreTest radioCoreDvTest radioCoreTestNoVfoDmr radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25T radioCoreTestP25T2 radioCoreTestP25T2Lend radioCoreTestNxdn radioCoreTestP25Nxdn radioCoreTestHsYsf radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest serialmicTest miclevelTest resampleTest \
           rx2LinkTest keyassignTest volumePotTest powerSwitchTest powerKeyTest boardBandTest batteryTest
 	./aprsRadioTest
 	./radioCoreTest
@@ -682,6 +694,7 @@ run-core: radioCoreTest radioCoreDvTest radioCoreTestNoVfoDmr radioCoreTestNoAm 
 	./radioCoreTestP25
 	./radioCoreTestNxdn
 	./radioCoreTestP25Nxdn
+	./radioCoreTestHsYsf
 	./radioCoreTestP25T
 	./radioCoreTestP25T2
 	./radioCoreTestP25T2Lend
@@ -883,7 +896,7 @@ ifneq ($(filter i18n-failed,$(shell python3 $(ROOT)/tools/i18n.py --gen $(LANG_H
 $(error tools/i18n.py --gen failed (above))
 endif
 # UI drawing: text helpers, changed-row flushing, Home and quick settings at each display class (out/*.ppm to look at)
-UI      := $(CORE)/ui/gfx.c $(CORE)/ui/fonts.c $(CORE)/ui/fmt.c $(CORE)/ui/i18n.c $(CORE)/ui/ui_screens.c $(CORE)/ui/ui_svc_stub.c \
+UI      := $(CORE)/ui/hs_history.c $(CORE)/ui/gfx.c $(CORE)/ui/fonts.c $(CORE)/ui/fmt.c $(CORE)/ui/i18n.c $(CORE)/ui/ui_screens.c $(CORE)/ui/ui_svc_stub.c \
            $(CORE)/dmr/trunk/t3_sys.c
 TESTS   += gfxTest
 
@@ -940,7 +953,7 @@ uiFlowTest: uiFlowTest.c $(UIDEPS)
 
 # The YSF flows (WIRES-X, the channel editor's DG-ID and data type) in a build with YSF
 uiFlowTestYsf: uiFlowTest.c $(UIDEPS)
-	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DUI_FLOW_YSF=1 -o $@ uiFlowTest.c $(UIAPP) -lz
+	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_NXDN=1 -DCONFIG_YSF=1 -DCONFIG_HOTSPOT_YSF=1 -DUI_FLOW_YSF=1 -o $@ uiFlowTest.c $(UIAPP) -lz
 
 # The same flows built as a radio with only a monochrome screen builds them (CONFIG_UI_COLOR=n): no color rows;
 # without a translation (CONFIG_LANG_ES=n): the Language screen dims Spanish; and with the backlight tests
@@ -1219,6 +1232,45 @@ mmdvmTest: $(MMDVM) $(wildcard $(CORE)/hotspot/*.h $(CORE)/hostlink/*.h $(CORE)/
 run: run-mmdvm
 run-mmdvm: mmdvmTest
 	./mmdvmTest
+
+# The YSF hotspot's engine: the queue of the host's frames, keying and how a transmission ends (core/hotspot)
+# hotspot.c and what it links: the RSSI bytes of the frames going up
+HSYSF   := hotspotYsfTest.c $(CORE)/hotspot/hotspotYsf.c $(YSF) $(CORE)/air/air_framer.c $(FEC) \
+           $(CORE)/hotspot/hotspot.c $(CORE)/hotspot/hotspotUplink.c $(CORE)/hotspot/hotspotData.c $(FRAME) \
+           $(CORE)/dmr/call/dmr_lc.c
+TESTS   += hotspotYsfTest
+hotspotYsfTest: $(HSYSF) ysf_shim.h $(wildcard $(CORE)/hotspot/*.h $(CORE)/ysf/*.h)
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_HOTSPOT_YSF=1 -DCONFIG_YSF=1 -o $@ $(HSYSF)
+
+run: run-hotspot-ysf
+run-hotspot-ysf: hotspotYsfTest
+	./hotspotYsfTest
+.PHONY: run-hotspot-ysf
+
+# The MMDVM suite again with the YSF hotspot built: its session through mmdvm.c and hotspot.c (sort: once each file)
+MMDVMYSF := $(sort $(MMDVM) $(filter-out hotspotYsfTest.c,$(HSYSF)) $(CRC16))
+TESTS   += mmdvmTestYsf
+mmdvmTestYsf: $(MMDVMYSF) ysf_shim.h $(wildcard $(CORE)/hotspot/*.h $(CORE)/hostlink/*.h $(CORE)/ysf/*.h $(CORE)/dmr/call/dmr_lc.h)
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_HOTSPOT_YSF=1 -DCONFIG_YSF=1 -o $@ $(MMDVMYSF)
+
+run: run-mmdvm-ysf
+run-mmdvm-ysf: mmdvmTestYsf
+	./mmdvmTestYsf
+.PHONY: run-mmdvm-ysf
+
+# The hotspot screen's list of recent callers (core/ui/hs_history.c), with the YSF hotspot and without it
+TESTS += hsHistoryTest hsHistoryTestNoYsf
+HSHIST := hsHistoryTest.c $(CORE)/ui/hs_history.c
+HSHIST_DEPS := $(HSHIST) $(CORE)/ui/hs_history.h $(CORE)/hotspot/hotspot.h
+hsHistoryTest: $(HSHIST_DEPS)
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_HOTSPOT_HISTORY=1 -DCONFIG_HOTSPOT_YSF=1 -DCONFIG_YSF=1 -o $@ $(HSHIST)
+hsHistoryTestNoYsf: $(HSHIST_DEPS)
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_HOTSPOT_HISTORY=1 -o $@ $(HSHIST)
+run: run-hs-history
+run-hs-history: hsHistoryTest hsHistoryTestNoYsf
+	./hsHistoryTest
+	./hsHistoryTestNoYsf
+.PHONY: run-hs-history
 
 # The hotspot's SFR mode (core/hotspot/hotspotSfr.c on core/dmr/sfrRunner.c and sfr.c) through mmdvm.c and hotspot.c,
 # against the simulated modem

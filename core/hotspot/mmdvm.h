@@ -5,6 +5,8 @@
 // (MMDVMHost Duplex=0, the SDR bench tools). Other modes' commands are refused (NAK), except
 // what docs/spec/mmdvm-protocol.md says to take quietly: DMR_SHORTLC and DMR_START (dropped), SERIAL, TRANSPARENT
 // and QSO_INFO (dropped), FM_PARAMS1-4 (ACKed, ignored), the POCSAG mode (ACKed, never transmits pages).
+// Built with CONFIG_HOTSPOT_YSF, a SET_CONFIG with YSF and without DMR starts a YSF session in place of the DMR
+// hotspot (spec 2.15): YSF_DATA both ways and YSF_LOST, the DMR commands refused.
 // SEND_CWID is ACKed in idle; it keys only on radios whose radio core has the cw_id op (hotspot.h), elsewhere no ID
 // goes out (counted).
 //
@@ -42,6 +44,7 @@
 #define MMDVM_DMR_START		0x1D
 #define MMDVM_DMR_ABORT		0x1E
 #define MMDVM_YSF_DATA		0x20
+#define MMDVM_YSF_LOST		0x21
 #define MMDVM_P25_HDR		0x30
 #define MMDVM_NXDN_DATA		0x40
 #define MMDVM_POCSAG_DATA	0x50
@@ -87,6 +90,7 @@
 // [5] CW ID level, [6] DMR color code, [7] DMR delay, [8] oscillator offset, [10] DMR TX level, ...
 #define MMDVM_CONFIG_SIMPLEX	0x80	// flags: Duplex=0
 #define MMDVM_MODE_BIT_DMR	0x02	// modes enabled / GET_STATUS byte 3
+#define MMDVM_MODE_BIT_YSF	0x04
 #define MMDVM_MODE_BIT_POCSAG	0x20
 
 // GET_STATUS (protocol 1) frame bytes: 3 modes enabled, 4 state, 5 flags, 6 D-Star space, 7 DMR slot 1 space,

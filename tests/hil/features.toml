@@ -438,6 +438,14 @@ switch = "HOTSPOT"
 spec = "docs/spec/mmdvm-protocol.md"
 source = ["core/hotspot", "core/hostlink", "docs/spec/mmdvm-protocol.md"]
 
+[feature.hotspot_ysf]
+switch = "HOTSPOT_YSF"
+spec = "docs/spec/mmdvm-protocol.md"
+
+[feature.hotspot_history]
+switch = "HOTSPOT_HISTORY"
+spec = "docs/spec/ui.md"
+
 [feature.split_duplex]
 switch = "HOTSPOT_SPLIT"
 spec = "docs/spec/split-duplex.md"

@@ -53,13 +53,35 @@ Slot2=1
 - Transmit power: with `RFLevel` in `[Modem]` left at 100 (the default), the radio transmits at the power set on the
   radio before the hotspot starts. A lower `RFLevel` picks a power step instead: 0 is the lowest step, and the steps
   spread evenly up to 99 %.
-- Leave the other modes (D-Star, YSF, P25, NXDN, POCSAG, FM) off. The radio refuses them. POCSAG is accepted but never
+- Leave the other modes (D-Star, P25, NXDN, POCSAG, FM) off. The radio refuses them. POCSAG is accepted but never
   transmitted.
+- YSF (System Fusion): on radios with YSF the hotspot can be a YSF one instead of a DMR one. See
+  [A YSF hotspot](#a-ysf-hotspot).
 
 On Pi-Star style images, choose a USB MMDVM modem on the radio's serial port and the settings above.
 
 The radio reports itself to the host as "RadioFoundry", the radio model (for example "RadioFoundry XR-100UV")
 and the firmware version.
+
+## A YSF hotspot
+
+Experimental: tried on air on one radio only, with a test program as the host.
+
+The radio carries one mode at a time. Turn DMR off in the host and YSF on, and the hotspot is a YSF one:
+
+```
+[DMR]
+Enable=0
+
+[System Fusion]
+Enable=1
+```
+
+- With both modes on, the radio takes DMR and the host's YSF calls don't go out.
+- Yaesu radios nearby and any other YSF radio talk through it. The radio passes the frames on as they are, voice and
+  data. It must be wide YSF, not half deviation.
+- To change mode, change the host's settings and restart it. The radio follows by itself.
+- The hotspot screen shows YSF in place of the color code, and callsigns in place of IDs.
 
 ## Starting
 
@@ -72,7 +94,9 @@ The hotspot screen shows:
 
 - the state: STARTING, HOTSPOT, RX RF while a radio nearby talks, TX NET while a network call goes out;
 - the frequency, the color code and the power the hotspot transmits at;
-- the current or last call, with its source ("RF" or "Net"), the caller and the talkgroup.
+- the recent callers, newest first: the source ("RF" or "Net"), the caller and how long ago, or "now" during the call.
+  In DMR the newest also has its talkgroup. As many as fit are shown; a small display shows the last call only. The
+  list is cleared when the radio is switched off.
 
 **OK**, **6** (Tools), **3** (Hotspot) shows how to start hotspot mode. While it runs, the page has a "Stop hotspot"
 row.

@@ -48,7 +48,11 @@
 //   dlmode:fm|dmr|p25   the debug link sets the mode: the channel's for now, the VFO's own in the VFO
 //   dlvfo:<hz>          the debug link tunes the VFO to hz (it opens, as Find's Tune VFO)
 //   chhz:<n>,<hz>       stored channel n is an FM channel on hz (the air band with "am": received in AM)
-//   hotspot:on|off      the host link enters / leaves hotspot mode
+//   hotspot:on|off      the host link enters / leaves hotspot mode; ysf, ysfrf, ysfidle: a YSF session whose last call
+//                       came from the network, from RF, or none yet (CONFIG_HOTSPOT_YSF)
+//   hscall:<who>:net|rf a call through the hotspot, on the air from here, in place of the last call above: <who> is a
+//                       YSF callsign in a YSF session, else a DMR ID to TG 91 or "<id>,<tg>"; hscall:end ends it
+//   hscw:on|off, hscarrier:on|off   the hotspot's CW ID / bare carrier on the air
 //   usbnet:off|on|up    USB a serial port, a network adapter, or a network adapter the computer has brought up
 //   timeout             the TX timeout cuts the transmission off while PTT is still held (shows the timeout deny)
 //   pttlocked:on|off    turns Settings > Key lock > PTT when locked on or off
@@ -200,6 +204,22 @@ bool sim_text_bounds(const char *text, int *x, int *y, int *w, int *h)
 		*h = live[i].y1 - live[i].y0;
 		return true;
 	}
+	return false;
+}
+
+int sim_text_count(const char *text)
+{
+	int n = 0;
+	for (int i = 0; i < live_n; i++)
+		n += strstr(live[i].s, text) != NULL;
+	return n;
+}
+
+bool sim_text_drawn(const char *text)
+{
+	for (int i = 0; i < live_n; i++)
+		if (strstr(live[i].s, text) != NULL)
+			return true;
 	return false;
 }
 
@@ -511,6 +531,16 @@ uint32_t sim_now(void) { return now_ms; }
 
 // Stand-ins for firmware pieces core/ui calls
 static bool hotspot_on;
+#if CONFIG_HOTSPOT_YSF
+static uint8_t hotspot_ysf;	// 0 a DMR session; a YSF one whose last call is 1 from the network, 2 from RF, 3 none yet
+#endif
+static struct {
+	bool set;		// an hscall: its caller in place of the fixed last call
+	bool live, net;
+	char who[24];		// a YSF callsign, or a DMR ID in digits (",<tg>": its talkgroup)
+} hs_call;
+static bool hs_cw;	// an hscw: the CW ID is on the air
+static bool hs_carrier;	// an hscarrier
 hostlink_mode_t hostlink_mode(void) { return hotspot_on ? HOSTLINK_HOTSPOT : HOSTLINK_IDLE; }
 void hostlink_hotspot_exit(void) { hotspot_on = false; }
 static bool usb_net;	// the USB personality (Tools > USB network)
@@ -644,6 +674,37 @@ void hotspot_get_view(hotspot_view_t *v)
 	v->dst = 91;
 	v->group = true;
 	v->from_net = true;
+#if CONFIG_HOTSPOT_YSF
+	v->ysf = hotspot_ysf != 0;
+	if (hotspot_ysf != 0 && hotspot_ysf != 3)
+		snprintf(v->ysf_call, sizeof v->ysf_call, "Q0TEST");
+	v->from_net = hotspot_ysf != 2;
+#endif
+#if CONFIG_HOTSPOT_HISTORY
+	v->cw = hs_cw;
+#endif
+	v->transmitting = hs_cw;
+	v->receiving = hs_carrier;
+	if (!hs_call.set)
+		return;
+	v->from_net = hs_call.net;
+	v->transmitting = (hs_call.live && hs_call.net) || hs_cw;
+	v->receiving = (hs_call.live && !hs_call.net) || hs_carrier;
+#if CONFIG_HOTSPOT_HISTORY
+	v->rf_call = hs_call.live && !hs_call.net;
+#endif
+#if CONFIG_HOTSPOT_YSF
+	if (v->ysf) {
+		snprintf(v->ysf_call, sizeof v->ysf_call, "%.10s", hs_call.who);
+		return;
+	}
+#endif
+	char *tg;
+	v->src = (uint32_t)strtoul(hs_call.who, &tg, 10);
+	if (*tg == ',') {	// "<id>,<tg>": a group call to that talkgroup
+		v->dst = (uint32_t)strtoul(tg + 1, NULL, 10);
+		v->group = true;
+	}
 }
 uint32_t input_raw_keys(void) { return 0; }
 int32_t input_encoder_total(void) { return 0; }
@@ -3027,6 +3088,12 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	view.zone_pos = 2;	// 3 COUNTY DMR
 	n_inbox = 0;
 	hotspot_on = rx_on = usb_net = usb_up = false;
+	memset(&hs_call, 0, sizeof hs_call);
+	hs_cw = false;
+	hs_carrier = false;
+#if CONFIG_HOTSPOT_YSF
+	hotspot_ysf = 0;
+#endif
 	board.netif = &sim_netif;
 	aprs_sim_reset();
 #if CONFIG_DMR_TRUNK
@@ -3380,6 +3447,21 @@ static bool check(const char *kv, char *err, size_t len)
 				break;
 			}
 			snprintf(got, sizeof got, "%d px off center", off);
+		}
+	}
+	else if (strcmp(key, "atleft") == 0 || strcmp(key, "atright") == 0) {
+		// A text that contains the value starts at the screen's left edge / ends at its right edge, to a pixel
+		bool right = key[2] == 'r';
+		snprintf(got, sizeof got, "not shown");
+		for (int i = 0; i < live_n; i++) {
+			if (strstr(live[i].s, want) == NULL || live[i].s[0] == 0)
+				continue;
+			int off = right ? gfx_width() - live[i].x1 : live[i].x0;
+			if (off >= -1 && off <= 1) {
+				snprintf(got, sizeof got, "%s", want);
+				break;
+			}
+			snprintf(got, sizeof got, "\"%.24s\" %d px off", live[i].s, off);
 		}
 	}
 	else if (strcmp(key, "hides") == 0) {	// no text on the screen contains the value
@@ -4027,9 +4109,49 @@ static bool run_token(char *t, char *err, size_t len)
 		return true;
 	}
 	if (strcmp(t, "hotspot") == 0 && arg != NULL) {
-		hotspot_on = strcmp(arg, "on") == 0;
+		hotspot_on = strcmp(arg, "off") != 0;
+#if CONFIG_HOTSPOT_YSF
+		hotspot_ysf = strcmp(arg, "ysf") == 0 ? 1 : strcmp(arg, "ysfrf") == 0 ? 2 :
+			      strcmp(arg, "ysfidle") == 0 ? 3 : 0;
+#endif
 		if (hotspot_on && view.scan != 0)
 			view.scan = 0;	// as the radio core: hotspot mode ends any scan, dual watch too
+		advance(300);
+		return true;
+	}
+	if (strcmp(t, "hscw") == 0 && arg != NULL) {
+		if (strcmp(arg, "on") != 0 && strcmp(arg, "off") != 0) {
+			snprintf(err, len, "hscw: expected on or off, got %s", arg);
+			return false;
+		}
+		hs_cw = strcmp(arg, "on") == 0;
+		advance(300);
+		return true;
+	}
+	if (strcmp(t, "hscarrier") == 0 && arg != NULL) {
+		if (strcmp(arg, "on") != 0 && strcmp(arg, "off") != 0) {
+			snprintf(err, len, "hscarrier: expected on or off, got %s", arg);
+			return false;
+		}
+		hs_carrier = strcmp(arg, "on") == 0;
+		advance(300);
+		return true;
+	}
+	if (strcmp(t, "hscall") == 0 && arg != NULL) {
+		if (strcmp(arg, "end") == 0) {
+			hs_call.live = false;
+		} else {
+			char *how = strchr(arg, ':');
+			if (how == NULL || (strcmp(how + 1, "net") != 0 && strcmp(how + 1, "rf") != 0) ||
+					how - arg >= (long)sizeof hs_call.who) {
+				snprintf(err, len, "bad hscall %s", arg);
+				return false;
+			}
+			memcpy(hs_call.who, arg, (size_t)(how - arg));
+			hs_call.who[how - arg] = 0;
+			hs_call.net = strcmp(how + 1, "net") == 0;
+			hs_call.set = hs_call.live = true;
+		}
 		advance(300);
 		return true;
 	}

@@ -5948,6 +5948,21 @@ msgid "Up Down change  OK done"
 msgstr "Su Giù cambia  OK fatto"
 
 #: core/ui/ui_screens.c
+msgctxt "HOTSPOT_BODY_FROM_NET"
+msgid "Net "
+msgstr "Rete "
+
+#: core/ui/ui_screens.c
+msgctxt "HOTSPOT_EMPTY_NO_CALLS"
+msgid "No calls yet"
+msgstr "Ancora nessuna chiamata"
+
+#: core/ui/ui_screens.c
+msgctxt "HOTSPOT_STATE_NOW"
+msgid "now"
+msgstr "ora"
+
+#: core/ui/ui_screens.c
 msgctxt "HOTSPOT_STATE_STARTING"
 msgid "STARTING"
 msgstr "AVVIO"
@@ -5971,16 +5986,6 @@ msgstr "PRONTO"
 msgctxt "HOTSPOT_BODY_NO_FREQUENCY"
 msgid "No frequency yet"
 msgstr "Ancora nessuna frequenza"
-
-#: core/ui/ui_screens.c
-msgctxt "HOTSPOT_BODY_FROM_NET"
-msgid "Net "
-msgstr "Rete "
-
-#: core/ui/ui_screens.c
-msgctxt "HOTSPOT_EMPTY_NO_CALLS"
-msgid "No calls yet"
-msgstr "Ancora nessuna chiamata"
 
 #: core/ui/ui_screens.c
 msgctxt "QUICK_LABEL_POWER"

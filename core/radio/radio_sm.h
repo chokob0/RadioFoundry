@@ -176,6 +176,11 @@ typedef enum {
 	RREQ_DMR_HEAR_ALL,	// DMR: arg = 1 latch hear all, 0 off
 	RREQ_DMR_FOCUS,		// DMR: arg = ID (bits 23:0) | private (bit 24) of the focused row, 0 = none
 	RREQ_HS_CWID,		// hotspot: key the CW ID left by radio_hs_ops.cw_id (radio_hotspot.h)
+#if CONFIG_HOTSPOT_YSF
+	RREQ_HS_YSF,		// hotspot: arg 1 open the YSF air session in the DMR keying's place, 0 close it (ysf_session)
+	RREQ_HS_YSF_KEY,	// hotspot: key a YSF transmission; answered by one hotspot_ysf_air_tx_done (ysf_key)
+	RREQ_HS_YSF_ABORT,	// hotspot: stop the YSF transmission at once (ysf_abort)
+#endif
 	RREQ_ROAM,		// DMR roaming: arg = radio_roam_cmd_t
 	RREQ_VFO_STEP_SIZE,	// arg: the VFO step in Hz
 	RREQ_VIBRATE,		// arg: vibe_t (radio/vibe.h)
@@ -544,6 +549,13 @@ typedef struct {
 	uint8_t hs_rf_level;		// hotspot: the host's RF level, RADIO_HS_RF_OWN = the radio's own power
 	bool hs_power_due;		// hotspot: hs_power came while the modem transmitted; keyed again at its end
 	bool hs_carrier;		// hotspot: the receiver hears a carrier
+#if CONFIG_HOTSPOT_YSF
+	bool hs_ysf;			// hotspot: a YSF session (its air session closed while a CW ID is keyed)
+	bool hs_ysf_tx;			// ... a transmission handed to the provider, its key not answered yet
+	bool hs_ysf_keyed;		// ... and board.radio->tx() keyed for it (until tx_off)
+	uint32_t hs_ysf_key_ms;		// ... since (hs_ysf_tick's time limit)
+	uint32_t hs_ysf_open_ms;	// ... the last open tried again after a refused one (hs_ysf_tick)
+#endif
 #if RADIO_SM_CW
 	uint8_t cw_phase;		// a CW ID: CW_* in radio_sm.c, 0 = not keying
 	morse_t cw;

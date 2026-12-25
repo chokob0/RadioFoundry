@@ -401,6 +401,32 @@ characters (`tools/cjkfont.py`). It needs an advance width and row pitch of its 
 screen that draws words needs checking at the new pitch. The generated 16x16 face is cropped there and cannot be
 reused, so a board with such a panel keeps `CONFIG_LANG_ZH` unsupported until a face with a suitable license exists.
 
+### 2.6 The hotspot screen's callers
+
+With `CONFIG_HOTSPOT_HISTORY` the hotspot screen (`ui_draw_hotspot`) lists the hotspot's recent callers under the
+color code and power line, in place of the last call's line. No setting turns it on or off.
+
+- **The list** (`core/ui/hs_history.c`): `ui_app_tick` reads `hotspot_get_view()` on each tick in hotspot mode and notes
+  its caller (`hs_history_note`), and the screen draws that same view. A caller is a YSF callsign or a DMR ID, with
+  where it was last heard from (RF or the network) and when. A new caller goes to the top. A caller already in the list
+  moves to the top while its call is on the air, so a view that only still names an old call changes nothing. A call is
+  on the air while it goes out from the network or is decoded from RF (`hotspot_view_on_air`). The host's CW ID keys the
+  transmitter too, but the view marks it (`cw`), so it is not a call. Noise on the frequency (carrier without a decoded
+  call, `rf_call` false) is not a call either. Up to `HS_HISTORY_MAX` (10, or 5 on a display of 128 rows or fewer) callers, the oldest dropped first. The list
+  is RAM only: it stays while the hotspot stops and starts, and `ui_app_init` clears it at start-up.
+- **Where two small rows or more fit** above the hint row: a row per caller, newest first, down to the hint row (about
+  ten on a 240x320 display). Each row reads "Net " or "RF ", then the callsign or the ID, with how long ago at the
+  right (`sb_age`), or "now" while the call is on the air (receiving from RF, transmitting from the network). The
+  newest row is in the text color, the others dim. When the view's last call is the newest caller's DMR call, its row
+  also has the talkgroup, as the single line: "Net 9991234 → TG 91".
+- **Fit** (`draw_hotspot_row`): each row's text is fit to the display's width as the single line is, so the newest
+  row keeps the single line's whole text, talkgroup included, and no caller is cut for the age. The age follows in
+  the longest of its forms that fits after the text ("12s ago", "12s"), or is left out.
+- **DMR callers show their ID.** There is no ID database lookup, because nothing reads flash while the screen draws.
+- **One row, or an empty list**: the single line from the view, as without the switch ("No calls yet" until a call).
+- **Known limit**: a YSF call joined without its header keeps the previous callsign until the header is heard, so the
+  previous caller shows "now" until then. The single line does the same.
+
 ## 3. Key meanings
 
 The same on every screen (information-architecture.md, key maps 7.1 to 7.5):

@@ -5950,6 +5950,21 @@ msgid "Up Down change  OK done"
 msgstr "上下 更改  OK 完成"
 
 #: core/ui/ui_screens.c
+msgctxt "HOTSPOT_BODY_FROM_NET"
+msgid "Net "
+msgstr "网络 "
+
+#: core/ui/ui_screens.c
+msgctxt "HOTSPOT_EMPTY_NO_CALLS"
+msgid "No calls yet"
+msgstr "暂无通话"
+
+#: core/ui/ui_screens.c
+msgctxt "HOTSPOT_STATE_NOW"
+msgid "now"
+msgstr "通话中"
+
+#: core/ui/ui_screens.c
 msgctxt "HOTSPOT_STATE_STARTING"
 msgid "STARTING"
 msgstr "启动中"
@@ -5973,16 +5988,6 @@ msgstr "就绪"
 msgctxt "HOTSPOT_BODY_NO_FREQUENCY"
 msgid "No frequency yet"
 msgstr "尚无频率"
-
-#: core/ui/ui_screens.c
-msgctxt "HOTSPOT_BODY_FROM_NET"
-msgid "Net "
-msgstr "网络 "
-
-#: core/ui/ui_screens.c
-msgctxt "HOTSPOT_EMPTY_NO_CALLS"
-msgid "No calls yet"
-msgstr "暂无通话"
 
 #: core/ui/ui_screens.c
 msgctxt "QUICK_LABEL_POWER"

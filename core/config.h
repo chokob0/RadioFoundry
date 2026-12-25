@@ -135,6 +135,15 @@
 #ifndef CONFIG_HOTSPOT
 #define CONFIG_HOTSPOT			1
 #endif
+// The YSF hotspot (docs/spec/mmdvm-protocol.md 2.15): the build sets it for every file; host tests that want it pass
+// -DCONFIG_HOTSPOT_YSF=1 to all
+#ifndef CONFIG_HOTSPOT_YSF
+#define CONFIG_HOTSPOT_YSF		0
+#endif
+// The hotspot screen's recent callers (core/ui/hs_history.c)
+#ifndef CONFIG_HOTSPOT_HISTORY
+#define CONFIG_HOTSPOT_HISTORY		CONFIG_HOTSPOT
+#endif
 // The one switch that defaults off here too: it adds members to hal_dmr_modem_t (the split duplex operations), so
 // every file of a program must see the same value; host tests that want it pass -DCONFIG_HOTSPOT_SPLIT=1 to all
 #ifndef CONFIG_HOTSPOT_SPLIT
@@ -565,6 +574,12 @@
 #endif
 #if (CONFIG_SFR_DUALPATH_RX || CONFIG_SFR_CWID) && !CONFIG_SFR
 #error "CONFIG_SFR_DUALPATH_RX and CONFIG_SFR_CWID need CONFIG_SFR"
+#endif
+#if CONFIG_HOTSPOT_YSF && !(CONFIG_HOTSPOT && CONFIG_YSF)
+#error "CONFIG_HOTSPOT_YSF needs CONFIG_HOTSPOT and CONFIG_YSF"
+#endif
+#if CONFIG_HOTSPOT_HISTORY && !CONFIG_HOTSPOT
+#error "CONFIG_HOTSPOT_HISTORY needs CONFIG_HOTSPOT"
 #endif
 #if CONFIG_HOTSPOT_SPLIT && !CONFIG_HOTSPOT
 #error "CONFIG_HOTSPOT_SPLIT needs CONFIG_HOTSPOT"

@@ -9,6 +9,7 @@
 #if CONFIG_TETRA
 #include "ui_nav.h"		// ui_tetra_on
 #endif
+#include "hs_history.h"		// the hotspot screen's recent callers (CONFIG_HOTSPOT_HISTORY)
 #include "fmt.h"
 #include "i18n.h"
 #include "ui_svc.h"
@@ -426,7 +427,8 @@ static bool strip_fits(const font_t *f, int lx, int rx, const char *word)
 
 // The pill shows st instead of v->state: the hotspot screen shows what the hotspot does without a copy of the whole
 // view on the UI task's stack (the UI task's deepest path, stack check)
-static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t *s, const char *prefix, const char *name)
+static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t *s, const char *prefix, const char *name,
+	const char *mode)
 {
 	ui_strip_draws++;
 	const ui_layout_t *L = &ui_layout;
@@ -569,6 +571,8 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 	if (ui_tetra_on())
 		mw = "TETRA";		// the channel under it waits
 #endif
+	if (mode != NULL)
+		mw = mode;
 	int lx = gfx_text(f, x, ty, mw, sfg);
 #if CONFIG_DUAL_WATCH
 	if (s->dual.on && !v->aprs_tx && strip_fits(f, lx, rx, TR(TOP_CHIP_DUAL, "DUAL")))
@@ -624,7 +628,7 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 
 int ui_draw_top(const radio_view_t *v, const ui_state_t *s, const char *prefix, const char *name)
 {
-	return draw_top_as(v, v->state, s, prefix, name);
+	return draw_top_as(v, v->state, s, prefix, name, NULL);
 }
 
 // The prefix (dim when a name follows) and the name, centered on the screen and moved as little as needed to stay
@@ -3751,7 +3755,98 @@ void ui_draw_volume(const radio_view_t *v, const ui_state_t *s)
 
 // --- Hotspot ---
 #if CONFIG_HOTSPOT
-void ui_draw_hotspot(const radio_view_t *v, const hotspot_view_t *h, const ui_state_t *s)
+// The last call on one line, from the view: "Net 9991234 → TG 91", "RF Q0ABC" (a YSF session), else "No calls yet"
+static void draw_hotspot_last(const hotspot_view_t *h, int y, char *buf, size_t len)
+{
+	sbuf_t b;
+	sb_init(&b, buf, len);
+#if CONFIG_HOTSPOT_YSF
+	// A YSF call is named by its callsign; src / dst are a DMR session's
+	if (h->ysf && h->ysf_call[0] != '\0') {
+		sb_str(&b, h->from_net ? TR(HOTSPOT_BODY_FROM_NET, "Net ") : "RF ");
+		sb_str(&b, h->ysf_call);
+	} else if (!h->ysf && h->src != 0) {
+#else
+	if (h->src != 0) {
+#endif
+		sb_str(&b, h->from_net ? TR(HOTSPOT_BODY_FROM_NET, "Net ") : "RF ");
+		sb_u32(&b, h->src, 1);
+		sb_str(&b, " " GLYPH_ARROW " ");
+		if (h->group)
+			sb_str(&b, "TG ");
+		sb_u32(&b, h->dst, 1);
+	} else {
+		sb_str(&b, TR(HOTSPOT_EMPTY_NO_CALLS, "No calls yet"));
+	}
+	call_line(ui_layout.small, y, buf, ui_col.fg);
+}
+
+#if CONFIG_HOTSPOT_HISTORY
+// A caller's row: the text at the left, fit to the width as the single line is, so the caller and the talkgroup are
+// never cut for the age. How long ago goes at the right in its longest form that fits after the text (font.h
+// alternates), or not at all
+static void draw_hotspot_row(int y, const char *text, const char *age, color_t c)
+{
+	const font_t *sm = ui_layout.small;
+	int w = gfx_width();
+	char fit[48];
+	gfx_text_fit(sm, text, w, fit, sizeof fit);
+	int room = w - gfx_text_width(sm, fit) - sm->w, tw = room + 1;
+	char when[16];
+	bool more = true;
+	for (int level = 0; more && tw > room; level++) {
+		gfx_text_alt(age, level, when, sizeof when, &more);
+		tw = gfx_text_width(sm, when);
+	}
+	if (tw <= room)
+		gfx_text(sm, w - tw, y, when, ui_col.dim);
+	gfx_text(sm, 0, y, fit, c);
+}
+
+// The recent callers from y down, newest first, a row each while one fits above the hint row: where the call came from
+// and the caller, and how long ago ("now" while on the air). The newest has the talkgroup the single line shows when
+// the view's last call is that caller's DMR call. No ID lookup: nothing reads flash while the screen draws
+static void draw_hotspot_calls(const hotspot_view_t *h, const hs_history_t *calls, const ui_state_t *s, int y,
+	char *buf, size_t len)
+{
+	const font_t *sm = ui_layout.small;
+	char age[16];
+	sbuf_t b, ab;
+#if CONFIG_HOTSPOT_YSF
+	bool dmr = !h->ysf;
+#else
+	bool dmr = true;
+#endif
+	for (uint8_t i = 0; i < hs_history_count(calls) && y + sm->h <= ui_layout.hint_y; i++, y += sm->h) {
+		const hs_history_entry_t *e = hs_history_get(calls, i);
+		sb_init(&b, buf, len);
+		sb_str(&b, e->net ? TR(HOTSPOT_BODY_FROM_NET, "Net ") : "RF ");
+#if CONFIG_HOTSPOT_YSF
+		if (e->ysf)
+			sb_str(&b, e->call);
+		else
+#endif
+			sb_u32(&b, e->id, 1);
+		if (i == 0 && dmr && h->src == e->id && e->id != 0) {	// a YSF caller's id is 0
+			sb_str(&b, " " GLYPH_ARROW " ");
+			if (h->group)
+				sb_str(&b, "TG ");
+			sb_u32(&b, h->dst, 1);
+		}
+		sb_init(&ab, age, sizeof age);
+		if (e->live)
+			sb_str(&ab, TR(HOTSPOT_STATE_NOW, "now"));
+		else
+			sb_age(&ab, s->now_ms - e->ms);
+		draw_hotspot_row(y, buf, age, i == 0 ? ui_col.fg : ui_col.dim);
+	}
+}
+#endif
+
+// noinline: inlined into the frame code, its locals (the list's rows) land in ui_task's frame and so in its deepest
+// path, which has no bytes to spare on the boards with the tightest UI stack (make stack-check)
+__attribute__((noinline)) void ui_draw_hotspot(const radio_view_t *v, const hotspot_view_t *h,
+	const struct hs_history *calls, const ui_state_t *s)
 {
 	const ui_layout_t *L = &ui_layout;
 	int w = gfx_width();
@@ -3759,9 +3854,14 @@ void ui_draw_hotspot(const radio_view_t *v, const hotspot_view_t *h, const ui_st
 	sbuf_t b;
 
 	gfx_clear(ui_col.bg);
+	const char *mode = NULL;
+#if CONFIG_HOTSPOT_YSF
+	if (h->ysf)
+		mode = ui_mode_name(RADIO_MODE_YSF);	// a YSF session, whatever the channel's mode
+#endif
 	// the strip's pill shows what the hotspot does
 	int y = draw_top_as(v, h->transmitting ? RS_TX : h->receiving ? RS_RX : RS_IDLE, s,
-		TR(TITLE_HOTSPOT, "Hotspot"), NULL) + 1;
+		TR(TITLE_HOTSPOT, "Hotspot"), NULL, mode) + 1;
 	const char *word = !h->running ? TR(HOTSPOT_STATE_STARTING, "STARTING") : h->transmitting ?
 		TR(HOTSPOT_STATE_TX_NET, "TX NET") : h->receiving ? TR(HOTSPOT_STATE_RX_RF, "RX RF") :
 		TR(HOTSPOT_STATE_READY, "READY");
@@ -3784,24 +3884,29 @@ void ui_draw_hotspot(const radio_view_t *v, const hotspot_view_t *h, const ui_st
 	}
 	y = call_line(L->medium, y, buf, ui_col.fg);
 	sb_init(&b, buf, sizeof buf);
-	sb_str(&b, "CC");
-	sb_u32(&b, h->cc, 1);
-	sb_str(&b, " ");
+#if CONFIG_HOTSPOT_YSF
+	if (h->ysf) {
+		sb_str(&b, "YSF ");	// the mode in the color code's place: YSF has none
+	} else
+#endif
+	{
+		sb_str(&b, "CC");
+		sb_u32(&b, h->cc, 1);
+		sb_str(&b, " ");
+	}
 	// What the hotspot keys; the radio's own power until the radio core has entered hotspot mode
 	sb_str(&b, ui_power_name(v->hotspot ? v->hs_power : v->power, h->tx_hz != 0 ? h->tx_hz : v->ch.tx_hz));
 	y = call_line(L->small, y, buf, ui_col.dim);
-	sb_init(&b, buf, sizeof buf);
-	if (h->src != 0) {
-		sb_str(&b, h->from_net ? TR(HOTSPOT_BODY_FROM_NET, "Net ") : "RF ");
-		sb_u32(&b, h->src, 1);
-		sb_str(&b, " " GLYPH_ARROW " ");
-		if (h->group)
-			sb_str(&b, "TG ");
-		sb_u32(&b, h->dst, 1);
-	} else {
-		sb_str(&b, TR(HOTSPOT_EMPTY_NO_CALLS, "No calls yet"));
-	}
-	call_line(L->small, y, buf, ui_col.fg);
+#if CONFIG_HOTSPOT_HISTORY
+	// Room for two rows or more: the recent callers in place of the last call's line
+	if (calls != NULL && hs_history_count(calls) > 0 && y + 2 * L->small->h <= L->hint_y)
+		draw_hotspot_calls(h, calls, s, y, buf, sizeof buf);
+	else
+		draw_hotspot_last(h, y, buf, sizeof buf);
+#else
+	(void)calls;
+	draw_hotspot_last(h, y, buf, sizeof buf);
+#endif
 	ui_draw_hint(s->toast != NULL ? s->toast : TR(HOTSPOT_HINT_OK_STOPS, "OK stop hotspot"), s->toast != NULL);
 }
 #endif

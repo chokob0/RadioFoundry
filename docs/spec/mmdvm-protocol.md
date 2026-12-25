@@ -6,7 +6,8 @@ What a radio acting as an MMDVM modem (a "hotspot") must send and accept so that
 works: standard MMDVM hosts (MMDVMHost, Pi-Star, WPSD) and our bench tools
 (`tools/bench/`). Written from the public protocol and from what those hosts send and expect.
 Section 6 lists our own additions (the SFR debug command 0xD5 and the extra status bytes, and the split duplex command
-0xD6). Section 7 is the test list for the host tests and `tools/mmdvm_probe.py`.
+0xD6). Section 7 is the test list for the host tests and `tools/mmdvm_probe.py`. Section 2.15 adds YSF, which a build
+with `CONFIG_HOTSPOT_YSF` speaks in place of DMR when the host enables YSF alone.
 
 Conventions: byte values are hex. "Frame offset" counts from the 0xE0 start byte (offset 0). "Payload offset" counts
 from the first byte after the command byte (payload offset 0 = frame offset 3). Frequencies are in Hz, little endian.
@@ -64,7 +65,9 @@ up to the next 0xE0.
 | 1C | DMR_SHORTLC | host to modem | none, or ACK; never NAK in simplex | sent on every call, simplex too |
 | 1D | DMR_START | host to modem, duplex only | none or ACK | no (simplex) |
 | 1E | DMR_ABORT | host to modem, duplex / SFR | none or ACK | no (simplex) |
-| 10-13, 20-21, 30-32, 40-41, 45-49, 50 | other modes' data | host to modem | NAK 2 (not enabled) | no |
+| 20 | YSF_DATA | both | none on success, NAK on refusal; NAK 2 outside a YSF session (2.15) | YSF only |
+| 21 | YSF_LOST | modem to host | (none) | YSF only |
+| 10-13, 30-32, 40-41, 45-49, 50 | other modes' data | host to modem | NAK 2 (not enabled) | no |
 | 60-63 | FM_PARAMS1-4 | host to modem, only if FM is configured | ACK (ignored) | only if FM is configured |
 | 70 | ACK | modem to host | | |
 | 7F | NAK | modem to host | | |
@@ -142,13 +145,13 @@ within a few tens of milliseconds even while transmitting (a standard host reset
 | Frame offset | Content |
 | --- | --- |
 | 0-2 | E0, length, 01 |
-| 3 | modes enabled: 02 DMR, 20 POCSAG. RadioFoundry sends the modes it was configured with, DMR and POCSAG only. |
-| 4 | modem state: 00 idle, 02 DMR, 06 POCSAG. |
+| 3 | modes enabled: 02 DMR, 04 YSF, 20 POCSAG. RadioFoundry sends the modes it was configured with, of DMR and POCSAG, or of YSF and POCSAG in a YSF session (2.15). |
+| 4 | modem state: 00 idle, 02 DMR, 03 YSF, 06 POCSAG. |
 | 5 | flags: 01 TX, 02 ADC overflow, 04 RX overflow, 08 TX overflow, 10 lockout, 20 DAC overflow, 40 carrier detect. 80: ours, SFR inbound busy (section 6). |
 | 6 | D-Star space: 00 |
 | 7 | DMR slot 1 space |
 | 8 | DMR slot 2 space |
-| 9 | YSF space: 00 |
+| 9 | YSF space: 00, or in a YSF session the frames the modem takes (2.15) |
 | 10 | P25 space: 00 |
 | 11 | NXDN space: 00 |
 | 12 | POCSAG space: 00 or 01, never more (see 2.6) |
@@ -204,9 +207,9 @@ more; the bench tools send 23):
 | Payload offset | Content | DMR-only radio |
 | --- | --- | --- |
 | 0 | flags: 10 debug (the host wants DEBUG frames), 80 simplex | must honor 80 (simplex / duplex, section 3.6 and SFR); 10 gates DEBUG frames; ignore the other bits |
-| 1 | modes enabled: 02 DMR, 20 POCSAG | honor 02; ignore the others, never NAK for them |
+| 1 | modes enabled: 02 DMR, 04 YSF, 20 POCSAG | honor 02; ignore the others, never NAK for them. A `CONFIG_HOTSPOT_YSF` build takes 04 without 02 as a YSF session (2.15) |
 | 2 | TX delay, 10 ms units | Accept 0-255 and clamp; may use it as the key-up lead time |
-| 3 | modem state to enter: 00 idle (a standard host sends 00), 02 DMR (the bench tools send 02), 06 POCSAG | accept 00, 02, 06; NAK 4 for others |
+| 3 | modem state to enter: 00 idle (a standard host sends 00), 02 DMR (the bench tools send 02), 03 YSF, 06 POCSAG | accept 00, 02, 06, and 03 in a YSF session; NAK 4 for others |
 | 6 | DMR color code 0-15 | honor; NAK 4 above 15 |
 | 4-5, 7-22 | other levels and settings | ignore |
 
@@ -225,8 +228,9 @@ Payload: 1 byte, the state. `E0 04 03 <state>`. A standard host doesn't wait for
 | 00 idle | Stop accepting new traffic for TX; a transmission in progress ends cleanly (terminator) within a superframe; the TX queue is cleared; TX flag clears once off air. The receiver keeps running and what it hears goes up; a host switches to DMR mode on the first frame. CW ID is accepted only in idle. |
 | 02 DMR | Normal hotspot operation. **Must be ACKed even before any SET_CONFIG.** |
 | 06 POCSAG | ACK and keep receiving DMR but don't pass it up; never transmit pages. Pi-Star enables POCSAG by default; a host can switch to POCSAG mode when a page arrives. Report POCSAG space 00 or 01 so the host never writes page data (it writes only while above 1). |
+| 03 YSF | In a YSF session (2.15): ACK, YSF hotspot operation. Otherwise NAK 4. |
 | same as now | ACK, no change. |
-| 01, 03, 04, 05, 07, 0A and others | NAK 4. |
+| 01, 04, 05, 07, 0A and others | NAK 4; 02 too in a YSF session. |
 
 A standard host sends SET_MODE idle at startup and when its mode hang expires, and SET_MODE DMR after the first RF frame in idle.
 
@@ -397,7 +401,84 @@ burst (each costs host log I/O and serial time). Optional; not needed by any hos
 
 Hosts only send FM_PARAMS1-4 when FM is configured. The
 ACK and ignore them even without FM, so a misconfigured host still starts.
-D-Star, YSF, P25, NXDN, M17 and POCSAG data: NAK 2.
+D-Star, P25, NXDN, M17 and POCSAG data: NAK 2. YSF data: NAK 2 outside a YSF session (2.15).
+
+### 2.15 YSF_DATA (20) and YSF_LOST (21): the YSF hotspot
+
+Builds with `CONFIG_HOTSPOT_YSF` only. What a standard host sends and accepts here was read off the serial line
+between a standard host and a hardware MMDVM modem in our own setup (the host's port reads and writes, captured with
+`strace`; a duplex host with YSF alone enabled, network calls, over-the-air calls and a call lost in a fade). Where
+the capture shows nothing, the choice is ours and says so.
+
+**One mode per session.** The radio runs YSF on its air interface (`air-interface.md`), which takes the DMR modem's
+place, so a session is DMR or YSF, never both.
+
+| Item | Rule |
+| --- | --- |
+| Start | SET_CONFIG with 04 in the modes byte and 02 clear. The ACK goes at once; the radio then switches its receiver. Until YSF receive runs, the YSF space is 0 and nothing goes up |
+| DMR instead | 02 set (with 04 or without) or no SET_CONFIG yet: a DMR hotspot as in the rest of this section, YSF data NAK 2. So a host with both modes enabled gets DMR |
+| End | A SET_CONFIG with 02 set (back to DMR), leaving hotspot mode (as for DMR). Back to DMR, a call being heard gets its YSF_LOST before the ACK, as at SET_FREQ (2.7); the switch to YSF sends DMR_LOST2 for a DMR call the same way, after its ACK. Leaving hotspot mode sends neither |
+| Status | Offset 3: 04, plus 20 when the host enabled POCSAG. Offset 4: 00, 03 or 06. Offsets 7 and 8: 0. Offset 9: the YSF space |
+| SET_MODE | 00, 03 and 06 ACK (06 as in 2.6: nothing goes up, no page is sent); 02 NAK 4 |
+| Timeslots, color code | Not used. SET_CONFIG's color code is checked as in 2.5 and otherwise ignored |
+
+**Frames.** One frame is a YSF frame as it goes on air: 480 symbols, 120 bytes, four symbols to a byte, the first
+symbol in the top two bits, starting with the sync `D4 71 C9 63 4D` (`ysf.md` 2).
+
+| Frame | Bytes |
+| --- | --- |
+| YSF_DATA, host to modem | `E0 7C 20 00 <120 bytes>`, length 124. Payload byte 0 was 00 in every frame captured; the modem ignores it. Any other length: NAK 4 |
+| YSF_DATA, modem to host | `E0 7E 20 01 <120 bytes> <RSSI>`, length 126. Payload byte 0 is 01, as the reference modem sent it in every frame. The frame as received, sync and FICH errors included (the reference modem sent a frame whose sync began `94`). RSSI: 2 bytes, big endian, the same raw value as after a DMR burst (2.8, 5.4), `00 00` when the RSSI is unknown; the frame is always 126 bytes |
+| YSF_LOST, modem to host | `E0 03 21` |
+
+**Space** (status offset 9). One unit is one frame, 100 ms of air time. The host writes only while its copy is above
+1 and subtracts 1 per frame (seen in every frame captured, as 2.4 says for DMR). The reference modem reported 12
+when idle. RadioFoundry keeps 16 frames and reports the free count less 2, so 14 when idle: at the start of a network
+call a host can write 13 frames, 1.3 s, before it needs a status reply. While a call is being received the space is
+0: the radio can't transmit then, and a frame that arrives anyway is dropped and counted.
+
+**Downlink (network to air).**
+
+- A network call arrives at the network's rate: one frame about every 100 ms, the gaps varying. Inside a call the
+  capture had a median gap of 99-106 ms, 90 % under 112-134 ms, 99 % under 128-184 ms and the longest 609-790 ms.
+- A call can begin without a header (a host that started while a network call ran sent communications frames first).
+- The host's last frame of a call is its terminator (FICH FI 2, `ysf.md`). Nothing follows: no end command. The
+  reference modem kept the TX flag set until its queue was empty.
+- RadioFoundry (ours): keys once 3 frames are queued (300 ms, more than the 99th-percentile gap) or a terminator is,
+  sends one frame of idle symbols as a preamble (100 ms) and then the frames as they are. It never changes a frame: no FICH
+  or DG-ID rewrite. A gap mid-call is filled with idle symbols for up to 1 s (the carrier stays up,
+  and each gap is counted); the transmission ends after the terminator has gone out, after 1 s with nothing queued, at SET_MODE
+  00, at SET_FREQ, at the transmit time limit (1800 frames, 3 minutes) and when the host goes (3.4). Frames after a
+  time-limit end are dropped up to the call's terminator, or the next call's header, which starts that call, or until
+  no frame of the dropped call has arrived for 1 s. A call queued behind a terminator keys again as soon as that
+  transmission has ended, however few of its frames have arrived.
+- RadioFoundry (ours): the radio also cuts a transmission still keyed 185 s after its keying, the time limit plus 5 s.
+  The limit counts frames as the transmit side asks for them, so a transmit side that stops asking never reaches it.
+  The cut ends the call as a refused keying does (below).
+- RadioFoundry (ours): frames queued but never keyed are dropped 1 s after the last one: fewer than
+  3 with no terminator, or any number the radio wasn't ready to send. A keying the radio refuses (TX inhibit, no TX
+  frequency) drops the queue up to the call's terminator, or the next call's header; frames of
+  that call still to come are dropped the same way, and the drop also ends after 1 s without one.
+- The TX flag (status offset 5, 01) is set from the first frame queued until the radio's transmission has ended.
+
+**Memory.** The queues of both directions (about 3.5 KB) and the air session are in the block the channel's air modes
+share, which is idle in hotspot mode (`radio_air_idle_mem`). The radio task gives the queues to the engine at the
+session's first open (`hotspot_ysf_give`) and, before hotspot mode ends and the channel's engine starts there, takes
+them back once the host link task is out of them (`hotspot_ysf_take`).
+
+**Uplink (air to host).**
+
+- Frames go up in state 00 and 03; a standard host sends SET_MODE 03 when the first arrives (in the capture after the
+  second, 135 ms later) and SET_MODE 00 after its mode hang. In state 06 nothing goes up.
+- YSF_LOST closes every call heard on air, after its terminator as after a fade. The reference modem sent it one frame
+  period (95 ms) after the last frame; the host ended a faded call ("transmission lost") on it and ignored it after a
+  terminator. RadioFoundry (ours) sends it when the receiver has had no sync for 4 frames (400 ms,
+  `ysf_air_mode.lost_frames`), not after one missed frame, which would split a call in a short fade (as DMR, 2.9).
+- RadioFoundry (ours): a call can also end without the receiver's loss (the air session closed for a CW ID, or opened
+  again after a refused keying). One that has had no frame go up for 1 s gets its YSF_LOST then, so the space and the
+  keying come back.
+- A duplex host writes every received frame back to the modem about 6 ms later, with two FICH bytes changed, to
+  repeat it. A simplex host is not expected to; one that does gets its frames dropped as above.
 
 ## 3. Handshake and timing
 
@@ -516,6 +597,11 @@ Columns: **Standard host** (Linux / Pi-Star / WPSD class hosts) and **bench** (o
 | 30 | DTR | Windows: **clears DTR**; Linux / macOS: raised by the OS on open | n/a (UDP) |
 | 31 | 0xD5 / extra status bytes | never sent / ignored | `--debug` sends 0xD5; parses 13.. |
 | 31a | 0xD6 / ` SPLIT1` | never sent / suffix ignored | not used (a split duplex host: `tools/split_duplex_host.py`) |
+| 32 | Mode (`CONFIG_HOTSPOT_YSF`) | SET_CONFIG's modes byte: 04 without 02 is a YSF session, 02 (with 04 or without) a DMR one (2.15) | not sent by our tools |
+| 33 | YSF_DATA to modem | `E0 7C 20 00 <120>`: length 124, payload byte 0 00 | same |
+| 34 | YSF_DATA from modem | `E0 7E 20 01 <120> <RSSI>`: length 126 | logged: control byte, frame, RSSI |
+| 35 | YSF space use (status offset 9) | write while > 1, −1 per frame | same, one frame each 100 ms at most |
+| 36 | YSF_LOST | `E0 03 21`; ends a call that faded, ignored after a terminator | logged |
 
 ## 5. Transport details
 
@@ -677,7 +763,7 @@ Example frames (typical host defaults: levels 50 %, CC 1, TX delay 100 ms, simpl
 | C-9 | SET_FREQ at 463.2500 MHz with POCSAG 433 MHz, and at 146.52 MHz (if the radio has VHF) | ACK (no amateur-band check, POCSAG frequency ignored) |
 | C-10 | SET_FREQ outside the hardware range (e.g. 1 GHz) | `E0 05 7F 04 04` |
 | C-11 | SET_MODE 06, then 00, then 02, then 02 again | four ACKs |
-| C-12 | SET_MODE 03 (YSF) | `E0 05 7F 03 04` |
+| C-12 | SET_MODE 03 (YSF) in a DMR session | `E0 05 7F 03 04` |
 | C-13 | SEND_CWID `E0 08 0A 54 45 53 54 31` in idle | ACK, TX flag set while keying, clears after |
 | C-14 | SEND_CWID in DMR state | `E0 05 7F 0A 05` |
 | C-15 | FM_PARAMS1 `E0 0A 60 <7 bytes>` | ACK |
@@ -745,3 +831,27 @@ Tests with a bench board or the host test's uplink stream recorder (`tests/host/
 | X-7 | SFR on, inbound TS1 | uplink as DMR_DATA1 / DMR_LOST1; DMR_LOST1 300 ms after a call without terminator |
 | X-8 | SFR on, DMR_ABORT `E0 04 1E 02` during a network stream | ACK, queued outbound bursts dropped |
 | X-9 | A host with Duplex=0, full session with SFR firmware | never sees a status longer than 14 bytes, never gets NAK 6 |
+
+### 7.8 YSF (`CONFIG_HOTSPOT_YSF` builds)
+
+`<120>` is one YSF frame starting `D4 71 C9 63 4D`; `<T>` one whose FICH says terminator. YSF session: SET_CONFIG
+`E0 1A 02 80 04 0A 00 80 80 01 00 80 80 80 80 80 80 80 80 04 80 80 05 05 00 00` (simplex, YSF only) → `E0 04 70 02`.
+
+| Id | Send | Expect |
+| --- | --- | --- |
+| Y-1 | YSF session, then `E0 03 01` once YSF receive runs | `E0 0D 01 04 00 00 00 00 00 0E 00 00 00`: modes 04, offsets 7 and 8 0, YSF space 0E |
+| Y-2 | YSF session, SET_MODE 03, then 02 | `E0 04 70 03`, then `E0 05 7F 03 04` |
+| Y-3 | DMR session (modes 02, or 06 = DMR + YSF), `E0 7C 20 00 <120>` | `E0 05 7F 20 02`; YSF space 0 |
+| Y-4 | YSF session, a frame of length 7B or 7D | `E0 05 7F 20 04` |
+| Y-5 | YSF session, a header, 20 communications frames and `<T>` at 100 ms, written while space > 1 | no NAK; keys after 3 frames; on air the preamble, then the 22 frames byte for byte; TX flag clears after the last |
+| Y-6 | Y-5 with one gap of 700 ms mid-call | one transmission (idle symbols in the gap) |
+| Y-7 | Y-5 without `<T>` | the transmission ends 1 s after the last frame |
+| Y-8 | 18 frames in one write, ignoring space | 16 taken, `E0 05 7F 20 05` for each of the other 2, TX overflow (08) in one status |
+| Y-9 | A call on air: header, communications frames, terminator | each as `E0 7E 20 01 <120> <RSSI>` in order, first while in state 00; one `E0 03 21` after the terminator |
+| Y-10 | A call on air that stops without a terminator | `E0 03 21` 400 ms after the last frame, never mid-call for one missed frame |
+| Y-11 | A network frame while a call is being received | dropped, no NAK; YSF space 0 while receiving |
+| Y-12 | A network call in progress, then SET_MODE 00, SET_FREQ, or 20 s without a host frame (3.4) | the transmission ends at once each time |
+| Y-13 | A YSF session, then SET_CONFIG with modes 02 | `E0 04 70 02`; a DMR hotspot again (S-1), YSF data NAK 2 |
+| Y-14 | A call on air, then SET_CONFIG with modes 02 | `E0 03 21`, then `E0 04 70 02` |
+| Y-15 | A call on air whose receiver stops without a loss (the air session closed for a CW ID) | `E0 03 21` 1 s after the last frame went up; the YSF space back |
+| Y-16 | A network call whose transmit side stops asking for frames | the transmission cut 185 s after the keying |

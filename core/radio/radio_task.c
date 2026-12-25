@@ -140,11 +140,9 @@ static void wake(void)
 #if CONFIG_HOTSPOT
 // radio_hotspot.c's way into the queue: from the host link task, never waiting except for a request that must not be
 // lost (the leave: the channel comes back with it)
-static void hs_post(const radio_req_t *req, bool must)
+static bool hs_post(const radio_req_t *req, bool must)
 {
-	if (requests != NULL) {
-		send(req, must ? pdMS_TO_TICKS(50) : 0);
-	}
+	return requests != NULL && send(req, must ? pdMS_TO_TICKS(50) : 0);
 }
 #endif
 

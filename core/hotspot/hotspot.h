@@ -17,7 +17,11 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include "config.h"
 #include "hal_dmr_modem.h"
+#if CONFIG_HOTSPOT_YSF
+#include "ysf/ysf_frame.h"
+#endif
 
 // ---- What the radio core implements for the hotspot (registered with hotspot_set_radio) ----
 //
@@ -60,6 +64,20 @@ typedef struct {
 	bool (*cw_id)(const char *callsign, uint8_t len);
 	// Optional, with cw_id: true while the CW ID is keyed (the GET_STATUS TX flag stays set meanwhile)
 	bool (*cw_busy)(void);
+#if CONFIG_HOTSPOT_YSF
+	// Optional, all five or none: the YSF hotspot (core/hotspot/hotspotYsf.c)
+	bool (*ysf_can)(void);		// published: the board's air interface fits YSF receive and transmit
+	// posted: open the YSF air session on the hotspot frequency (DMR keying released) / close it
+	void (*ysf_session)(bool on);
+	// Optional, beside the five: published: the radio task has handled every ysf_session request posted so far
+	// (NULL: always settled). The DMR modem isn't started while false
+	bool (*ysf_settled)(void);
+	bool (*ysf_ready)(void);	// published: the YSF air session is open and receiving
+	// posted: prime, key on the hotspot TX frequency and power, go. Every call is answered by exactly one
+	// hotspot_ysf_air_tx_done
+	void (*ysf_key)(void);
+	void (*ysf_abort)(void);	// posted: stop the transmission at once (its tx_done still follows)
+#endif
 } hotspot_radio_ops_t;
 
 #define HOTSPOT_ENTER_RETRY_MS	1000	// enter() refused: tried again at most this often
@@ -124,10 +142,12 @@ void hotspot_set_alt(const hotspot_alt_t *alt);
 // A second other mode ahead of the first (the split duplex roles, core/hotspot/hotspotSplit.c): while it is active it
 // gets everything above, and the first is stopped and not polled
 void hotspot_set_alt_priority(const hotspot_alt_t *alt);
-// The second RSSI byte after an uplink burst (the AT1846S raw scale, docs/spec/mmdvm-protocol.md 5.4); false: unknown
-bool hotspot_rssi_byte(int16_t rssi_dbm, uint8_t *raw);
 // A cap on SET_FREQ's RF level (the split duplex TX half's power cap); 0 or 255: none
 void hotspot_set_power_cap(uint8_t cap);
+#endif
+#if CONFIG_HOTSPOT_SPLIT || CONFIG_HOTSPOT_YSF
+// The second RSSI byte after an uplink burst (the AT1846S raw scale, docs/spec/mmdvm-protocol.md 5.4); false: unknown
+bool hotspot_rssi_byte(int16_t rssi_dbm, uint8_t *raw);
 #endif
 bool hotspot_alt_active(void);
 // The SFR mode (the other mode, not a split role) repeats right now. Read from its state each call, safe from an
@@ -150,6 +170,15 @@ void hotspot_up_lc(uint8_t command, uint8_t data_type, const uint8_t *lc, int16_
 void hotspot_up_data(uint8_t command, uint8_t data_type, const uint8_t *info, uint8_t len, int16_t rssi_dbm);
 void hotspot_up_lost(uint8_t command);	// DMR_LOST1 / DMR_LOST2
 
+#if CONFIG_HOTSPOT_YSF
+// ---- The YSF session (docs/spec/mmdvm-protocol.md 2.15): the engine (hotspotYsf.c) has the air interface in the DMR
+// modem's place, and the calls above and below act on it ----
+bool hotspot_ysf_can(void);		// the radio can run one (radio ops ysf_can)
+// SET_CONFIG: a YSF session or a DMR hotspot; a running hotspot changes over at once
+void hotspot_set_ysf(bool on);
+bool hotspot_ysf_session(void);
+#endif
+
 // ---- Status for GET_STATUS ----
 uint8_t hotspot_space(void);		// DMR frames the host may still send (the smaller of voice buffer and data list,
 					// less a margin for frames already on their way, docs/spec/mmdvm-protocol.md 2.4)
@@ -163,13 +192,30 @@ typedef struct {
 	bool running;
 	bool transmitting;	// sending what the host sent
 	bool receiving;		// a call or data heard on RF is going up
+#if CONFIG_HOTSPOT_HISTORY
+	bool cw;		// the CW ID is being sent (transmitting is set for it too)
+	bool rf_call;		// receiving a decoded call or data, not bare carrier (which sets receiving in a DMR session)
+#endif
 	uint32_t rx_hz, tx_hz;
 	uint8_t cc;
 	uint32_t src, dst;	// the last call's IDs (either direction), 0 = none yet
 	bool group;		// that call was a group call
 	bool from_net;		// that call came from the host
+#if CONFIG_HOTSPOT_YSF
+	bool ysf;		// a YSF session: from_net is the last YSF call's
+	char ysf_call[YSF_CALLSIGN_LEN + 1];	// its source callsign, "" until a header was heard or sent
+#endif
 } hotspot_view_t;
 void hotspot_get_view(hotspot_view_t *v);
+#if CONFIG_HOTSPOT_HISTORY
+
+// A call, or data, of the view's last caller is on the air: going out from the network (the CW ID is no call) or
+// decoded from RF (bare carrier is no call). The caller may still be unnamed (a YSF call joined late)
+static inline bool hotspot_view_on_air(const hotspot_view_t *v)
+{
+	return v->from_net ? v->transmitting && !v->cw : v->rf_call;
+}
+#endif
 
 // ---- Counters, for tests and a diagnostics page ----
 typedef struct {

@@ -193,10 +193,10 @@ static void render_set(const char *cls)
 	h.from_net = true; h.transmitting = true;
 	base_view(&v);
 	v.hotspot = true;
-	ui_draw_hotspot(&v, &h, &s);
+	ui_draw_hotspot(&v, &h, NULL, &s);
 	snprintf(name, sizeof name, "%s_hotspot", cls); save(name);
 	h.transmitting = false; h.tx_hz = 433800000;
-	ui_draw_hotspot(&v, &h, &s);
+	ui_draw_hotspot(&v, &h, NULL, &s);
 	snprintf(name, sizeof name, "%s_hotspot_split", cls); save(name);
 
 	// Temporary tone and bandwidth: dots on Home, the Tone editor (TX only) and the tiles

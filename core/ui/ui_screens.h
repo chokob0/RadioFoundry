@@ -269,7 +269,9 @@ void ui_draw_home_dual(const radio_view_t *v, const ui_state_t *s);
 void ui_draw_quick(const radio_view_t *v, const ui_state_t *s);
 #if CONFIG_HOTSPOT
 // Hotspot mode (hostlink in MMDVM mode): frequencies, color code, TX / RX, last call, how to leave
-void ui_draw_hotspot(const radio_view_t *v, const hotspot_view_t *h, const ui_state_t *s);
+struct hs_history;	// hs_history.h (CONFIG_HOTSPOT_HISTORY)
+// calls: the recent callers, listed in place of the last call where two rows fit; NULL: none
+void ui_draw_hotspot(const radio_view_t *v, const hotspot_view_t *h, const struct hs_history *calls, const ui_state_t *s);
 #endif
 #if CONFIG_DMR_TRUNK
 // Incoming private call: the caller and how to answer.

@@ -13,6 +13,10 @@
 #include "ui/ui_svc.h"
 #include "ui/i18n.h"
 #include "ui/cjk_font.h"
+#include "ui/ui_nav.h"
+
+// ui_app.c isn't linked here: nobody was heard
+const ui_recent_t *ui_recent_get(uint8_t i) { (void)i; return NULL; }
 
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)

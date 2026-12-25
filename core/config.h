@@ -141,6 +141,9 @@
 #define CONFIG_HOTSPOT_YSF		0
 #endif
 // The hotspot screen's recent callers (core/ui/hs_history.c)
+#ifndef CONFIG_HOME_HISTORY
+#define CONFIG_HOME_HISTORY		1
+#endif
 #ifndef CONFIG_HOTSPOT_HISTORY
 #define CONFIG_HOTSPOT_HISTORY		CONFIG_HOTSPOT
 #endif

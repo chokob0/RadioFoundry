@@ -13,6 +13,7 @@
 #include "sim/ui_sim.h"
 #include "ui/ui_app.h"
 #include "ui/ui_screens.h"
+#include "ui/ui_svc.h"
 #include "ui/gfx.h"
 #include "ui/i18n.h"
 #include "ui/gfx.h"
@@ -2693,6 +2694,35 @@ static bool hs_at_right(const char *text, int y, int h)
 }
 
 #define HS_DMR		"hotspot:on hscall:3100001:rf wait:2000 hscall:end wait:2000 hscall:3100002:net wait:1000"
+// Call history on Home (docs/spec/ui.md 2.7)
+#define HOME_CALLS " call:9995678,91,g wait:3000 call:9990001,91,g wait:3000 call:9991234,91,g wait:3000"
+static void home_history_checks(void)
+{
+	const char *tall = "240x320i10x5";
+	int h, h1;
+	if (hs_run(tall, "history:on" HOME_CALLS)) {
+		int a = hs_y("Q1ABC Joe", &h), b = hs_y("9990001", &h1);
+		hs_expect(a >= 0 && b == a + h && h == ui_layout.small->h && hs_y("Q1XYZ Jodi", &h1) == b + h1 &&
+			  !sim_text_drawn("TG 91, 4s ago"), tall, "Home: a line each, newest first");
+	}
+	if (hs_run(tall, "history:on" HOME_CALLS " call:9995678,91,g wait:3000"))
+		hs_expect(hs_y("Q1XYZ Jodi", &h) >= 0 && hs_y("Q1ABC Joe", &h1) == hs_y("Q1XYZ Jodi", &h) + h, tall,
+			  "Home: a caller heard again goes to the top");
+	if (hs_run(tall, "history:on call:9995678,91,g wait:3000"))
+		hs_expect(ui_layout.activity_h < 2 * ui_layout.small->h || hs_y("Q1XYZ Jodi", &h) >= 0, tall,
+			  "Home: one caller, the usual lines");
+	if (hs_run(tall, "history:off" HOME_CALLS))
+		hs_expect(hs_y("Q1ABC Joe", &h) >= 0 && hs_y("Q1XYZ Jodi", &h) < 0, tall, "Home: off, the last call only");
+	if (hs_run(tall, "history:on" HOME_CALLS " rx:9995678,91,g"))
+		hs_expect(hs_y("Q1ABC Joe", &h) < 0, tall, "Home: a call coming in, no list");
+	if (hs_run(tall, "history:on" HOME_CALLS " dlmode:p25"))
+		hs_expect(hs_y("Q1ABC Joe", &h) < 0, tall, "Home: another mode's callers aren't listed");
+	for (int g = 0; g < sim_geom_count; g++)	// the layout check on every display
+		(void)hs_run(sim_geoms[g].name, "history:on" HOME_CALLS);
+	sim_reset(sim_geom_find(tall), SIM_MAP_K);
+	hs_expect(ui_svc_setting_get(UI_SET_HOME_HISTORY) == 0, tall, "Home: off by default");
+}
+
 static void hotspot_history_checks(void)
 {
 	const char *tall = "240x320";
@@ -2857,6 +2887,7 @@ int main(void)
 		for (size_t i = 0; i < sizeof hs_history_flows / sizeof hs_history_flows[0]; i++)
 			run_flow(&hs_history_flows[i], sim_geom_find(hs_geoms[g]), SIM_MAP_K, hs_geoms[g]);
 	hotspot_history_checks();
+	home_history_checks();
 #endif
 	printf(fails ? "# FAILED uiFlowTest: %d\n" : "# PASSED uiFlowTest\n", fails);
 	return fails != 0;

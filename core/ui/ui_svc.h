@@ -524,6 +524,7 @@ typedef enum {
 	UI_SET_DSTAR_TREBLE,
 	// Received digital voice brought to one level (core/dsp/rx_agc.h; settings_t sound_flags): 0 off, 1-4 quiet to very loud
 	UI_SET_RX_LEVEL,
+	UI_SET_HOME_HISTORY,	// Home lists the last callers (Settings > Display; CONFIG_HOME_HISTORY)
 	UI_SET_COUNT
 } ui_setting_t;
 

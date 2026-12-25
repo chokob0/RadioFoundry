@@ -369,6 +369,8 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 	case UI_SET_DMR_ID:
 		return (int32_t)codeplug_dmr_id();
 #endif
+	case UI_SET_HOME_HISTORY:
+		return (SETTINGS_FIELD(net_flags) & SETTINGS_NET_HOME_HISTORY) != 0;
 	case UI_SET_RX_LEVEL: {
 		uint8_t c = (SETTINGS_FIELD(sound_flags) & SETTINGS_RX_LEVEL_MASK) >> SETTINGS_RX_LEVEL_SHIFT;
 		return c < RX_AGC_TARGETS ? c : 0;
@@ -692,6 +694,12 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 	case UI_SET_DMR_ID:
 		return dmr_id_post((uint32_t)value);
 #endif
+	case UI_SET_HOME_HISTORY:
+		st = settings_begin();
+		st->net_flags = (uint8_t)(value != 0 ? st->net_flags | SETTINGS_NET_HOME_HISTORY :
+					  st->net_flags & ~SETTINGS_NET_HOME_HISTORY);
+		settings_end(hal_millis());
+		return true;
 	case UI_SET_RX_LEVEL:		// ui_svc_apply hands it to the voice paths
 		if (value < 0 || value >= (int32_t)RX_AGC_TARGETS)
 			return false;

@@ -113,6 +113,9 @@ static const char features[] =
 #if CONFIG_HOTSPOT_YSF
 	"HOTSPOT_YSF,"
 #endif
+#if CONFIG_HOME_HISTORY
+	"HOME_HISTORY,"
+#endif
 #if CONFIG_HOTSPOT_HISTORY
 	"HOTSPOT_HISTORY,"
 #endif

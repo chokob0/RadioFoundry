@@ -442,6 +442,10 @@ source = ["core/hotspot", "core/hostlink", "docs/spec/mmdvm-protocol.md"]
 switch = "HOTSPOT_YSF"
 spec = "docs/spec/mmdvm-protocol.md"
 
+[feature.home_history]
+switch = "HOME_HISTORY"
+spec = "docs/spec/ui.md"
+
 [feature.hotspot_history]
 switch = "HOTSPOT_HISTORY"
 spec = "docs/spec/ui.md"

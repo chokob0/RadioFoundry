@@ -3011,6 +3011,7 @@ void ui_svc_next_aes_key(channel_t *c)
 
 void sim_reset(const sim_geom_t *g, sim_map_t map)
 {
+	ui_svc_setting_set(UI_SET_HOME_HISTORY, 0);
 	emergency_on = false;
 	sim_foreign = sim_held = false;
 	disp.width = g->w;
@@ -3647,6 +3648,13 @@ static bool run_token(char *t, char *err, size_t len)
 	}
 	if (strcmp(t, "wait") == 0) {
 		advance(arg != NULL ? (uint32_t)atoi(arg) : 1000u);
+		return true;
+	}
+	if (strcmp(t, "history") == 0 && arg != NULL) {	// Call history on or off, stored, then applied
+		int v = strcmp(arg, "on") == 0;
+		ui_svc_setting_set(UI_SET_HOME_HISTORY, v);
+		ui_apply_setting(UI_SET_HOME_HISTORY, v);
+		advance(200);
 		return true;
 	}
 	if (strcmp(t, "rx") == 0 || strcmp(t, "call") == 0) {

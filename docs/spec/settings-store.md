@@ -112,7 +112,7 @@ share (`settings_theme`, `settings_crash_contact`) has an `_of` form that takes 
 - The radio core's data tick, for the DMR data service (`dmr-data.md`; the ARS server and IP gateway follow the
   codeplug's settings area when it has their keys, [codeplug-settings.md](codeplug-settings.md) 5): the `ds_*` fields (ARS server, radio
   check reply, call alert ACK, LRRP reply, the formats). `ds_stored` 0 means the service's defaults.
-- The UI and the debug link's radio op 27: `usb_mode`, `net_flags`, `net_link_ip` (`usb-network.md` 5.4); the host
+- The UI and the debug link's radio op 27: `usb_mode`, `net_flags` (bit 7 is the UI's alone, Call history: `ui.md` 2.7), `net_link_ip` (`usb-network.md` 5.4); the host
   link reads them at start and on `hostlink_settings_changed()`.
 - The UI: brightness.
 - The CPS shim: the VFO when a CPS writes a changed VFO A record (`cps-protocol.md` 2.3).

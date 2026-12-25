@@ -6,9 +6,7 @@
 #include <string.h>
 #include "board.h"
 #include "ui_screens.h"
-#if CONFIG_TETRA
-#include "ui_nav.h"		// ui_tetra_on
-#endif
+#include "ui_nav.h"		// ui_recent_get, ui_tetra_on
 #include "hs_history.h"		// the hotspot screen's recent callers (CONFIG_HOTSPOT_HISTORY)
 #include "fmt.h"
 #include "i18n.h"
@@ -2362,6 +2360,51 @@ static void air_call_line(const air_call_t *c, const font_t *f, int y)
 }
 #endif
 
+#if CONFIG_HOME_HISTORY
+// Activity on Home, nothing on the air, with Settings > Display > Call history: the last callers in the channel's mode
+// (Recent, ui_nav.h), newest first, a line each with how long ago at the right. False when the usual lines say more:
+// room for one row only, or fewer than two callers (one, in a mode whose usual lines don't name who called)
+static bool draw_history(const radio_view_t *v, const ui_state_t *s, int y)
+{
+	const font_t *sm = ui_layout.small;
+	int rows = ui_layout.activity_h / sm->h, n = 0;
+	const ui_recent_t *r;
+
+	if (!s->home_history || rows < 2)
+		return false;
+	for (uint8_t i = 0; (r = ui_recent_get(i)) != NULL; i++)
+		n += !r->out && r->mode == v->ch.mode;
+	if (n < (v->ch.mode == RADIO_MODE_DMR ? 2 : 1))
+		return false;
+	for (uint8_t i = 0; (r = ui_recent_get(i)) != NULL && rows > 0; i++) {
+		char who[CODEPLUG_NAME_LEN + 12], age[16], fit[48];
+		sbuf_t b;
+		int room = gfx_width();
+
+		if (r->out || r->mode != v->ch.mode)
+			continue;
+		if (r->ms != 0) {	// 0: from before this power on, no age
+			sb_init(&b, age, sizeof age);
+			sb_age(&b, s->now_ms - r->ms);
+			gfx_text_fit(sm, age, room / 2, fit, sizeof fit);
+			room -= gfx_text_width(sm, fit);
+			gfx_text(sm, room, y, fit, ui_col.dim);
+			room -= sm->w;
+		}
+		sb_init(&b, who, sizeof who);
+		if (r->name[0] != '\0')
+			sb_str(&b, r->name);
+		else
+			sb_u32(&b, r->src, 1);
+		gfx_text_fit(sm, who, room, fit, sizeof fit);
+		gfx_text(sm, 0, y, fit, rows == ui_layout.activity_h / sm->h ? ui_col.fg : ui_col.dim);
+		y += sm->h;
+		rows--;
+	}
+	return true;
+}
+#endif
+
 static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 {
 	const ui_layout_t *L = &ui_layout;
@@ -2467,6 +2510,10 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 			draw_t3_other(v, y);
 			break;
 		}
+#endif
+#if CONFIG_HOME_HISTORY
+		if (draw_history(v, s, y))
+			break;
 #endif
 #if CONFIG_DMR
 		if (v->ch.mode == RADIO_MODE_DMR && v->dmr.active) {

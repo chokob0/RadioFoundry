@@ -427,6 +427,16 @@ color code and power line, in place of the last call's line. No setting turns it
 - **Known limit**: a YSF call joined without its header keeps the previous callsign until the header is heard, so the
   previous caller shows "now" until then. The single line does the same.
 
+### 2.7 Call history on Home
+
+With Settings > Display > Call history on (`UI_SET_HOME_HISTORY`, `net_flags` bit 7; off by default) the activity area
+of the single-channel Home lists the last callers while nothing is on the air (`draw_history`): a small line each,
+newest first, the name, callsign or ID at the left and how long ago at the right, as many as fit above the hint row.
+
+- The callers come from Recent (`ui_recent_get`): the calls heard, not the ones made, in the channel's mode, on any
+  channel. One kept from before the radio was turned on has no age.
+- The usual lines stay where one row fits, and in DMR until there are two callers, as they also name the talkgroup.
+
 ## 3. Key meanings
 
 The same on every screen (information-architecture.md, key maps 7.1 to 7.5):

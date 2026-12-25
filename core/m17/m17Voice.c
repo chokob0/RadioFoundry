@@ -8,6 +8,7 @@
 #include "m17Voice.h"
 #include "dsp/miclimit.h"
 #include "dsp/micagc.h"
+#include "dsp/rx_agc.h"
 
 #include <string.h>
 
@@ -277,10 +278,12 @@ static void silence(int16_t *spk)
 static void conceal(int16_t *spk)
 {
 	stats.rx_concealed++;
-	if (cb_repeats++ == 0)
+	if (cb_repeats++ == 0) {
 		c2_decode(spk, cb_last);
-	else
+		rx_level(spk, false);
+	} else {
 		silence(spk);
+	}
 }
 
 static void rx_block(int16_t *spk)
@@ -295,6 +298,7 @@ static void rx_block(int16_t *spk)
 		cb_repeats = 1;		// nothing good yet: silence
 		cb_shed = false;
 		stats.rx_peak = 0;
+		rx_level_start(RX_AGC_M17, 0);
 	}
 	t = rx_tail;
 	h = LOAD(rx_head);
@@ -353,6 +357,7 @@ static void rx_block(int16_t *spk)
 			if (a > stats.rx_peak)
 				stats.rx_peak = a;
 		}
+		rx_level(spk, true);
 	}
 	STORE(rx_tail, (uint8_t)(t + 1));
 }

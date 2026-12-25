@@ -7044,6 +7044,12 @@ static const tr_id_t n_sigout_local[] = { TRN(VALUE_DEFAULT, "Default"), TRN(VAL
 #define LIST(nm, syn_, sid, v, nms) { nm, syn_, ST_LIST, sid, sizeof v / sizeof v[0], { .values = v, .names = nms } }
 #define ACTION(nm, syn_, a) { nm, syn_, ST_ACTION, a, 0, { { 0, 0, 0, NULL } } }
 
+#if CONFIG_DMR
+static const int16_t v_rx_level[] = { 0, 1, 2, 3, 4 };	// rx_agc_target's choices
+static const tr_id_t n_rx_level[] = { TRN(VALUE_OFF, "Off"), TRN(SET_VALUE_LEVEL_QUIET, "Quiet"),
+	TRN(SET_VALUE_LEVEL_NORMAL, "Normal"), TRN(SET_VALUE_LEVEL_LOUD, "Loud"),
+	TRN(SET_VALUE_LEVEL_VERY_LOUD, "Very loud") };
+#endif
 static const set_item_t s_sound[] = {
 	NUMBER(TRN(TITLE_VOLUME, "Volume"), "speaker loudness", UI_SET_VOLUME, 0, RADIO_VOLUME_MAX, 1, NULL),
 	TOGGLE(TRN(SET_LABEL_KEY_TONES, "Key tones"), "beep", UI_SET_KEY_TONES),
@@ -7059,6 +7065,10 @@ static const set_item_t s_sound[] = {
 	TOGGLE(TRN(SET_LABEL_MESSAGE_TONE, "Message tone"), NULL, UI_SET_MESSAGE_TONE),
 #if CONFIG_VIBRATE
 	TOGGLE(TRN(SET_LABEL_VIBRATE, "Vibrate"), "vibration motor silent", UI_SET_VIBRATE),
+#endif
+#if CONFIG_DMR
+	LIST(TRN(SET_LABEL_VOICE_LEVELING, "Voice leveling"), "receive AGC loudness normalize same volume callers", UI_SET_RX_LEVEL,
+		v_rx_level, n_rx_level),
 #endif
 };
 #if CONFIG_SIG_TONES

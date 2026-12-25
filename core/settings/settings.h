@@ -415,8 +415,10 @@ static inline void settings_set_crash_contact(settings_t *s, uint16_t num)
 	s->updown_home = (uint8_t)((s->updown_home & 0x83u) | (((num >> 6) & 0x1Fu) << 2));
 }
 
-// settings_t.sound_flags (bits 1..3 reserved, 0)
+// settings_t.sound_flags
 #define SETTINGS_KNOB_LOCK		0x01u	// the volume knob does nothing while the keys are locked (Settings > Key lock > Knob when locked Off)
+#define SETTINGS_RX_LEVEL_SHIFT		1	// Settings > Sound > Voice leveling: rx_agc_target's choice, 0 (an older record) off
+#define SETTINGS_RX_LEVEL_MASK		0x0Eu
 #define SETTINGS_TONES_OFF_SHIFT	4	// radio_settings_t.tones_off, the radio's own copy of the codeplug's tone keys
 #define SETTINGS_TONES_OFF_MASK		0xF0u
 

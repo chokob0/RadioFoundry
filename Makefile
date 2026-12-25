@@ -98,7 +98,7 @@ MCU_DEFS += -DAFSK_RATE_MAX=$(AFSK_RATE_MAX)u
 BUILD := build/$(BOARD)$(if $(VARIANT),-$(VARIANT))$(OPTION_SUFFIX)
 TARGET := $(BUILD)/rfoundry_$(BOARD)$(OPTION_SUFFIX)
 
-CORE_DIRS := core/app core/radio core/ui core/input core/codeplug core/settings core/storage
+CORE_DIRS := core/app core/radio core/ui core/input core/codeplug core/settings core/storage core/dsp
 ifeq ($(CONFIG_DMR),y)
 CORE_DIRS += core/dmr/call core/dmr/ambe core/dmr/fec
 endif

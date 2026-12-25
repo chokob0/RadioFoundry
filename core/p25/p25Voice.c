@@ -5,6 +5,7 @@
 #if CONFIG_P25 && CONFIG_IMBE	// the whole file
 #include "p25Voice.h"
 #include "dsp/miclimit.h"
+#include "dsp/rx_agc.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -156,6 +157,7 @@ static void rx_block(int16_t *spk)
 		cb_call_frames = 0;
 		stats.rx_peak = 0;
 		imbe_dec_init(&dec);
+		rx_level_start(RX_AGC_IMBE, 0);
 	}
 	// Drop entries of earlier calls
 	uint8_t t = rx_tail, h = LOAD(rx_head);
@@ -200,6 +202,7 @@ static void rx_block(int16_t *spk)
 		stats.rx_underrun_at = cb_call_frames;
 		stats.rx_concealed++;
 		imbe_dec_frame(&dec, imbe_silence, IMBE_ERRS_LOST, spk);
+		rx_level(spk, false);
 		return;
 	}
 	const p25_voice_entry_t *e = &mem->q[t & (P25_VOICE_QUEUE - 1)];
@@ -207,6 +210,7 @@ static void rx_block(int16_t *spk)
 	STORE(rx_tail, (uint8_t)(t + 1));
 	if (run != 0) {
 		stats.rx_concealed++;
+		rx_level(spk, false);
 		return;
 	}
 	stats.rx_frames++;
@@ -217,6 +221,7 @@ static void rx_block(int16_t *spk)
 			stats.rx_peak = a;
 		}
 	}
+	rx_level(spk, true);
 }
 
 // One mic block into the transmission g: encoded and queued for the engine. mic NULL: a silent block (the mic gate)

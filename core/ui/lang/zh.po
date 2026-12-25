@@ -3879,6 +3879,26 @@ msgctxt "SIG_VALUE_SPEAKER_AIR"
 msgid "Speaker + air"
 msgstr "扬声器+空中"
 
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_LEVEL_QUIET"
+msgid "Quiet"
+msgstr "低"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_LEVEL_NORMAL"
+msgid "Normal"
+msgstr "标准"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_LEVEL_LOUD"
+msgid "Loud"
+msgstr "高"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_LEVEL_VERY_LOUD"
+msgid "Very loud"
+msgstr "最高"
+
 #: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "TITLE_VOLUME"
 msgid "Volume"
@@ -3943,6 +3963,11 @@ msgstr "消息提示音"
 msgctxt "SET_LABEL_VIBRATE"
 msgid "Vibrate"
 msgstr "振动"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_VOICE_LEVELING"
+msgid "Voice leveling"
+msgstr "接收语音均衡"
 
 #: core/ui/ui_menus.c
 msgctxt "SIG_ROW_DMR_START_TONE"

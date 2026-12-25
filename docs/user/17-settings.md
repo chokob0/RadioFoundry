@@ -48,6 +48,7 @@ Some settings are on the menu before the feature behind them exists, or don't ap
 | Voice prompts | On, Off | Off | Spoken prompts. There is no recorded speech yet | Dimmed |
 | Message tone | On, Off | On | A three-note tone when a text message arrives | Works |
 | Vibrate | On, Off | On | The radio vibrates for a text message, a call alert, a private call to you and an emergency it hears. Only on radios with a vibration motor ([Radio reference](23-radios.md)) | Works |
+| Voice leveling | Off, Quiet, Normal, Loud, Very loud | Off | Brings everyone you hear on a digital mode to about the same loudness: quiet voices are raised and loud ones lowered. Normal suits most speakers; the volume works as always. Not FM. Only in a build with DMR | New, not yet checked by ear |
 
 ### Display (key 2)
 

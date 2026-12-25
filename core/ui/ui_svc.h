@@ -520,6 +520,8 @@ typedef enum {
 	UI_SET_M17_TX_CAN, UI_SET_M17_RX_CAN,
 	// D-STAR's TX tone (CONFIG_DSTAR; settings_t m17_can SETTINGS_DSTAR_FLAT): 1 Treble, 0 Flat
 	UI_SET_DSTAR_TREBLE,
+	// Received digital voice brought to one level (core/dsp/rx_agc.h; settings_t sound_flags): 0 off, 1-4 quiet to very loud
+	UI_SET_RX_LEVEL,
 	UI_SET_COUNT
 } ui_setting_t;
 

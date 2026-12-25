@@ -3877,6 +3877,26 @@ msgctxt "SIG_VALUE_SPEAKER_AIR"
 msgid "Speaker + air"
 msgstr "Altavoz + aire"
 
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_LEVEL_QUIET"
+msgid "Quiet"
+msgstr "Bajo"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_LEVEL_NORMAL"
+msgid "Normal"
+msgstr "Normal"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_LEVEL_LOUD"
+msgid "Loud"
+msgstr "Alto"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_VALUE_LEVEL_VERY_LOUD"
+msgid "Very loud"
+msgstr "Muy alto"
+
 #: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "TITLE_VOLUME"
 msgid "Volume"
@@ -3941,6 +3961,11 @@ msgstr "Tono de mensaje"
 msgctxt "SET_LABEL_VIBRATE"
 msgid "Vibrate"
 msgstr "Vibrar"
+
+#: core/ui/ui_menus.c
+msgctxt "SET_LABEL_VOICE_LEVELING"
+msgid "Voice leveling"
+msgstr "Nivelar voz RX"
 
 #: core/ui/ui_menus.c
 msgctxt "SIG_ROW_DMR_START_TONE"

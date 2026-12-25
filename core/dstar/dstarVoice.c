@@ -7,6 +7,7 @@
 #include "dstarVoice.h"
 #include "dsp/miclimit.h"
 #include "dsp/micagc.h"
+#include "dsp/rx_agc.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -170,6 +171,7 @@ static void rx_block(int16_t *spk)
 		cb_call_frames = 0;
 		stats.rx_peak = 0;
 		mbe2400_dec_init(&dec);
+		rx_level_start(RX_AGC_DSTAR, 0);
 	}
 	// Drop entries of earlier calls
 	uint8_t t = rx_tail, h = LOAD(rx_head);
@@ -214,6 +216,7 @@ static void rx_block(int16_t *spk)
 		stats.rx_underrun_at = cb_call_frames;
 		stats.rx_concealed++;
 		mbe2400_dec_frame(&dec, NULL, NULL, spk);
+		rx_level(spk, false);
 		return;
 	}
 	const dstar_voice_entry_t *e = &mem->q[t & (DSTAR_VOICE_QUEUE - 1)];
@@ -221,6 +224,7 @@ static void rx_block(int16_t *spk)
 	STORE(rx_tail, (uint8_t)(t + 1));
 	if (run != 0) {
 		stats.rx_concealed++;
+		rx_level(spk, false);
 		return;
 	}
 	stats.rx_frames++;
@@ -231,6 +235,7 @@ static void rx_block(int16_t *spk)
 			stats.rx_peak = a;
 		}
 	}
+	rx_level(spk, true);
 }
 
 // The Treble TX tone (dstarVoiceSetTreble), y = x - x[n-1] / 2: -6 dB at DC, +3.5 dB at 4 kHz, about +5.5 dB from

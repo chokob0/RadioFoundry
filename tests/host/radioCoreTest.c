@@ -1315,6 +1315,30 @@ static void test_dstar_treble_setting(void)
 #endif
 }
 
+// Settings > Sound > Voice leveling: off in an older record, kept beside the knob lock and the tones in the same byte
+static void test_rx_level_setting(void)
+{
+	settings_t *st = settings_begin();
+	uint8_t was = st->sound_flags;
+	st->sound_flags = 0xF1u;
+	settings_end(0);
+	CHECK(ui_svc_setting_get(UI_SET_RX_LEVEL) == 0);
+	for (int32_t c = 4; c >= 0; c--) {
+		CHECK(ui_svc_setting_set(UI_SET_RX_LEVEL, c) && ui_svc_setting_get(UI_SET_RX_LEVEL) == c);
+		st = settings_begin();
+		CHECK((st->sound_flags & 0xF1u) == 0xF1u);
+		settings_end(0);
+	}
+	CHECK(!ui_svc_setting_set(UI_SET_RX_LEVEL, 5) && !ui_svc_setting_set(UI_SET_RX_LEVEL, -1));
+	st = settings_begin();
+	st->sound_flags = (uint8_t)(7u << 1);	// not a choice of this firmware
+	settings_end(0);
+	CHECK(ui_svc_setting_get(UI_SET_RX_LEVEL) == 0);
+	st = settings_begin();
+	st->sound_flags = was;
+	settings_end(0);
+}
+
 static void test_stored_dv_not_parked(void)
 {
 #if CONFIG_DSTAR || CONFIG_YSF
@@ -13296,6 +13320,7 @@ int main(void)
 	test_ysf_wx_dual();
 #endif
 	test_dstar_treble_setting();
+	test_rx_level_setting();
 	printf("# radioCoreDvTest: %d checks, %s\n", checks, failures ? "FAILED" : "PASSED");
 	return failures != 0;
 #endif
@@ -13320,6 +13345,7 @@ int main(void)
 	test_parked_kind();
 	test_stored_dv_not_parked();
 	test_dstar_treble_setting();
+	test_rx_level_setting();
 	test_tx();
 	test_deny_flash_then_tx();
 	test_timeout();

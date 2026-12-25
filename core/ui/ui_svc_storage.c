@@ -16,6 +16,7 @@
 #include <string.h>
 #include "board.h"
 #include "ui_svc.h"
+#include "dsp/rx_agc.h"
 #include "ui_nav.h"
 #include "i18n.h"
 #include "radio/radio.h"
@@ -368,6 +369,10 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 	case UI_SET_DMR_ID:
 		return (int32_t)codeplug_dmr_id();
 #endif
+	case UI_SET_RX_LEVEL: {
+		uint8_t c = (SETTINGS_FIELD(sound_flags) & SETTINGS_RX_LEVEL_MASK) >> SETTINGS_RX_LEVEL_SHIFT;
+		return c < RX_AGC_TARGETS ? c : 0;
+	}
 	case UI_SET_NOISE_REDUCTION:
 		return (SETTINGS_FIELD(accent) & SETTINGS_AUDIO_NO_NOISE_REDUCTION) == 0;
 	case UI_SET_MIC_AGC:
@@ -687,6 +692,13 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 	case UI_SET_DMR_ID:
 		return dmr_id_post((uint32_t)value);
 #endif
+	case UI_SET_RX_LEVEL:		// ui_svc_apply hands it to the voice paths
+		if (value < 0 || value >= (int32_t)RX_AGC_TARGETS)
+			return false;
+		st = settings_begin();
+		st->sound_flags = (uint8_t)((st->sound_flags & ~SETTINGS_RX_LEVEL_MASK) | (uint32_t)value << SETTINGS_RX_LEVEL_SHIFT);
+		settings_end(hal_millis());
+		return true;
 	case UI_SET_NOISE_REDUCTION:	// ui_svc_apply hands them to the vocoder
 	case UI_SET_MIC_AGC: {
 		// The stored bit is set for "on" with AGC, for "off" with noise reduction (0 = the defaults)

@@ -6,6 +6,7 @@
 // latches, privacy with the stored key, scan, key beeps and the radio's settings (docs/spec/radio-features.md).
 // These are the strong definitions; ui_svc_stub.c keeps the weak ones for what other packages still have to provide.
 #include "ui_svc.h"
+#include "dsp/rx_agc.h"
 #include "radio/radio_callsign.h"
 #include "board.h"
 #include "radio/radio.h"
@@ -493,6 +494,9 @@ void ui_svc_apply(uint8_t id, int32_t value)
 		return;
 #endif
 #if CONFIG_DMR
+	case UI_SET_RX_LEVEL:
+		rx_agc_configure((uint8_t)value);
+		return;
 	case UI_SET_MIC_AGC:
 	case UI_SET_NOISE_REDUCTION: {	// tone frames stay on (no setting)
 		bool nr = (id == UI_SET_NOISE_REDUCTION ? value : ui_svc_setting_get(UI_SET_NOISE_REDUCTION)) != 0;

@@ -6,6 +6,7 @@
 #include "config.h"
 #include "radio/sigtone.h"
 #include "dsp/miclimit.h"
+#include "dsp/rx_agc.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -167,9 +168,11 @@ uint8_t ambeVoiceCapture(const ambe_cap_entry_t **entries, uint8_t *want)
 #define cap_put(frame) ((void)0)
 #endif
 
+static volatile uint32_t rx_src;		// the caller, for the voice leveling (0: not known); set before rx_seq
+
 static void sink_begin(const dmr_caller_t *caller, void *ctx)
 {
-	(void)caller;
+	rx_src = caller != NULL ? caller->src : 0;
 	(void)ctx;
 	rx_place = 0;
 	rx_have_prev = false;
@@ -340,6 +343,7 @@ static void conceal(int16_t *spk)
 	if (have_last && cb_bad_run < AMBE_VOICE_REPEAT && voc_ok()) {
 		stats.rx_concealed++;
 		decode(last_bits, spk);
+		rx_level(spk, false);
 	} else {
 		stats.rx_silence++;
 		memset(spk, 0, AUDIO_BLOCK_SAMPLES * sizeof(int16_t));
@@ -363,6 +367,7 @@ static void rx_block(int16_t *spk)
 		cb_call_frames = 0;
 		have_last = false;
 		stats.rx_peak = 0;
+		rx_level_start(RX_AGC_AMBE, rx_src);
 		if (voc_ok()) {
 			if (cb_tx_on) {
 				cb_dec_fresh = true;	// not now: it would reset the encoder too (decode())
@@ -428,6 +433,7 @@ static void rx_block(int16_t *spk)
 					stats.rx_peak = a;
 				}
 			}
+			rx_level(spk, true);
 		} else {
 			memset(spk, 0, AUDIO_BLOCK_SAMPLES * sizeof(int16_t));
 		}

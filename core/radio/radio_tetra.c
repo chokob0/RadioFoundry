@@ -21,6 +21,7 @@
 #include "settings/settings.h"
 #include "storage/storage.h"
 #include "codeplug/codeplug_records.h"
+#include "dsp/rx_agc.h"
 
 #define RING		4096u	// samples, a power of two: 128 ms at 32 kHz; a call and a redraw together take their time
 #define BLOCK		128u	// samples a turn
@@ -282,6 +283,7 @@ static void next_block(void)
 		waited = 0;
 	} else if (++waited > PRIME_BLOCKS) {
 		primed = true;
+		rx_level_start(RX_AGC_TETRA, 0);
 		st.voice_cut += st.voice_dry && hal_millis() - dry_ms < CUT_MS;
 	}
 	if (primed && n < AUDIO_BLOCK_SAMPLES) {
@@ -293,6 +295,7 @@ static void next_block(void)
 		for (unsigned i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
 			blk[i] = m->pcm[(t + i) % PCM_RING];
 		pcm_tail = t + AUDIO_BLOCK_SAMPLES;
+		rx_level(blk, true);
 		on = true;
 	} else {
 		memset(blk, 0, sizeof blk);

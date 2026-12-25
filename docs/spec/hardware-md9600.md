@@ -800,6 +800,9 @@ last (unidentified synthesizer, needs its power-on quirk).
 
 ### 16.1 V4A / V5 as the aftermarket firmware drives it
 
+M17Forge: `make BOARD=md9600 CONFIG_MD9600_V5_TEST=y` builds rows 28 and 30 in (both C5 on, IF routes left as in
+receive, V4A / V5 only). Off by default.
+
 The open V4A / V5 reports are DMR transmit dropping out (#750) and only low power (#1535), and every radio
 RadioFoundry's RF timing was measured on is V1-V3 (19.8). The aftermarket firmware's V5 build
 (release R20260131, source read outside this repository; facts only, no code) is reported to transmit DMR without
@@ -817,7 +820,7 @@ what RadioFoundry does today. None of it is measured here; each line is a candid
 | Every later burst | at the RF TX interrupt itself: the band's T5 and RF_APC_SW on together, DAC2 left at the drive (no ramp, no floor). At the timeslot interrupt, once the burst has been on for at least 20 ms: RF_APC_SW off, both T5 off. The synthesizer stays on the carrier the key-up rule (`keyup_cfg`, `PA_KEYUP_FIXED`): T5 at `pa_us` before the first symbol (UHF 800 us, VHF 1236 us) and the loop 500 us before that, from the band's floor drive. The RF TX interrupt comes 2550 us before the first symbol, so T5 goes on about 1.75 ms (UHF) or 1.3 ms (VHF) later than in the aftermarket firmware. Timed ramp down at the last symbol's end |
 | HR_C6000 RF_TX_INTER (page 4, 0x12) | 0x0C from the page 4 burst at init (4.4), never changed | the same, 15 steps only while an SFR runs |
 | Return to receive | RF_APC_SW off, both T5 off, both R5 on, the receive tune above (with its reset), the IF lines, then the HR_C6000 reference tune offset written again: without it the receiver sits noticeably off frequency after a transmission | 19.8 receive column, no reset word |
-| PA drive per level | DAC2 straight from the factory rows on every revision: 5 W = row 0, 10 W = row 1, 25 W = row 2, 40 W = row 3, each interpolated between calibration points. The levels under 5 W are a fixed fraction of the row 0 drive (UHF about 0.41 to 0.64, VHF about 0.82 to 0.90). No floor, no check of the rows' shape | fixed drives under 25 W and a row shape measured on one V1-V3 radio (5.6); a level whose rows don't fit that shape is refused (#741) |
+| PA drive per level | DAC2 straight from the factory rows on every revision: 5 W = row 0, 10 W = row 1, 25 W = row 2, 40 W = row 3, each interpolated between calibration points. The levels under 5 W are a fixed fraction of the row 0 drive (UHF about 0.41 to 0.64, VHF about 0.82 to 0.90). No floor, no check of the rows' shape | since 5.6 (RadioFoundry #1453) the levels from 10 W up are the factory rows too, each refused unless it drives harder than the row below; the lower ones are parts of row 0 |
 | RSSI | -155 dBm + raw / 1.95 on both bands | the same (5.7) |
 
 What it suggests, still unverified on a radio:
@@ -830,9 +833,8 @@ What it suggests, still unverified on a radio:
   build: RADIO op 37 (`rfoundry_debug.py radio pa-keyup`) sets `pa_us` in RAM, up to the board's limit
   (`pa_keyup.limits`). The IF route lines are the second suspect: the working firmware leaves one high on air,
   RadioFoundry drops both.
-- **#1535 (V4A only low power).** The aftermarket firmware takes every level from the radio's own factory rows and
-  checks nothing. RadioFoundry's levels from 25 W up depend on the rows fitting a shape measured on a V1-V3 radio. A
-  V4A / V5 board whose rows differ would get its higher levels refused, which matches "only low power".
+- **#1535 (V4A only low power).** The likely cause, fixed drives and a row shape measured on one V1-V3 radio, is gone
+  with the rows-based levels of 5.6. Not confirmed on a V4A radio (row 31).
 - The 12 ms transmit settle (from V26.45) is not what the aftermarket firmware needs: it keys the PA straight after
   the words on the first burst. Shortening it is not a fix by itself, only a hint that the lock is fast and that the
   trouble sits in the burst key-up or the lines around it.

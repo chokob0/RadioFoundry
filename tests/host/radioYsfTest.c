@@ -63,6 +63,9 @@ static const dmr_voice_source_t source = { .begin = t_begin, .next = t_next, .en
 const dmr_voice_source_t *ambeVoiceSource(void) { return &source; }
 const uint8_t dmr_ambe_silence[9] = { 1 };
 
+static uint32_t now_ms = 1000;
+uint32_t hal_millis(void) { return now_ms; }
+
 // ── The engine: its hooks, called by the tests as the provider's task calls them ──
 static ysf_engine_hooks_t hk;
 static ysf_engine_cfg_t got;
@@ -81,7 +84,7 @@ bool ysf_engine_begin(ysf_engine_t *e, const hal_air_t *a, const ysf_engine_cfg_
 }
 void ysf_engine_end(ysf_engine_t *e) { (void)e; }
 void ysf_engine_retuned(ysf_engine_t *e) { (void)e; }
-bool ysf_engine_tx_prepare(ysf_engine_t *e) { (void)e; tx_state = AIR_TX_PRIMING; return true; }
+bool ysf_engine_tx_prepare(ysf_engine_t *e) { got = e->cfg; tx_state = AIR_TX_PRIMING; return true; }
 bool ysf_engine_tx_prepare_data(ysf_engine_t *e, const uint8_t d[20]) { (void)e; (void)d; return true; }
 bool ysf_engine_tx_go(ysf_engine_t *e) { (void)e; tx_state = AIR_TX_ON; return true; }
 void ysf_engine_tx_stop(ysf_engine_t *e) { (void)e; tx_state = AIR_TX_DONE; }
@@ -269,6 +272,14 @@ static void testTransmit(void)
 	CHECK(n == 3, "a frame each block: %u", n);
 	radio_ysf_air.tx_stop();
 	CHECK(!hk.tx_vw(f, NULL), "none after PTT");
+	radio_ysf_air.tx_clear();
+	CHECK(got.vw_lead == YSF_LEAD_HEADERS, "the first over has the lead for a hotspot that scans");
+	now_ms += 4000;
+	CHECK(radio_ysf_air.tx_prepare() && got.vw_lead == 0, "an answer goes out at once: the hotspot holds YSF");
+	tick();
+	radio_ysf_air.tx_clear();
+	now_ms += 6000;
+	CHECK(radio_ysf_air.tx_prepare() && got.vw_lead == YSF_LEAD_HEADERS, "after a pause, the lead again");
 	radio_ysf_air.tx_clear();
 	radio_ysf_end();
 	CHECK(stream == NULL && clashes == 0, "one stream at a time (%d)", clashes);

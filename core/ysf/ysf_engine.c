@@ -252,6 +252,19 @@ static void end_call(ysf_engine_t *e)
 	e->played = false;
 }
 
+// The header of the call in hand once more, before any other frame of it: a sender's lead (cfg.vw_lead), not a new call
+static bool header_again(const ysf_engine_t *e, const ysf_rx_frame_t *f)
+{
+	char src[YSF_CALLSIGN_LEN + 1];
+
+	if (e->call.fich.fi != YSF_FI_HEADER)
+		return false;
+	if (!f->dch_len || !e->call.src[0])
+		return true;
+	copy_call(src, f->dch + 10, 10);
+	return !strcmp(src, e->call.src);
+}
+
 static void on_frame(const ysf_rx_frame_t *f, void *ctx)
 {
 	ysf_engine_t *e = ctx;
@@ -288,6 +301,12 @@ static void on_frame(const ysf_rx_frame_t *f, void *ctx)
 		end_call(e);
 	switch (f->fich.fi) {
 	case YSF_FI_HEADER:
+		if (e->view.rx_active && header_again(e, f)) {
+			e->call.frames++;
+			merge_dch(e, f);
+			rx_fields(e, false);
+			break;
+		}
 		if (e->view.rx_active)
 			end_call(e);
 		start_call(e, f, false);
@@ -387,6 +406,11 @@ static void top_up(ysf_engine_t *e)
 
 	if (e->tx_burst || !next)
 		return;
+	// Voice made during the lead headers is late already: dropped, so the over starts with what is said after them
+	while (e->lead_headers) {
+		if (!next(e->buf.tx.sq[0], e->ctx))
+			return;
+	}
 	while (e->sq_n < 10) {
 		uint8_t *dst = e->buf.tx.sq[(e->sq_head + e->sq_n) % 10];
 
@@ -460,11 +484,9 @@ static void pack_dibits(const uint8_t *frame, uint8_t *packed)
 // forced and the rest of the ring is dropped. A normal over drains in at most
 // 3 frames, so the bound never fires there.
 // A data burst (WIRES-X) is a header, two data frames and a terminator: 400 ms.
-// A simplex hotspot with several modes on scans them while idle and holds YSF
-// only once it catches a sync in its YSF turn, so a lone header is mostly
-// missed (on the air, 1 in 5). Voice gets by with a late entry; data has none.
-// The header goes out this many times (1 s) to give the scan its turn.
-#define YSF_DATA_LEAD_HEADERS	10u
+// Its header is repeated (YSF_LEAD_HEADERS): V/D voice gets by with a late
+// entry, data has none, and neither has VW, whose voice frames carry no
+// callsign (cfg.vw_lead).
 #define YSF_TX_STOP_MAX_FRAMES	10u	// communication frames built after the key, at most
 static bool build_next(ysf_engine_t *e)
 {
@@ -473,6 +495,8 @@ static bool build_next(ysf_engine_t *e)
 	unsigned last_cc = total - 2;
 	unsigned seq;
 
+	if (e->tx_stop && !e->tx_burst)
+		e->lead_headers = 0;	// let go during the lead: nothing to say
 	if (e->frame_no == 0 || e->lead_headers)
 		seq = 0;	// header
 	else if (!e->tx_burst && e->tx_stop && !e->tx_ended &&
@@ -613,7 +637,7 @@ static bool tx_prepare(ysf_engine_t *e, const uint8_t *data, const uint8_t *stat
 		e->sq_head = 0;
 		e->sq_n = 0;
 		e->tx_burst = data;
-		e->lead_headers = data ? YSF_DATA_LEAD_HEADERS : 0;
+		e->lead_headers = data ? YSF_LEAD_HEADERS : e->cfg.dt == YSF_DT_VOICE_FR ? e->cfg.vw_lead : 0;
 		refresh_txcfg(e);
 		e->txcfg.station = station;
 		e->txcfg.vw_subheader = !data && e->cfg.dt == YSF_DT_VOICE_FR;

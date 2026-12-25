@@ -552,7 +552,8 @@ YSF (System Fusion) voice on radios with `CONFIG_YSF` ([Radio reference](23-radi
   was lost on the air, the rooms that came are shown and the count line says so. In dual watch the commands go out
   on the selected channel, and the watch stays there while the WIRES-X page is open.
 - **Receive**: DN, V/D-1 and VW calls play and show the caller, whatever the channel's data type. A VW call joined
-  halfway shows its caller only when it ends. A firmware without P25 (the hamdv images) shows VW calls but doesn't play
+  halfway shows its caller only when it ends. When you send VW after a pause of 5 seconds or more, **wait a second after
+  pressing PTT before you speak**: the radio uses it to wake a hotspot that is scanning modes. A firmware without P25 (the hamdv images) shows VW calls but doesn't play
   them, and sends DN on a VW channel.
 
 ### Leaving the VFO

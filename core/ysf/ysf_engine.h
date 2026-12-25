@@ -63,6 +63,7 @@ typedef struct {
 	char rem4[YSF_CALLSIGN_LEN];
 	const uint8_t *silence;	// a 9-byte AMBE silence frame (the DMR one)
 	const uint8_t *silence_vw; // 11-byte packed IMBE silence for VW
+	uint8_t vw_lead;	// headers before a VW over (0: the one), YSF_LEAD_HEADERS for a hotspot that may be scanning
 } ysf_engine_cfg_t;
 
 typedef struct {
@@ -141,6 +142,10 @@ typedef struct {
 	uint8_t lead_headers;	// headers still to send before the first communication frame
 	ysf_engine_view_t view;
 } ysf_engine_t;
+
+// A simplex hotspot with several modes on scans them while idle and holds YSF only once it catches a sync in its YSF
+// turn, so a lone header is mostly missed (on the air, 1 in 5). Sent this many times (1 s) it gives the scan its turn
+#define YSF_LEAD_HEADERS	10u
 
 // The mode for a deviation
 const air_mode_t *ysf_engine_mode(bool narrow);

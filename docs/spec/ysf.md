@@ -139,7 +139,8 @@ FR channel sends DN. A VW call entered late shows its caller only at the termina
 callsign. VW was tried on the air
 between a radio at 50 mW and an MMDVM hotspot: sent at 0.2 % BER, and its echo received with no frame lost. A hotspot
 that scans several modes while idle drops a VW call whose header it misses (seen once): MMDVMHost enters a DN call late
-by its callsigns, which VW frames do not carry.
+by its callsigns, which VW frames do not carry. So a VW over that comes 5 s or more after the last YSF heard or sent
+on the channel repeats its header for 1 s (`YSF_LEAD_HEADERS`, as WIRES-X does); what is said during it is dropped.
 
 ## 5. The engine
 

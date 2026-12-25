@@ -9,6 +9,7 @@
 #include <stddef.h>
 #include <string.h>
 #include "board.h"
+#include "hal_time.h"
 #include "radio/radio_ysf.h"
 #include "radio/radio_callsign.h"
 #include "radio/radio_bands.h"
@@ -141,6 +142,17 @@ static void params(const channel_t *ch, uint16_t number, ysf_engine_cfg_t *c)
 #if RADIO_YSF_VW
 static volatile uint8_t path, path_want;
 
+// When YSF was last heard or sent on this channel (radio task). A hotspot stays on YSF for some seconds after (10 by
+// default); a VW over later than VW_HELD_MS goes out with the lead that catches one scanning its modes
+#define VW_HELD_MS	5000u
+static uint32_t held_ms;
+static bool held;
+
+static void vw_lead(void)
+{
+	eng->cfg.vw_lead = held && hal_millis() - held_ms < VW_HELD_MS ? 0 : YSF_LEAD_HEADERS;
+}
+
 // Radio task
 static void path_set(uint8_t to)
 {
@@ -161,6 +173,7 @@ static void path_set(uint8_t to)
 
 static void path_begin(uint8_t dt)
 {
+	held = false;
 	p25VoiceBegin(&mem->vw);	// its stream starts with the first call or PTT
 	path = path_want = dt == YSF_DT_VOICE_FR ? VOICE_VW : VOICE_AMBE;
 	if (path == VOICE_AMBE)
@@ -177,8 +190,14 @@ static void path_end(void)
 // Every tick: the path the call in hand asked for, not under a transmission (that has its own)
 static void path_tick(void)
 {
-	if (ysf_engine_tx_state(eng) == AIR_TX_IDLE)
+	bool sending = ysf_engine_tx_state(eng) != AIR_TX_IDLE;
+
+	if (!sending)
 		path_set(path_want);
+	if (sending || eng->view.rx_active) {
+		held = true;
+		held_ms = hal_millis();
+	}
 	if (path == VOICE_VW)
 		p25VoicePoll();
 }
@@ -613,6 +632,9 @@ static bool ysf_tx_prepare(void)
 		src_ok = callsigns(&id, &eng->cfg);
 		if (!src_ok)
 			return false;
+#if RADIO_YSF_VW
+		vw_lead();
+#endif
 	}
 	air_session_tx_preamble(&eng->session, 0x77, 200);	// ysf.md: the receiver's lead before the header
 	if (!ysf_engine_tx_prepare(eng))

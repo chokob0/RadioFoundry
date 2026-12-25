@@ -874,6 +874,65 @@ static int capture_call(const char *mode, const char *output)
 		r[0].enc_made != r[0].enc_taken;
 }
 
+// The lead: the header repeated for a hotspot that scans, the voice made meanwhile dropped, the over whole after it;
+// PTT let go during the lead ends it there
+static void testVWLead(void)
+{
+	ysf_engine_cfg_t cfg = base_cfg(YSF_DT_VOICE_FR, false);
+	ysf_engine_hooks_t vw = hooks;
+
+	vw.rx_vw = vw_play;
+	vw.tx_vw = vw_encode;
+	cfg.silence_vw = vw_silence;
+	cfg.vw_lead = YSF_LEAD_HEADERS;
+	for (unsigned stop = 10; stop <= 80; stop += 70) {	// 300 ms, 2.4 s
+		uint16_t n;
+
+		vw_made = vw_taken = vw_heard = 0;
+		begin(0, &cfg, &vw);
+		begin(1, &cfg, &vw);
+		uint16_t starts = r[1].starts, ends = r[1].ends;
+		CHECK(ysf_engine_tx_prepare(&r[0].e), "VW lead primes");
+		prov[0].keyed = true;
+		CHECK(ysf_engine_tx_go(&r[0].e), "VW lead keys");
+		for (n = 0; n < 115; n++) {
+			if (n < stop)
+				vw_made += (uint16_t)(1 + (n & 1));
+			if (n == stop)
+				ysf_engine_tx_stop(&r[0].e);
+			steps(1);
+			if (ysf_engine_tx_state(&r[0].e) == AIR_TX_DONE)
+				break;
+		}
+		CHECK(n < stop + 25 && prov[0].underruns == 0 && r[1].starts == starts + 1 && r[1].ends == ends + 1,
+		      "VW lead: one call, ended in time (%u after %u, %u underruns, %u starts)", n, stop,
+		      (unsigned)prov[0].underruns, (unsigned)(r[1].starts - starts));
+		if (stop == 10) {
+			CHECK(vw_heard == 0 && r[1].e.view.rx_frames < 10, "let go in the lead: headers and an end alone");
+		} else {
+			unsigned voice = 0, first = 0;
+			uint8_t want[FEC_IMBE88_BYTES];
+
+			for (unsigned i = 0; i < vw_heard; i++) {
+				if (!memcmp(vw_rx[i], vw_silence, sizeof vw_silence))
+					continue;
+				for (; !voice && first < vw_made; first++) {
+					vw_params((uint16_t)first, want);
+					if (!memcmp(vw_rx[i], want, sizeof want))
+						break;
+				}
+				vw_params((uint16_t)(first + voice++), want);
+				CHECK(!memcmp(vw_rx[i], want, sizeof want), "VW lead: in order at %u", i);
+			}
+			CHECK(first >= 30 && first <= 60 && first + voice == vw_made,
+			      "VW lead: %u blocks dropped, then all of the rest (%u of %u)", first, voice, vw_made);
+			printf("  VW lead: %u of %u blocks dropped before the voice\n", first, vw_made);
+		}
+		ysf_engine_end(&r[0].e);
+		ysf_engine_end(&r[1].e);
+	}
+}
+
 int main(int argc, char **argv)
 {
 	if (argc == 4 && !strcmp(argv[1], "--capture"))
@@ -892,6 +951,7 @@ int main(int argc, char **argv)
 	testBadData(YSF_DT_VD_MODE2);
 	testVW(false);
 	testVW(true);
+	testVWLead();
 	testWiresX();
 	printf("ysfEngineTest: %d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;

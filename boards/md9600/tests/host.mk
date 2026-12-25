@@ -25,7 +25,11 @@ md9600RfTestV5: $(MD9600_RF) $(MD9600_RF_H)
 MD9600_SEQ := $(MD9600_T)/md9600RfSeqTest.c $(MD9600)/rfseq_md9600.c $(MD9600)/cal_md9600.c $(MD9600)/rfcal_md9600.c \
 	$(MD9600)/hwopt_md9600.c $(ROOT)/drivers/cal/calblock/calblock.c $(filter-out $(MD9600_T)/md9600RfTest.c,$(MD9600_RF))
 MD9600_SEQ_H := $(MD9600_RF_H) $(MD9600)/rfseq_md9600.h $(MD9600)/md9600.h $(CORE)/radio/pa_level.h
-TESTS   += md9600RfSeqTest md9600RfSeqTestNoTx md9600RfSeqTestV5
+TESTS   += md9600RfSeqTest md9600RfSeqTestNoTx md9600RfSeqTestV5 md9600RfSeqTestV5Exp
+
+# M17Forge: the V4A / V5 test option (config.mk CONFIG_MD9600_V5_TEST)
+md9600RfSeqTestV5Exp: $(MD9600_SEQ) $(MD9600_SEQ_H)
+	$(CC) $(CFLAGS) -I$(MD9600) -I$(ROOT)/hal -Wshadow -DCONFIG_MD9600_V5=1 -DCONFIG_MD9600_TX=1 -DCONFIG_MD9600_V5_TEST=1 -o $@ $(MD9600_SEQ)
 
 md9600RfSeqTest: $(MD9600_SEQ) $(MD9600_SEQ_H)
 	$(CC) $(CFLAGS) -I$(MD9600) -I$(ROOT)/hal -Wshadow $(MD9600_ALL) -DCONFIG_MD9600_TX=1 -o $@ $(MD9600_SEQ)
@@ -59,7 +63,7 @@ md9600StoreTest: $(MD9600_T)/md9600StoreTest.c spiNorTest.c $(ROOT)/drivers/flas
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -I$(MD9600) -Wshadow $(MD9600_ALL) -o $@ $(MD9600_T)/md9600StoreTest.c \
 		$(ROOT)/drivers/flash/spi_nor/spi_nor.c $(CORE)/storage/storage.c $(CORE)/settings/settings.c $(MD9600_STORE)
 
-run-boards:: md9600RfTest md9600RfTestV5 md9600RfSeqTest md9600RfSeqTestNoTx md9600RfSeqTestV5 md9600CalTest \
+run-boards:: md9600RfTest md9600RfTestV5 md9600RfSeqTest md9600RfSeqTestNoTx md9600RfSeqTestV5 md9600RfSeqTestV5Exp md9600CalTest \
              md9600AudioTest md9600StoreTest
 	./md9600RfTest
 	./md9600RfTestV5
@@ -67,5 +71,6 @@ run-boards:: md9600RfTest md9600RfTestV5 md9600RfSeqTest md9600RfSeqTestNoTx md9
 	./md9600RfSeqTest
 	./md9600RfSeqTestNoTx
 	./md9600RfSeqTestV5
+	./md9600RfSeqTestV5Exp
 	./md9600AudioTest
 	./md9600StoreTest

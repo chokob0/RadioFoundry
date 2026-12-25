@@ -12,6 +12,10 @@
 #include "md9600.h"
 #include "config.h"
 
+#ifndef CONFIG_MD9600_V5_TEST
+#define CONFIG_MD9600_V5_TEST	0
+#endif
+
 #ifndef CONFIG_MD9600_TX
 #define CONFIG_MD9600_TX	0
 #endif
@@ -503,14 +507,18 @@ static void check_tx(md9600_rev_t r, uint32_t rx_hz, uint32_t tx_hz, uint8_t pow
 	// PA safe, receivers off, C5 per revision, MOD2 and the TX VCO, the words, then T5, the loop, the ramp
 	CHECK(find(0, EV_LINE, MD9600_LN_APC, 0) == 0);
 	CHECK(r5 > 0 && c5 > r5 && c5o > r5 && mod > c5 && vco > mod && w0 > vco && words_follow(w0, &p));
-	CHECK(ev[c5o].v == (d->tx_other_c5_off ? 0u : 1u));
+	bool v5_test = CONFIG_MD9600_V5_TEST && !d->if_chip;	// config.mk: both C5 on, the IF routes untouched
+	CHECK(ev[c5o].v == (d->tx_other_c5_off && !v5_test ? 0u : 1u));
 	CHECK(t5 > wl && apc > t5 && find(t5, EV_DELAY, -1, MD9600_TX_SUPPLY_US) > t5);
 	if (d->pll == MD9600_PLL_LMX2571) {
 		// LMX2571: the transmit settle after the words, before the transmitter supply
 		int s = find(wl, EV_DELAY, -1, MD9600_SETTLE_LMX2571_TX_US);
 		CHECK(s == wl + 1 && s < t5 && find(0, EV_PLL, -1, 0x002000) < 0);
 	}
-	if (!d->if_chip) {
+	if (v5_test) {
+		CHECK(find(0, EV_LINE, MD9600_LN_V5_ROUTE_V, -1) < 0 && find(0, EV_LINE, MD9600_LN_V5_ROUTE_U, -1) < 0);
+		CHECK(level[MD9600_LN_V5_ROUTE_V] || level[MD9600_LN_V5_ROUTE_U]);
+	} else if (!d->if_chip) {
 		// V5: both IF routes off before the words, and off through the transmission
 		int rv = find(0, EV_LINE, MD9600_LN_V5_ROUTE_V, 0), ru = find(0, EV_LINE, MD9600_LN_V5_ROUTE_U, 0);
 		CHECK(rv > 0 && rv < w0 && ru > 0 && ru < w0);

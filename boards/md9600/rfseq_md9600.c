@@ -8,6 +8,10 @@
 #include "radio/ref_trim.h"
 #include "rf/ak2365a/ak2365a.h"
 
+#ifndef CONFIG_MD9600_V5_TEST
+#define CONFIG_MD9600_V5_TEST	0
+#endif
+
 // Per band: index md9600_band_t (VHF 0, UHF 1)
 static const uint8_t ln_t5[2] = { MD9600_LN_T5_V, MD9600_LN_T5_U };
 #if CONFIG_MD9600_TX
@@ -351,11 +355,13 @@ md9600_rf_err_t md9600_rf_tx_tune(md9600_rf_t *rf, uint32_t hz, uint8_t power, b
 	set(o, MD9600_LN_FM_SW, false);
 	o->dac(o->ctx, MD9600_DAC_TUNE_U, 0);	// the UHF front-end tune is a receive setting: at 0 in transmit
 	set(o, ln_c5[b], true);
-	set(o, ln_c5[other], !rf->desc->tx_other_c5_off);
+	// V4A / V5 test build (config.mk): the other band's C5 stays on and the IF routes stay as receive left them
+	bool v5_test = CONFIG_MD9600_V5_TEST && !rf->desc->if_chip;
+	set(o, ln_c5[other], v5_test || !rf->desc->tx_other_c5_off);
 	set(o, MD9600_LN_MOD_VHF, b == MD9600_VHF);
 	set(o, ln_vco[b], false);
 	set(o, ln_vco[other], true);
-	if (!rf->desc->if_chip) {
+	if (!rf->desc->if_chip && !v5_test) {
 		// V5: both IF routes to the HR_C6000 off while transmitting, as the original firmware does
 		set(o, MD9600_LN_V5_ROUTE_V, false);
 		set(o, MD9600_LN_V5_ROUTE_U, false);

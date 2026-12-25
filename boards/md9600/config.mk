@@ -67,6 +67,11 @@ CONFIG_LANG_ES ?= n
 # The maximal configuration leaves the other languages and their fonts (about 110 KB) out of its flash check.
 CONFIG_RX_EXT ?= n
 BOARD_NOT_WRITTEN += RX_EXT	# no receive range in its chip documents (a PLL and an IF chain, no single receiver chip)
+# M17Forge: V4A / V5 DMR transmit test (RadioFoundry #750; hardware-md9600.md 16.1, rows 28 and 30). NOT MEASURED ON ANY
+# RADIO: off in releases. make BOARD=md9600 CONFIG_MD9600_V5_TEST=y
+CONFIG_MD9600_V5_TEST ?= n
+MCU_DEFS += -DCONFIG_MD9600_V5_TEST=$(if $(filter y,$(CONFIG_MD9600_V5_TEST)),1,0)
+
 # M17Forge: M17 voice (Codec 2 in software) on by default beside the satellite passes, NOT YET TRIED ON THIS RADIO
 # (built and stack-checked only). Its room: the USB network
 # adapter and the DMR IP gateway that needs it are off (with them the RAM runs short)

@@ -136,7 +136,10 @@ channel's own data type. The half-rate and the full-rate path each have a PCM st
 other start, and voice that comes before that is dropped (the header leaves 100 ms). PTT takes the path of the
 channel's data type. Without P25 (the hamdv images) a VW call is shown but not played and a VW channel sends DN. A Data
 FR channel sends DN. A VW call entered late shows its caller only at the terminator: its voice frames carry no
-callsign. VW has not been tried on the air.
+callsign. VW was tried on the air
+between a radio at 50 mW and an MMDVM hotspot: sent at 0.2 % BER, and its echo received with no frame lost. A hotspot
+that scans several modes while idle drops a VW call whose header it misses (seen once): MMDVMHost enters a DN call late
+by its callsigns, which VW frames do not carry.
 
 ## 5. The engine
 

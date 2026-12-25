@@ -132,7 +132,7 @@ Received calls show the caller's callsign. Transmit tried on air through an MMDV
    The node's answer shows on the same page.
 
 DN, V/D-1 and VW (Voice FR) calls play. VW uses the P25 vocoder, so the hamdv images, which leave P25 out, show VW calls
-without playing them. VW has not been tried on air yet.
+without playing them. VW was tried on air both ways between an MD-UV380 and an MMDVM hotspot, not with a Yaesu radio.
 Voice transmit and WIRES-X tried on air through an MMDVM hotspot; receive not yet. Details: [docs/spec/ysf.md](docs/spec/ysf.md).
 
 ## Using TETRA (DM-32UV)

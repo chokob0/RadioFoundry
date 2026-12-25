@@ -94,7 +94,9 @@
 
 // Scan defaults and per-stop timing (docs/spec/radio-features.md 2)
 #define RADIO_SCAN_DWELL_MS	150	// listen per channel (from the retune) with nothing heard
+#ifndef RADIO_SCAN_FM_PROBE_MS	// a board whose tone detection is slower gives its own (board.mk)
 #define RADIO_SCAN_FM_PROBE_MS	350	// FM: a carrier without the RX tone yet (CTCSS detection takes 100-250 ms)
+#endif
 #define RADIO_SCAN_DMR_PROBE_MS	700	// DMR: a carrier, waiting for bursts with the channel's color code (they come
 					// within a superframe of the modem's lock)
 #define RADIO_SCAN_DMR_SYNC_MS	1500	// DMR: such bursts heard, waiting for the call to play (a late entry takes its

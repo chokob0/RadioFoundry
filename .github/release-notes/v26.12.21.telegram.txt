@@ -1,0 +1,6 @@
+YSF VW: las llamadas ya se oyen y se puede transmitir (canal YSF, Tipo de datos VW)
+Al transmitir en VW, esperar 1 segundo tras pulsar PTT antes de hablar
+VW probado con un hotspot MMDVM, no con un Yaesu: se agradecen informes
+P25 fase 2: menos carga y arreglo de reinicios en llamada (sin probar en radio)
+DMR: ID y grupo antes que el alias, y menos emergencias falsas (sin probar en radio)
+Editor web: Añadir une otro codeplug al que está abierto

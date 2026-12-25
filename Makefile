@@ -521,8 +521,9 @@ endif
 # unrolling and scheduling pay for their flash. LTO keeps each function's level
 OPT_HOT ?= -O2
 HOT_SRC := core/dmr/fec/dmrFec.c core/dmr/fec/dmrSoftBptc.c
-# M17's softmodem shares the CPU with Codec2: there it is worth the flash -O2 costs (about 1.3 KB)
-HOT_SRC += $(if $(filter y,$(CONFIG_M17) $(CONFIG_DSTAR)),core/air/air_softmodem.c)
+# The softmodem shares the CPU with Codec2 (M17) and with P25 Phase 2's framer and vocoder (RadioFoundry #2177): there
+# it is worth the flash -O2 costs (about 1.3 KB)
+HOT_SRC += $(if $(filter y,$(CONFIG_M17) $(CONFIG_DSTAR) $(CONFIG_P25_PHASE2)),core/air/air_softmodem.c)
 # TETRA's run on every sample, bit or speech frame beside the rest of the radio
 HOT_SRC += $(if $(filter y,$(CONFIG_TETRA)),$(addprefix core/tetra/tetra_,fm.c burst.c code.c dl.c speech.c acelp.c))
 $(filter $(HOT_SRC:%.c=$(BUILD)/%.o),$(APP_OBJ)): CFLAGS_APP += $(OPT_HOT)

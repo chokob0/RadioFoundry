@@ -1,0 +1,6 @@
+Modo AUTO en el VFO: busca solo el modo digital de lo que se oye (probado en aire con YSF)
+La radio como hotspot MMDVM ya admite YSF: activar System Fusion y desactivar DMR en el host
+Hotspot YSF probado con un programa de pruebas, aún no con MMDVMHost ni Pi-Star
+Nivelar voz RX (Ajustes > Sonido, apagado): iguala el volumen de cada estación. Nadie lo ha oído aún en radio
+Historial de llamadas en la pantalla principal (Ajustes > Pantalla, apagado), sin probar en radio
+Se agradecen informes, sobre todo de cómo suena el nivelado

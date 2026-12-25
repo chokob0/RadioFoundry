@@ -180,7 +180,14 @@ static void draw_status(const ui_position_t *p, int y)
 	if (grid) {
 		char loc[7];
 		locator(loc, p->lat_e7, p->lon_e7);
-		gfx_text(big, gfx_width() - gfx_text_width(big, loc) - 2, y, loc, ui_col.fg);
+		// beside the state's word, which some languages make long: in a smaller font where the two would meet
+		const font_t *f = big;
+		int room = gfx_width() - 2 - gfx_text_width(big, fix_word(p)) - big->w / 2;
+		if (gfx_text_width(f, loc) > room)
+			f = ui_layout.medium;
+		if (gfx_text_width(f, loc) > room)
+			f = ui_layout.small;
+		gfx_text(f, gfx_width() - gfx_text_width(f, loc) - 2, y + big->h - f->h, loc, ui_col.fg);
 	}
 	y += big->h + 1;
 	sb_init(&b, buf, sizeof buf);

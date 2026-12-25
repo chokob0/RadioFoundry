@@ -1205,10 +1205,13 @@ function releaseView() {
 	// leaves out, the full image first
 	const variantOf = (r) => S.data.variants.find((v) => v.id === (r.variant || "full")) || null;
 	const leftOut = (r) => (variantOf(r)?.off || []).map((o) => S.data.features.find((f) => f.name === o.name)?.title || o.name);
-	rels.sort((a, b) => (a.variant === "full" ? 0 : 1) - (b.variant === "full" ? 0 : 1));
-	// the newest release that matches what the radio said it is (5 W or 10 W, its profile), else the newest
+	const optionRank = (r) => buildOptions().reduce((n, o) => n * o.values.length + o.values.findIndex((v) => v.id === releaseOptions(r)[o.name]), 0);
+	rels.sort((a, b) => (a.variant === "full" ? 0 : 1) - (b.variant === "full" ? 0 : 1) || optionRank(a) - optionRank(b));
+	// the newest release that matches what the radio said it is (5 W or 10 W, its profile), else the newest. Not told
+	// which hardware it is, nothing is picked: the wrong image drives the wrong pins and no check catches it
 	const sameVariant = (r) => (r.variant || "full") === (S.current?.preset || "full");
-	if (!S.release || !rels.includes(S.release)) S.release = rels.find((r) => same(r) && sameVariant(r)) || rels.find(same) || rels[0] || null;
+	if (!S.release || !rels.includes(S.release)) S.release = !optionsChosen() ? null
+		: rels.find((r) => same(r) && sameVariant(r)) || rels.find(same) || rels[0] || null;
 	const draw = () => {
 		if (S.firmware && S.firmware.release !== S.release) S.firmware = null;
 		const cards = rels.map((r) => h("button", { class: "choice", type: "button", role: "radio",
@@ -1223,6 +1226,7 @@ function releaseView() {
 		wrap.replaceChildren(panel(t("flash.release.title"),
 			rels.length ? h("p", {}, t("flash.release.intro")) : notice(t("flash.build.no_image"), "bad"),
 			help.length ? h("p", { class: "small muted" }, help.join(" ")) : null,
+			rels.length && !S.release ? notice(t("flash.release.pick"), "warn") : null,
 			h("div", { class: "choice-grid", role: "radiogroup" }, cards),
 			S.loading ? h("p", { class: "muted", role: "status" }, spinner(), t("flash.release.loading"))
 				: S.firmware ? notice(t("flash.build.image_ready", { what: S.firmware.source }), "ok")

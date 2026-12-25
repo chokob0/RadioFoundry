@@ -177,6 +177,7 @@ static struct {
 	uint8_t tx_ta[DMR_TA_LC_MAX + 1][DMR_LC_BYTES];	// the alias LCs, then our GPS Info
 	uint8_t tx_ta_n;	// LCs in the rotation (alias and GPS)
 	uint8_t tx_gps_at;	// tx_ta index of the GPS Info, 0xFF none
+	bool emg_wait;		// the call's emergency option came in one embedded LC only (emg_confirm)
 	uint32_t tx_sf;		// superframes started in this transmission (never saturates: tx_superframe_lc)
 #if CONFIG_DMR_AES
 	bool tx_pi;		// a PI header still to send (tx_crypt_alg)
@@ -627,6 +628,18 @@ static bool rx_resuming(const uint8_t lc[DMR_LC_BYTES], const dmr_burst_t *b, ui
 		memcmp(lc, s.term_lc, DMR_LC_BYTES) != 0);
 }
 
+// The emergency option from an embedded LC counts once a second embedded LC agrees, one superframe later: its 5-bit
+// checksum lets a corrupted LC through now and then (RadioFoundry issue 1652), and a false emergency alert is loud
+static void emg_confirm(void)
+{
+	if (!s.emg_wait)
+		return;
+	s.emg_wait = false;
+	s.view.caller.emergency = true;
+	stats.rx_emergency_calls++;
+	s.dirty = true;
+}
+
 // A voice LC (header, or embedded) for our slot: a new call, or a new talker on the call being heard
 static void rx_lc(const uint8_t lc[DMR_LC_BYTES], const dmr_burst_t *b, bool late, uint32_t now)
 {
@@ -669,7 +682,9 @@ static void rx_lc(const uint8_t lc[DMR_LC_BYTES], const dmr_burst_t *b, bool lat
 	bool was_encrypted = continuing && c->encrypted;
 
 	c->encrypted = (l.svc & DMR_SVC_PRIVACY) != 0 || was_encrypted;
-	c->emergency = (l.svc & DMR_SVC_EMERGENCY) != 0;
+	// From a header (FEC and CRC), at once; from an embedded LC, once the next one agrees
+	s.emg_wait = late && (l.svc & DMR_SVC_EMERGENCY) != 0;
+	c->emergency = !late && (l.svc & DMR_SVC_EMERGENCY) != 0;
 	c->late_entry = late;
 	memcpy(c->alias, s.ta.text, sizeof(c->alias));
 	c->alias_complete = s.ta.complete;
@@ -1032,6 +1047,8 @@ static void rx_embedded(const dmr_burst_t *b, uint32_t now)
 		if (memcmp(b->lc, s.call_lc, DMR_LC_BYTES) != 0) {
 			rx_lc(b->lc, b, true, now);	// a new talker without a header (repeater)
 			s.have_index = false;
+		} else if (s.rx != RXC_NONE) {
+			emg_confirm();
 		}
 	} else if (flco >= DMR_FLCO_TA_HEADER && flco <= DMR_FLCO_TA_BLOCK3) {
 #if CONFIG_DMR_TALKER_ALIAS

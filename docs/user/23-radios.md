@@ -808,10 +808,11 @@ the keypad's levels haven't been measured on a radio.
 
 ### MD-9600 bands and power levels
 
-Both bands on every radio: VHF (136-174 MHz) and UHF (400-480 MHz). Five power levels, measured into a dummy load: UHF
-100 mW, 1 W, 5 W, 25 W and 45 W; VHF 250 mW, 1 W, 5 W, 25 W and 50 W. The top level differs by band, and the screen
-shows the level for the channel's band. The radio runs from a vehicle's 13.8 V supply, so it shows the supply voltage
-instead of a battery level and never warns about a low battery. The voltage's scale isn't checked on a radio yet.
+Both bands on every radio: VHF (136-174 MHz) and UHF (400-480 MHz). Seven power levels, named by what they put out
+mid-band on one radio: UHF 1, 2.5, 5, 10, 15, 25 and 35 W; VHF 1, 2.5, 5, 10, 20, 25 and 40 W. The screen shows the
+level for the channel's band. Channels saved with the earlier five levels move to the nearest of these at the first
+start-up. The radio runs from a vehicle's 13.8 V supply, so it shows the supply voltage instead of a battery level and
+never warns about a low battery. The voltage's scale isn't checked on a radio yet.
 
 ### MD-9600 display
 

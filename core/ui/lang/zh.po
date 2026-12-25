@@ -5355,6 +5355,11 @@ msgid "This mode: receive only"
 msgstr "此模式：仅接收"
 
 #: core/ui/ui_screens.c
+msgctxt "DENY_WHY_AUTO"
+msgid "AUTO: no mode found yet"
+msgstr "AUTO：未找到模式"
+
+#: core/ui/ui_screens.c
 msgctxt "DENY_WHY_NO_CALL_SETTINGS"
 msgid "No callsign: Settings >"
 msgstr "无呼号：设置 >"

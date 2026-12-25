@@ -96,11 +96,13 @@ bool ui_svc_vfo_sfr(uint8_t a);
 bool ui_svc_mode(uint8_t mode);			// radio_mode_t: the VFO's mode (a channel's goes through Copy to VFO)
 // ui_svc_mode's dPMR (CONFIG_DPMR): NXDN with the NXDN settings' dPMR on; RADIO_MODE_NXDN turns it off
 #define UI_MODE_DPMR	0x80u
+// ... and AUTO (CONFIG_AUTO_MODE; radio_view_t auto_mode)
+#define UI_MODE_AUTO	0x40u	// RADIO_REQ_MODE_AUTO
 // A channel mode's name as the screens show it (radio_mode_t). A name, never translated
 static inline const char *ui_mode_name(uint8_t mode)
 {
 	return mode == RADIO_MODE_DMR ? "DMR" : mode == RADIO_MODE_P25 ? "P25" : mode == RADIO_MODE_NXDN ? "NXDN" :
-	       mode == UI_MODE_DPMR ? "dPMR" :
+	       mode == UI_MODE_DPMR ? "dPMR" : CONFIG_AUTO_MODE && mode == UI_MODE_AUTO ? "AUTO" :
 	       mode == RADIO_MODE_M17 ? "M17" : CONFIG_POCSAG && mode == RADIO_MODE_POCSAG ? "POCSAG" :
 	       CONFIG_DSTAR && mode == RADIO_MODE_DSTAR ? "D-STAR" : CONFIG_YSF && mode == RADIO_MODE_YSF ? "YSF" :
 	       CONFIG_TETRA && mode == RADIO_MODE_TETRA ? "TETRA" : "FM";

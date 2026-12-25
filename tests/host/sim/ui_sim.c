@@ -2061,6 +2061,11 @@ bool ui_svc_vfo_sfr(uint8_t a)
 bool ui_svc_mode(uint8_t mode)
 {
 	retune();
+	view.auto_mode = mode == UI_MODE_AUTO ? RADIO_AUTO_SEARCH : RADIO_AUTO_OFF;
+	if (mode == UI_MODE_AUTO) {	// on some mode of its own, the VFO's kept
+		changed();
+		return true;
+	}
 	view.ch.mode = mode;
 	view.dmr.active = mode == RADIO_MODE_DMR;
 	if (view.vfo) {

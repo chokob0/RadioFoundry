@@ -305,6 +305,10 @@ spec = "docs/spec/radio-features.md"
 switch = "DUAL_WATCH"
 spec = "docs/spec/radio-features.md"
 
+[feature.auto_mode]
+switch = "AUTO_MODE"
+spec = "docs/spec/radio-features.md"
+
 [feature.beep]
 switch = "BEEP"
 spec = "docs/spec/radio-features.md"

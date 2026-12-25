@@ -173,6 +173,26 @@ so (the debug link's `dual.both`).
 `ui_svc_receivers()` is 2 on such a radio, and `ui_svc_dual_rx(pane)` reports each pane's own receiver while the
 second one has its channel: the dual watch screens then show a call on each pane at once.
 
+### 2.3 The VFO's AUTO mode (CONFIG_AUTO_MODE)
+
+`RREQ_MODE` with `RADIO_REQ_MODE_AUTO`, in the VFO only: the receiver tries DMR, YSF, D-STAR, M17, P25 and NXDN in turn on
+the VFO's frequency, those the radio runs, until one decodes what is heard. The idea is lyra XE1POC's AUTO digital
+reception; the code is not.
+
+- **Search** (`view.auto_mode` `RADIO_AUTO_SEARCH`): 700 ms on a mode with a carrier heard (the scan's measure, 2), 3 s
+  without one, since a signal under the squelch can decode. DMR hears any color code and talk group (digital monitor),
+  P25 any NAC. NXDN runs at the rate of its settings. dPMR only when those settings have it on.
+- **Found** (`RADIO_AUTO_FOUND`): a DMR call that plays or bursts in sync, or a call of the other modes. The mode stays
+  while it hears something and 10 s after (`RADIO_AUTO_KEEP_MS`). PTT then answers in that mode with the VFO's own
+  settings for it: in DMR its color code, timeslot and talk group, not the ones heard. PTT during a search is refused.
+- **Ends** with another mode picked, a channel, a scan or dual watch, the air or broadcast band, hotspot mode. A new
+  frequency starts the search again there. The VFO's stored mode doesn't change, and AUTO is off after a restart.
+
+`radioCoreDvTest` covers it with stubbed receivers. On the air (2026-12-25, one radio with the HR_C6000, a hotspot sending
+YSF DN at close range): once on YSF the mode was recognized 47 times of 47, in 0.2 to 0.4 s, and the search went on after
+10 s of silence. The other modes have not been tried on the air. FM is not part of it: FM speech is a
+carrier no mode decodes, so the search goes on over it, silent.
+
 ## 3. FM transmit extras
 
 ### 3.1 Busy channel lockout and TX inhibit

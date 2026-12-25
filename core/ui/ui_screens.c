@@ -301,6 +301,10 @@ static uint8_t rssi_bars(int16_t dbm)
 // (docs/spec/channel-modes.md) its kind's short name
 static const char *mode_word(const radio_view_t *v)
 {
+#if CONFIG_AUTO_MODE
+	if (v->auto_mode == RADIO_AUTO_SEARCH)
+		return ui_mode_name(UI_MODE_AUTO);	// found: the mode's own name
+#endif
 	if (v->ch.kind != CODEPLUG_KIND_NONE) {
 #if CONFIG_P25_AES_TX
 		if (v->ch.kind == CODEPLUG_KIND_P25 && v->p25.tx_enc) {
@@ -1500,6 +1504,9 @@ const char *ui_deny_text(const radio_view_t *v, uint8_t why, char *buf, size_t l
 	case TXDENY_BENCH: sb_str(&b, TR(DENY_WHY_AIR_BENCH, "Air bench: PTT off")); break;
 #endif
 	case TXDENY_AIR_NO_TX: sb_str(&b, TR(DENY_WHY_AIR_NO_TX, "This mode: receive only")); break;
+#if CONFIG_AUTO_MODE
+	case TXDENY_AUTO: sb_str(&b, TR(DENY_WHY_AUTO, "AUTO: no mode found yet")); break;
+#endif
 	case TXDENY_NOT_DMR: sb_str(&b, TR(SHARE_BANNER_TRY_ON_DMR, "Try again on a DMR channel")); break;
 	case TXDENY_NO_CALLSIGN:	// M17, D-STAR, YSF: where to set it
 		sb_str(&b, TR(DENY_WHY_NO_CALL_SETTINGS, "No callsign: Settings >"));
@@ -3908,6 +3915,11 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
 #if CONFIG_TETRA
 		if (s->vfo_tetra)
 			sb_str(&b, "TETRA");
+		else
+#endif
+#if CONFIG_AUTO_MODE
+		if (v->auto_mode != RADIO_AUTO_OFF)
+			sb_str(&b, ui_mode_name(UI_MODE_AUTO));
 		else
 #endif
 		sb_str(&b, mode_word(v));	// what it is, as every other tile

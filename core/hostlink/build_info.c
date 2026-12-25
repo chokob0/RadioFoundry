@@ -200,6 +200,9 @@ static const char features[] =
 #if CONFIG_SCAN
 	"SCAN,"
 #endif
+#if CONFIG_AUTO_MODE
+	"AUTO_MODE,"
+#endif
 #if CONFIG_BEEP
 	"BEEP,"
 #endif

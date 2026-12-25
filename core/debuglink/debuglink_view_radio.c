@@ -402,9 +402,9 @@ uint8_t debuglink_radio_feature_op(uint8_t op, const uint8_t *a, uint16_t len)
 		return DL_ST_UNAVAILABLE;
 #endif
 	case DL_OP_DMR_FIELDS:
-		// mode (0xFF = keep, else radio_mode_t), color code (0xFF = keep), timeslot (0 = keep): on a channel they are
+		// mode (0xFF = keep, RADIO_REQ_MODE_AUTO the VFO's AUTO, else radio_mode_t), color code (0xFF = keep), timeslot (0 = keep): on a channel they are
 		// temporary changes, in the VFO the VFO's own settings. The radio core refuses what it can't do
-		if (len < 3 || (a[0] != 0xFF && a[0] > RADIO_MODE_M17 && a[0] != RADIO_MODE_DSTAR && a[0] != RADIO_MODE_YSF) || (a[1] != 0xFF && a[1] > 15) || a[2] > 2) {
+		if (len < 3 || (a[0] != 0xFF && !(CONFIG_AUTO_MODE && a[0] == RADIO_REQ_MODE_AUTO) && a[0] > RADIO_MODE_M17 && a[0] != RADIO_MODE_DSTAR && a[0] != RADIO_MODE_YSF) || (a[1] != 0xFF && a[1] > 15) || a[2] > 2) {
 			return DL_ST_BAD_ARG;
 		}
 #if CONFIG_DMR || CONFIG_P25

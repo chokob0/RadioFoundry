@@ -1133,14 +1133,23 @@ static const flow_t flows[] = {
 	// A radio that runs P25: the mode tile goes FM, DMR, P25, FM
 	{ "S VFO mode: DMR to P25", "p25 ok 4 up ok quick 4 back", "quick 4", "toast=VFO:_P25 mode=p25 temporary=0 vfo=1",
 	  2, false },
-	{ "S VFO mode: P25 back to FM", "p25 ok 4 up ok quick 4 back quick 4 back", "quick 4",
+#if CONFIG_AUTO_MODE
+#define VFO_TO_LAST	" quick 4 back"		// AUTO comes after the last digital mode
+	{ "S VFO mode: P25 to AUTO", "p25 ok 4 up ok quick 4 back quick 4 back", "quick 4", "toast=VFO:_AUTO mode=p25", 2,
+	  false },
+	{ "S VFO mode: AUTO shows on the strip", "p25 ok 4 up ok quick 4 back quick 4 back quick 4 back", "",
+	  "screen=home shows=AUTO", 0, false },
+#else
+#define VFO_TO_LAST	""
+#endif
+	{ "S VFO mode: P25 back to FM", "p25 ok 4 up ok quick 4 back quick 4 back" VFO_TO_LAST, "quick 4",
 	  VFO_AFTER_LAST " mode=fm temporary=0", 2, false },
 	// NXDN: after DMR where the radio has no P25, after P25 where it has both; then FM
 	{ "S VFO mode: DMR to NXDN", "nxdn ok 4 up ok quick 4 back", "quick 4", "toast=VFO:_NXDN mode=nxdn temporary=0 vfo=1",
 	  2, false },
 	{ "S VFO mode: P25 to NXDN", "p25 nxdn ok 4 up ok quick 4 back quick 4 back", "quick 4", "toast=VFO:_NXDN mode=nxdn",
 	  2, false },
-	{ "S VFO mode: NXDN back to FM", "nxdn ok 4 up ok quick 4 back quick 4 back", "quick 4", VFO_AFTER_LAST " mode=fm", 2,
+	{ "S VFO mode: NXDN back to FM", "nxdn ok 4 up ok quick 4 back quick 4 back" VFO_TO_LAST, "quick 4", VFO_AFTER_LAST " mode=fm", 2,
 	  false },
 	{ "S VFO mode: P25 shows on the strip", "p25 ok 4 up ok quick 4 back quick 4 back", "", "mode=p25 screen=home shows=P25",
 	  0, false },

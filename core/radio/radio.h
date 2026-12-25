@@ -78,6 +78,7 @@ typedef enum {
 	TXDENY_AES_WAIT,	// AES: the MI reservation is not saved yet (dmrAesSeq_t)
 	TXDENY_NOT_DMR, TXDENY_DATA_ENCRYPTED,
 	TXDENY_NO_CALLSIGN,	// M17, D-STAR: no valid callsign of ours (settings m17_src, the radio name)
+	TXDENY_AUTO,		// the VFO in AUTO, no digital mode found yet
 } tx_deny_t;
 
 // Busy channel lockout (FM): CARRIER refuses PTT while anything is heard on the channel; WRONG_TONE only while a
@@ -485,6 +486,7 @@ typedef struct {
 	uint8_t leds;		// RADIO_LED_* bits: what the radio core drives its LEDs to (board.power->led)
 	bool vfo;		// tuning a frequency by hand rather than a channel
 	uint8_t vfo_index;	// which VFO: 0, or 1 the second (dual watch gives each channel its own)
+	uint8_t auto_mode;	// the VFO in AUTO (CONFIG_AUTO_MODE): RADIO_AUTO_*; ch.mode is the mode it is on now
 	uint16_t zone_index;
 	uint16_t zone_pos;	// position in the zone, 0-based
 	uint16_t zone_size;
@@ -727,6 +729,10 @@ void radio_req_tone(uint8_t which, subtone_t tone);	// which: RADIO_TONE_TX, RAD
 // channel a temporary change; in the VFO its own, kept with it (a saved P25 or NXDN VFO comes back in its default
 // mode where the build or the board doesn't run that mode). Refused while transmitting, in hotspot mode, in a listen
 // band, and for a mode the build, the board or the VFO doesn't have
+// ... or RADIO_REQ_MODE_AUTO, in the VFO: each digital mode in turn until one decodes what is heard (radio-features.md
+// 2.3). Any other mode asked for ends it
+#define RADIO_REQ_MODE_AUTO	0x40u
+enum { RADIO_AUTO_OFF, RADIO_AUTO_SEARCH, RADIO_AUTO_FOUND };
 void radio_req_mode(uint8_t mode);
 #endif
 #if CONFIG_P25

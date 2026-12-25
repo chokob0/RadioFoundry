@@ -1742,6 +1742,13 @@ static void quick_activate(int tile)
 			(view->ch.mode == RADIO_MODE_DMR || view->ch.mode == RADIO_MODE_P25) && nxdn ? RADIO_MODE_NXDN :
 			view->ch.mode == RADIO_MODE_NXDN && !dpmr_now && CONFIG_DPMR ? UI_MODE_DPMR :
 			tail;
+#if CONFIG_AUTO_MODE
+		// AUTO after the last mode, then TETRA and FM
+		if (view->auto_mode != RADIO_AUTO_OFF)
+			to = RADIO_MODE_FM;
+		else if (to == RADIO_MODE_FM && view->vfo && (p25 || nxdn || m17 || dstar || ysf))
+			to = UI_MODE_AUTO;
+#endif
 		static char msg[12];	// the toast keeps the pointer
 		sbuf_t b;
 #if CONFIG_TETRA

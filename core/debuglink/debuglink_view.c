@@ -73,7 +73,7 @@ static const char *deny_key(uint8_t d)
 					     "no_dmr", "busy", "no_repeater", "rejected", "hotspot", "no_id", "inhibit",
 					     "battery", "am", "bcast", "sfr_rpt", "hwopt", "refused", "ceased", "bench",
 					     "trunk", "air_no_tx", "aes_key", "aes_wait", "not_dmr",
-					     "data_encrypted" };
+					     "data_encrypted", "no_callsign", "auto" };
 	return d < sizeof(names) / sizeof(names[0]) ? names[d] : "?";
 }
 
@@ -101,7 +101,7 @@ static void core_section(const radio_view_t *v, dl_text_t *t)
 	}
 	dl_text(t, "mode=%s\n", mode_key(v->ch.mode));
 	dl_text(t, "am=%u\nbcast=%u\nbcast_fault=%u\nbcast_khz=%u\n", v->am, v->bcast, v->bcast_fault, (unsigned)v->bcast_khz);
-	dl_text(t, "vfo=%u\nvfo_index=%u\n", v->vfo, v->vfo_index);
+	dl_text(t, "vfo=%u\nvfo_index=%u\nauto_mode=%u\n", v->vfo, v->vfo_index, v->auto_mode);
 #if CONFIG_SATELLITE_TLE
 	radio_satellite_view_t satellite;
 	bool have_satellite = radio_get_satellite_view(&satellite);

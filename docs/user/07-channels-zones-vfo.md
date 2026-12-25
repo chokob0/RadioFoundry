@@ -556,6 +556,21 @@ YSF (System Fusion) voice on radios with `CONFIG_YSF` ([Radio reference](23-radi
   pressing PTT before you speak**: the radio uses it to wake a hotspot that is scanning modes. A firmware without P25 (the hamdv images) shows VW calls but doesn't play
   them, and sends DN on a VW channel.
 
+### AUTO: find the digital mode
+
+You hear a digital signal and don't know its mode: in the VFO, step the Mode tile (**\***, **4**) past the last mode, to
+**AUTO**. The radio tries DMR, YSF, D-STAR, M17, P25 and NXDN in turn, those it runs, and stays on the one that plays.
+
+- The top line says **AUTO** while it searches and the mode's name once found. It takes up to about 5 seconds of
+  signal, so a short call can end before its mode is found.
+- After 10 seconds of silence it searches again.
+- **PTT** answers in the mode found, with the VFO's settings for it. In DMR check the color code, slot and talk group
+  first: they are the VFO's, not the caller's. While it searches, PTT is refused.
+- FM stays silent in AUTO. NXDN is tried at the rate of the NXDN settings.
+- Step the Mode tile once more to leave it.
+
+New: tried on the air with YSF only.
+
 ### Leaving the VFO
 
 Press **OK**, **4**, then **OK** on the VFO row again ("Back to channels"). Or pick a zone or channel. A **VFO/MR** key

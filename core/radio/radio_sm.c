@@ -5263,6 +5263,117 @@ static bool scan_mixed(radio_sm_t *sm, uint8_t was, scan_act_t act, bool heard, 
 	return true;
 }
 
+#if CONFIG_AUTO_MODE
+// AUTO, the VFO's (RADIO_REQ_MODE_AUTO): each digital mode the radio runs in turn, on the VFO's frequency, until one
+// decodes what is heard; that one stays while it hears something and RADIO_AUTO_KEEP_MS after. vfo_ch keeps the VFO's own
+// mode all along, so nothing is written, and a new frequency starts from it again
+#define AUTO_CARRIER_MS		700u	// a carrier no mode's frames came from: the longest late entry (D-STAR's, DMR's) fits
+#define AUTO_QUIET_MS		3000u	// no carrier read: a signal under the squelch can still decode
+static const uint8_t auto_modes[] = { RADIO_MODE_DMR, RADIO_MODE_YSF, RADIO_MODE_DSTAR, RADIO_MODE_M17, RADIO_MODE_P25,
+				      RADIO_MODE_NXDN };
+static uint32_t auto_ms;		// on this mode since; found: last heard
+static uint32_t auto_carrier_ms;	// a carrier since, 0 none
+static uint32_t auto_hz;
+
+static bool mode_allowed(const radio_sm_t *sm, int32_t mode);
+static bool dmr_strength_heard(const radio_sm_t *sm, int16_t rssi_dbm);
+static void set_hear_all_latch(radio_sm_t *sm, bool on);
+
+static void auto_end(radio_sm_t *sm)
+{
+	if (sm->view.auto_mode == RADIO_AUTO_OFF)
+		return;
+	sm->view.auto_mode = RADIO_AUTO_OFF;
+	set_hear_all_latch(sm, false);
+	changed(sm);
+}
+
+// The next mode after the one tuned. False: the board runs no other
+static bool auto_next(radio_sm_t *sm, uint32_t now_ms)
+{
+	unsigned n = sizeof auto_modes, at = n - 1u;
+
+	for (unsigned i = 0; i < n; i++)
+		if (auto_modes[i] == sm->view.ch.mode)
+			at = i;
+	for (unsigned i = 1; i <= n; i++) {
+		uint8_t m = auto_modes[(at + i) % n];
+
+		if (!mode_allowed(sm, m))
+			continue;
+		sm->view.ch.mode = m;
+		if (m == RADIO_MODE_DMR && sm->view.ch.timeslot != 2)
+			sm->view.ch.timeslot = 1;
+		tune(sm, now_ms);
+		if (m == RADIO_MODE_DMR)
+			set_hear_all_latch(sm, true);	// any color code and talk group
+		sm->view.auto_mode = RADIO_AUTO_SEARCH;
+		auto_hz = sm->view.ch.rx_hz;
+		auto_ms = now_ms;
+		auto_carrier_ms = 0;
+		changed(sm);
+		return true;
+	}
+	return false;
+}
+
+static void auto_service(radio_sm_t *sm, const radio_status_t *st, uint32_t now_ms)
+{
+	uint8_t mode = sm->view.ch.mode;
+	bool heard;
+
+	if (sm->view.auto_mode == RADIO_AUTO_OFF)
+		return;
+	if (!sm->view.vfo || scan_on(&sm->scan) || sm->hotspot || sm->view.am || sm->view.bcast) {
+		auto_end(sm);
+		return;
+	}
+	if (sm->ptt || sm->view.state == RS_TX) {
+		auto_ms = now_ms;	// talking back: the time to stay starts when it ends
+		return;
+	}
+	if (sm->view.ch.rx_hz != auto_hz || mode == RADIO_MODE_FM) {	// the VFO tuned elsewhere: vfo_ch's own mode is back
+		if (!auto_next(sm, now_ms))
+			auto_end(sm);
+		return;
+	}
+	if (mode == RADIO_MODE_DMR) {
+		uint32_t at;
+
+		heard = sm->view.dmr.state == RDMR_RX ||
+			(dmr_call_last_activity(&at) && (int32_t)(at - auto_ms) >= SCAN_SETTLE_MS &&
+			 now_ms - at <= RADIO_SCAN_DMR_SYNC_AGE_MS);
+	} else {
+		heard = air_heard(sm) != AIR_HEARD_NONE;
+	}
+	if (heard) {
+		if (sm->view.auto_mode != RADIO_AUTO_FOUND) {
+			sm->view.auto_mode = RADIO_AUTO_FOUND;
+			changed(sm);
+		}
+		if (mode != RADIO_MODE_DMR || sm->view.dmr.state == RDMR_RX)
+			auto_ms = now_ms;
+		return;
+	}
+	if (sm->view.auto_mode == RADIO_AUTO_FOUND) {
+		if (now_ms - auto_ms < RADIO_AUTO_KEEP_MS)
+			return;
+	} else {
+		bool settled = now_ms - auto_ms >= SCAN_SETTLE_MS;
+
+		if (!settled || !(carrier_heard(sm, st->noise) || dmr_strength_heard(sm, st->rssi_dbm)))
+			auto_carrier_ms = 0;
+		else if (auto_carrier_ms == 0)
+			auto_carrier_ms = now_ms | 1u;
+		if (now_ms - auto_ms < AUTO_QUIET_MS &&
+		    (auto_carrier_ms == 0 || now_ms - auto_carrier_ms + 1u < AUTO_CARRIER_MS))
+			return;
+	}
+	if (!auto_next(sm, now_ms))
+		auto_end(sm);
+}
+#endif
+
 // Move to the next stop. False (and the scan ends) when there is none
 static bool scan_step(radio_sm_t *sm, uint32_t now_ms)
 {
@@ -7761,6 +7872,12 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
 	sm->ptt = true;
 	sm->tot_warned = false;
 	sm->view.tot_warning = false;
+#if CONFIG_AUTO_MODE
+	if (sm->view.auto_mode == RADIO_AUTO_SEARCH) {
+		deny(sm, TXDENY_AUTO);	// no mode to answer in yet
+		return;
+	}
+#endif
 	if (sm->hotspot) {
 		deny(sm, TXDENY_HOTSPOT);	// the host link transmits for the hotspot; PTT does nothing until it ends
 		return;
@@ -10100,6 +10217,18 @@ static bool mode_allowed(const radio_sm_t *sm, int32_t mode)
 
 static void mode_request(radio_sm_t *sm, const radio_req_t *req, bool busy, uint32_t now_ms)
 {
+#if CONFIG_AUTO_MODE
+	if (!busy && req->arg == (int32_t)RADIO_REQ_MODE_AUTO) {
+		if (sm->view.vfo && sm->view.auto_mode == RADIO_AUTO_OFF && !sm->view.am && !sm->view.bcast)
+			(void)auto_next(sm, now_ms);
+		return;
+	}
+	if (!busy && sm->view.auto_mode != RADIO_AUTO_OFF) {
+		auto_end(sm);
+		if (req->arg == sm->view.ch.mode && sm->view.vfo)
+			sm->vfo_ch.mode = sm->view.ch.mode;	// the mode it was on, kept
+	}
+#endif
 	if (busy || !mode_allowed(sm, req->arg)) {
 		return;
 	}
@@ -10672,6 +10801,10 @@ static bool save_allowed(const radio_sm_t *sm, uint32_t now_ms)
 		return false;
 	}
 #endif
+#if CONFIG_AUTO_MODE
+	if (sm->view.auto_mode == RADIO_AUTO_SEARCH)
+		return false;
+#endif
 #if CONFIG_VOX
 	if (sm->set.vox != RADIO_VOX_OFF) {
 		return false;	// VOX listens to the microphone; keep the radio fully awake
@@ -11022,6 +11155,18 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 		scan_talked(&sm->scan, now_ms);	// transmitting: the wait after it starts when it ends
 	}
 #endif
+#endif
+#if CONFIG_AUTO_MODE
+	if (sm->view.auto_mode != RADIO_AUTO_OFF) {
+		uint32_t tuned = auto_ms;
+		uint8_t mode = sm->view.ch.mode;
+
+		auto_service(sm, &st, now_ms);
+		if (auto_ms != tuned && sm->view.ch.mode != mode) {
+			outputs(sm);
+			return;		// retuned: this poll's readings belong to the last mode
+		}
+	}
 #endif
 #if CONFIG_VOX
 	vox_poll(sm, now_ms);

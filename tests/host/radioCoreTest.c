@@ -13307,6 +13307,70 @@ static void test_ysf_wx_dual(void)
 }
 #endif
 
+#if CONFIG_AUTO_MODE && CONFIG_YSF && CONFIG_DSTAR
+// The VFO in AUTO: a mode after another while a carrier is heard, the one that decodes kept, PTT refused before it,
+// and nothing of it in the VFO's own settings
+static void test_auto_mode(void)
+{
+	setup_codeplug();
+	start();
+	req(RREQ_VFO, 1);
+	req(RREQ_VFO_SET, 432475000);
+	CHECK(sm.view.vfo && sm.view.auto_mode == RADIO_AUTO_OFF);
+	uint8_t own = sm.vfo_ch.mode;
+	req(RREQ_MODE, RADIO_REQ_MODE_AUTO);
+	CHECK(sm.view.auto_mode == RADIO_AUTO_SEARCH);
+	uint32_t seen = 0;
+	rx_signal(10, true);
+	for (uint32_t t = 0; t < 4000; t += RADIO_POLL_MS) {
+		run(RADIO_POLL_MS);
+		seen |= 1u << sm.view.ch.mode;
+	}
+	CHECK(seen == ((1u << RADIO_MODE_DMR) | (1u << RADIO_MODE_YSF) | (1u << RADIO_MODE_DSTAR)));
+	CHECK(sm.view.auto_mode == RADIO_AUTO_SEARCH && sm.vfo_ch.mode == own);
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.state == RS_TX_DENIED && sm.view.tx_deny == TXDENY_AUTO);
+	req(RREQ_PTT, 0);
+	for (int i = 0; i < 1000 && sm.view.ch.mode != RADIO_MODE_YSF; i++)
+		run(RADIO_POLL_MS);
+	CHECK(sm.view.ch.mode == RADIO_MODE_YSF);
+	sm.view.ysf.flags = RADIO_YSF_RX;
+	run(RADIO_AUTO_KEEP_MS + 5000);		// a call longer than the time to stay
+	CHECK(sm.view.auto_mode == RADIO_AUTO_FOUND && sm.view.ch.mode == RADIO_MODE_YSF && sm.vfo_ch.mode == own);
+	sm.view.ysf.flags = 0;
+	run(RADIO_AUTO_KEEP_MS - 500);
+	CHECK(sm.view.auto_mode == RADIO_AUTO_FOUND && sm.view.ch.mode == RADIO_MODE_YSF);
+	run(1000);
+	CHECK(sm.view.auto_mode == RADIO_AUTO_SEARCH && sm.view.ch.mode != RADIO_MODE_YSF);
+	// Another frequency: the search goes on there
+	req(RREQ_VFO_SET, 433450000);
+	run(100);
+	CHECK(sm.view.ch.rx_hz == 433450000 && sm.view.auto_mode == RADIO_AUTO_SEARCH && sm.view.ch.mode != RADIO_MODE_FM);
+	// Without a carrier it goes slowly
+	rx_signal(120, true);
+	run(200);
+	unsigned moves = 0;
+	for (uint32_t t = 0; t < 12000; t += RADIO_POLL_MS) {
+		uint8_t m = sm.view.ch.mode;
+		run(RADIO_POLL_MS);
+		moves += sm.view.ch.mode != m;
+	}
+	CHECK(moves >= 3 && moves <= 4);
+	req(RREQ_MODE, RADIO_MODE_FM);
+	run(5000);
+	CHECK(sm.view.auto_mode == RADIO_AUTO_OFF && sm.view.ch.mode == RADIO_MODE_FM && sm.vfo_ch.mode == RADIO_MODE_FM);
+	// The VFO left: off, and a channel never takes it
+	req(RREQ_MODE, RADIO_REQ_MODE_AUTO);
+	CHECK(sm.view.auto_mode == RADIO_AUTO_SEARCH);
+	req(RREQ_VFO, 0);
+	run(100);
+	CHECK(sm.view.auto_mode == RADIO_AUTO_OFF && !sm.view.vfo);
+	req(RREQ_MODE, RADIO_REQ_MODE_AUTO);
+	CHECK(sm.view.auto_mode == RADIO_AUTO_OFF);
+	setup_codeplug();
+}
+#endif
+
 int main(void)
 {
 #if RCORE_TETRA_ONLY
@@ -13321,6 +13385,9 @@ int main(void)
 #endif
 	test_dstar_treble_setting();
 	test_rx_level_setting();
+#if CONFIG_AUTO_MODE && CONFIG_YSF && CONFIG_DSTAR
+	test_auto_mode();
+#endif
 	printf("# radioCoreDvTest: %d checks, %s\n", checks, failures ? "FAILED" : "PASSED");
 	return failures != 0;
 #endif

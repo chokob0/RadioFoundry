@@ -9,7 +9,7 @@ with new modes added:
 |---|---|---|---|---|---|
 | **M17** | Open digital voice, Codec 2 3200 | ✅ | ✅ | ✅ reflectors and echo | [Codec 2](https://github.com/pyopower/codec2-rforge) in software on the radio's own CPU: no extra hardware |
 | **D-STAR** | DV voice, 4800 bit/s GMSK | ✅ via your own hotspot | ✅ UR, RPT1, RPT2 | ✅ reflectors, echo | Frames and engine by lyra XE1POC (GPL-3.0); RadioFoundry's 2400 bit/s MBE codec in software |
-| **YSF** (System Fusion) | DN and V/D-1 voice, DG-ID | ✅ | ✅ DG-ID, data type | ✅ rooms, **WIRES-X** from the radio | Frames, FEC, engine and WIRES-X by lyra XE1POC (GPL-3.0); voice through the radio's DMR vocoder |
+| **YSF** (System Fusion) | DN, V/D-1 and VW voice, DG-ID | ✅ | ✅ DG-ID, data type | ✅ rooms, **WIRES-X** from the radio | Frames, FEC, engine and WIRES-X by lyra XE1POC (GPL-3.0); voice through the radio's DMR vocoder |
 | **dPMR** | Mode 1 voice (ETSI TS 102 658) | ✅ | ✅ | — | On the NXDN engine; late entry |
 | **POCSAG** | 1200 bit/s paging | — | ✅ RIC | — | Pages land in Messages; messages go out as pages |
 | **OOK remote** | Fixed-code 433 MHz remotes | — | 16 memories | — | Garage doors, lamps, sockets (EV1527, PT2262, binary) |
@@ -125,13 +125,14 @@ Received calls show the caller's callsign. Transmit tried on air through an MMDV
 1. Your callsign is the same one (**Settings > M17 / D-STAR / YSF**), or the radio name when that is empty. A YSF
    identity in the codeplug editor (Source call sign) takes its place.
 2. **VFO**: **\*** (quick settings) **> Mode** until it shows **YSF**. PTT sends DN to ALL, DG-ID 0, wide deviation.
-3. **Channels**: on the radio, a channel's **Mode** row steps to **YSF**, with **DG-ID** and **Data type** (DN or
-   V/D-1, wide or narrow) rows. The [codeplug editor](https://pyopower.github.io/M17Forge/codeplug/) also sets the
+3. **Channels**: on the radio, a channel's **Mode** row steps to **YSF**, with **DG-ID** and **Data type** (DN,
+   V/D-1 or VW, wide or narrow) rows. The [codeplug editor](https://pyopower.github.io/M17Forge/codeplug/) also sets the
    destination and separate RX and TX DG-IDs.
 4. **WIRES-X**: in YSF, **\*** (quick settings) **> 3 WIRES-X**: Find node, Connect to room (5 digits), Disconnect.
    The node's answer shows on the same page.
 
-DN and V/D-1 calls play; VW (Voice FR) calls are shown but not played.
+DN, V/D-1 and VW (Voice FR) calls play. VW uses the P25 vocoder, so the hamdv images, which leave P25 out, show VW calls
+without playing them. VW has not been tried on air yet.
 Voice transmit and WIRES-X tried on air through an MMDVM hotspot; receive not yet. Details: [docs/spec/ysf.md](docs/spec/ysf.md).
 
 ## Using TETRA (DM-32UV)

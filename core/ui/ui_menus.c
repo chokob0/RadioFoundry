@@ -3358,8 +3358,9 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 	case CE_RATE:
 #if CONFIG_YSF
 		if (ced_is_ysf(ch)) {
-			// The voice mode and the deviation: "DN", "V/D-1 narrow"
-			sb_str(&b, ced_air.ysf.dt == YSF_DT_VD_MODE1 ? "V/D-1" : "DN");
+			// The voice mode and the deviation: "DN", "V/D-1 narrow", "VW"
+			sb_str(&b, ced_air.ysf.dt == YSF_DT_VD_MODE1 ? "V/D-1" :
+				   RADIO_YSF_VW && ced_air.ysf.dt == YSF_DT_VOICE_FR ? "VW" : "DN");
 			if (ced_air.ysf.narrow)
 				sb_str(&b, TR(CHAN_VALUE_YSF_NARROW, " narrow"));
 			break;
@@ -3979,12 +3980,15 @@ static void chinfo_select(uint16_t i, bool hold)
 	case CE_RATE:
 #if CONFIG_YSF
 		if (ced_is_ysf(c)) {
-			// DN, DN narrow, V/D-1, V/D-1 narrow
+			// DN, DN narrow, V/D-1, V/D-1 narrow, and VW, VW narrow where the build has it
 			if (!ced_air.ysf.narrow) {
 				ced_air.ysf.narrow = true;
 			} else {
 				ced_air.ysf.narrow = false;
-				ced_air.ysf.dt = ced_air.ysf.dt == YSF_DT_VD_MODE1 ? YSF_DT_VD_MODE2 : YSF_DT_VD_MODE1;
+				ced_air.ysf.dt = RADIO_YSF_VW && ced_air.ysf.dt == YSF_DT_VD_MODE1 ? YSF_DT_VOICE_FR :
+						 ced_air.ysf.dt == YSF_DT_VD_MODE1 ||
+						 (RADIO_YSF_VW && ced_air.ysf.dt == YSF_DT_VOICE_FR) ? YSF_DT_VD_MODE2 :
+						 YSF_DT_VD_MODE1;
 			}
 			break;
 		}

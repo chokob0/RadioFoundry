@@ -72,8 +72,8 @@ receiver's DG-ID of 0 hears every DG-ID; a TX DG-ID of 0 sends SC 0 (none).
 ### 2.2 Data type and deviation
 
 DT is what the channel transmits, and the voice path it expects: V/D mode 1 and DN carry half-rate voice (49
-AMBE+2 parameter bits per 20 ms block), Data FR carries data, Voice FR carries full-rate voice, which this build
-receives and sends with the voice blocks zero ([ysf.md](ysf.md) 4; M17Forge sends DN instead). Reception takes any DT: a frame's own DT
+AMBE+2 parameter bits per 20 ms block), Data FR carries data, Voice FR carries full-rate voice, which needs
+P25's vocoder in the build ([ysf.md](ysf.md) 4; without it, and for Data FR, M17Forge sends DN instead). Reception takes any DT: a frame's own DT
 decides its voice path. Dev is the deviation of the channel, Wide (2700 Hz) or Narrow (1350 Hz), for transmit and
 receive alike. A channel defaults to 2700 Hz for all data types. Select Low deviation on a stored channel to use 1350 Hz. Both editors preserve this choice across a data type change. Memories written before the explicit deviation flag default to 2700 Hz.
 

@@ -3,7 +3,7 @@
 // Copyright (c) 2026 M17Forge contributors
 // YSF on the VFO or a channel, the radio core's side (radio_ysf.h). The engine, the frames and the codeplug block are
 // lyra's (core/ysf, her radio_ysf.c, which this follows for the parameters and the station ID); the voice path is
-// the DMR vocoder's as NXDN's (radio_nxdn.c), and the memory is P25's idle block.
+// the DMR vocoder's as NXDN's (radio_nxdn.c), P25's for VW, and the memory is P25's idle block.
 #include "config.h"
 #if CONFIG_YSF	// the whole file
 #include <stddef.h>
@@ -21,7 +21,11 @@
 static radio_ysf_mem_t *mem;		// while running
 static ysf_engine_t *eng;		// &mem->eng while running
 static bool src_ok;			// the source callsign is set
-static volatile bool rx_ambe;		// the call in hand plays through the vocoder (provider task)
+
+// The voice path a call or a transmission goes through
+enum { VOICE_NONE, VOICE_AMBE, VOICE_VW };
+static volatile uint8_t rx_kind;	// the call in hand plays through this one (provider task)
+static bool rx_open;			// ... and it was told of the call (provider task)
 
 void radio_ysf_init(void)
 {
@@ -98,19 +102,23 @@ static bool callsigns(const ysf_identity_t *id, ysf_engine_cfg_t *c)
 }
 
 // The engine's configuration for channel ch at number (0: the VFO). A live YSF channel's tag gives it
-// (docs/spec/ysf-codeplug.md 2), else DN to ALL, DG-ID 0, wide. VW and Data FR aren't sent: DN instead
+// (docs/spec/ysf-codeplug.md 2), else DN to ALL, DG-ID 0, wide. Data FR, and VW in a build
+// without the full-rate vocoder, aren't sent: DN instead
 static void params(const channel_t *ch, uint16_t number, ysf_engine_cfg_t *c)
 {
 	ysf_conv_cfg_t cc;
 
 	memset(c, 0, sizeof *c);
 	c->silence = dmr_ambe_silence;
+#if RADIO_YSF_VW
+	c->silence_vw = imbe_silence;
+#endif
 	c->cm = YSF_CM_GROUP;
 	c->mr = YSF_MR_DIRECT;
 	c->dt = YSF_DT_VD_MODE2;
 	if (number != 0 && ch->kind == CODEPLUG_KIND_YSF && ysf_conv_load(number, ch, &cc)) {
-		if (cc.conv.dt == YSF_DT_VD_MODE1)
-			c->dt = YSF_DT_VD_MODE1;
+		if (cc.conv.dt == YSF_DT_VD_MODE1 || (RADIO_YSF_VW && cc.conv.dt == YSF_DT_VOICE_FR))
+			c->dt = cc.conv.dt;
 		c->narrow = cc.conv.narrow;
 		c->rx_dgid = cc.conv.rx_dgid;
 		c->tx_dgid = cc.conv.tx_dgid;
@@ -122,17 +130,122 @@ static void params(const channel_t *ch, uint16_t number, ysf_engine_cfg_t *c)
 	src_ok = callsigns(&cc.id, c);
 }
 
-// ── Voice: the DMR side's voice path (ambeVoice.h), its sink on receive and its source on transmit. The hooks run in
-// the provider's task, the only one feeding that path while YSF runs (the DMR stack is stopped); the audio stream is
-// started and stopped by the radio task (begin, end). A VW or Data FR call has no AMBE voice: it isn't played ──
+// ── Voice: the DMR side's voice path (ambeVoice.h), its sink on receive and its source on transmit, or for VW P25's
+// (p25Voice.h). The hooks run in the provider's task, the only one feeding either while YSF runs (the DMR stack and P25
+// are stopped). A Data FR call has no voice: it isn't played.
+//
+// Each path has a PCM stream of its own and the board plays one, so they take turns. The radio task alone starts and
+// stops them: a call asks for its path (path_want), the next tick changes over (path_set), and until then the call's
+// voice is dropped: a tick, while the header before the first voice frame lasts 100 ms. A hook touches only the path in
+// force (path), so nothing feeds one that is stopping ──
+#if RADIO_YSF_VW
+static volatile uint8_t path, path_want;
+
+// Radio task
+static void path_set(uint8_t to)
+{
+	path_want = to;
+	if (path == to)
+		return;
+	path = VOICE_NONE;
+	if (to == VOICE_VW) {
+		ambeVoiceStop();
+	} else {
+		// Stopped and begun again: nothing of the call it played is left for the next one
+		p25VoiceEnd();
+		p25VoiceBegin(&mem->vw);
+		ambeVoiceStart();
+	}
+	path = to;
+}
+
+static void path_begin(uint8_t dt)
+{
+	p25VoiceBegin(&mem->vw);	// its stream starts with the first call or PTT
+	path = path_want = dt == YSF_DT_VOICE_FR ? VOICE_VW : VOICE_AMBE;
+	if (path == VOICE_AMBE)
+		ambeVoiceStart();
+}
+
+static void path_end(void)
+{
+	path = path_want = VOICE_NONE;
+	ambeVoiceStop();
+	p25VoiceEnd();
+}
+
+// Every tick: the path the call in hand asked for, not under a transmission (that has its own)
+static void path_tick(void)
+{
+	if (ysf_engine_tx_state(eng) == AIR_TX_IDLE)
+		path_set(path_want);
+	if (path == VOICE_VW)
+		p25VoicePoll();
+}
+
+#define PATH_IS(k)	(path == (k))
+#define PATH_WANT(k)	(path_want = (k))
+#else
+// The half-rate path alone
+static void path_begin(uint8_t dt)
+{
+	(void)dt;
+	ambeVoiceStart();
+}
+
+static void path_end(void)
+{
+	ambeVoiceStop();
+}
+
+static void path_tick(void)
+{
+}
+
+#define PATH_IS(k)	((k) == VOICE_AMBE)
+#define PATH_WANT(k)	((void)0)
+#endif
+
+static uint8_t voice_kind(uint8_t dt)
+{
+	if (dt == YSF_DT_VD_MODE1 || dt == YSF_DT_VD_MODE2)
+		return VOICE_AMBE;
+	return RADIO_YSF_VW && dt == YSF_DT_VOICE_FR ? VOICE_VW : VOICE_NONE;
+}
+
+// The call in hand goes to path k: that path is in force, and has been told of the call
+static bool rx_ready(uint8_t k)
+{
+	if (rx_kind != k)
+		return false;
+	if (!PATH_IS(k)) {
+		PATH_WANT(k);	// again: a transmission in between took the other path
+		return false;
+	}
+	if (!rx_open) {
+		rx_open = true;
+#if RADIO_YSF_VW
+		if (k == VOICE_VW) {
+			p25VoiceHooks()->rx_start(NULL, NULL);
+			return true;
+		}
+#endif
+		const dmr_voice_sink_t *s = ambeVoiceSink();
+
+		s->begin(NULL, s->ctx);
+	}
+	return true;
+}
+
 static void v_start(const ysf_call_t *call, void *ctx)
 {
-	const dmr_voice_sink_t *s = ambeVoiceSink();
+	uint8_t k = voice_kind(call->fich.dt);
 
 	(void)ctx;
-	rx_ambe = call->fich.dt == YSF_DT_VD_MODE1 || call->fich.dt == YSF_DT_VD_MODE2;
-	if (rx_ambe)
-		s->begin(NULL, s->ctx);
+	rx_open = false;
+	rx_kind = k;
+	if (k != VOICE_NONE)
+		(void)rx_ready(k);
 }
 
 static void v_voice(const uint8_t vch[9], void *ctx)
@@ -140,19 +253,43 @@ static void v_voice(const uint8_t vch[9], void *ctx)
 	const dmr_voice_sink_t *s = ambeVoiceSink();
 
 	(void)ctx;
-	if (rx_ambe)
+	if (rx_ready(VOICE_AMBE))
 		s->frame(vch, s->ctx);
 }
 
 static void v_end(void *ctx)
 {
-	const dmr_voice_sink_t *s = ambeVoiceSink();
-
 	(void)ctx;
-	if (rx_ambe)
-		s->end(s->ctx);
-	rx_ambe = false;
+	if (rx_open) {
+#if RADIO_YSF_VW
+		if (rx_kind == VOICE_VW) {
+			p25VoiceHooks()->rx_end(NULL);
+		} else
+#endif
+		{
+			const dmr_voice_sink_t *s = ambeVoiceSink();
+
+			s->end(s->ctx);
+		}
+	}
+	rx_open = false;
+	rx_kind = VOICE_NONE;
 }
+
+#if RADIO_YSF_VW
+static void v_vw(const uint8_t imbe[FEC_IMBE88_BYTES], uint8_t errs, void *ctx)
+{
+	(void)ctx;
+	if (rx_ready(VOICE_VW))
+		p25VoiceHooks()->rx_voice(imbe, errs, NULL);
+}
+
+static bool v_vw_tx(uint8_t imbe[FEC_IMBE88_BYTES], void *ctx)
+{
+	(void)ctx;
+	return PATH_IS(VOICE_VW) && p25VoiceHooks()->tx_voice(imbe, NULL);
+}
+#endif
 
 static bool v_tx(uint8_t vch[9], void *ctx)
 {
@@ -330,11 +467,22 @@ bool radio_ysf_wx_room(uint8_t i, ysf_wx_room_t *out)
 static const ysf_engine_hooks_t voice_hooks = {
 	.rx_fr = wx_frame,
 	.rx_start = v_start, .rx_voice = v_voice, .rx_end = v_end, .tx_voice = v_tx,
+#if RADIO_YSF_VW
+	.rx_vw = v_vw, .tx_vw = v_vw_tx,
+#endif
 };
 
 // The encoder runs from the header on, so the first voice frames are ready when the engine asks
 static void voice_tx(bool on)
 {
+#if RADIO_YSF_VW
+	if (on)
+		path_set(voice_kind(eng->cfg.dt));
+	if (path == VOICE_VW) {
+		p25VoiceTx(on);
+		return;
+	}
+#endif
 	const dmr_voice_source_t *s = ambeVoiceSource();
 
 	if (on)
@@ -366,10 +514,11 @@ bool radio_ysf_begin(const channel_t *ch, uint16_t number)
 	}
 	eng = &mem->eng;
 	memset(&mem->wx, 0, sizeof mem->wx);
-	rx_ambe = false;
-	ambeVoiceStart();	// before the engine: its first call may come at once
+	rx_kind = VOICE_NONE;
+	rx_open = false;
+	path_begin(cfg.dt);	// before the engine: its first call may come at once
 	if (!ysf_engine_begin(eng, board.air, &cfg, &voice_hooks, NULL)) {
-		ambeVoiceStop();
+		path_end();
 		eng = NULL;
 		return false;
 	}
@@ -381,13 +530,8 @@ void radio_ysf_end(void)
 	if (eng == NULL)
 		return;
 	ysf_engine_end(eng);	// the provider closed: no hook runs after this
-	if (rx_ambe) {
-		const dmr_voice_sink_t *s = ambeVoiceSink();
-
-		s->end(s->ctx);
-		rx_ambe = false;
-	}
-	ambeVoiceStop();
+	v_end(NULL);
+	path_end();
 	eng = NULL;
 }
 
@@ -415,11 +559,12 @@ bool radio_ysf_poll(radio_ysf_view_t *v)
 	n.flags = 0;
 	n.tx = AIR_TX_IDLE;
 	if (eng != NULL) {
+		path_tick();
 		ysf_engine_view(eng, &ev);
 		n.flags = RADIO_YSF_ON;
 		if (ev.rx_active) {
 			n.flags |= RADIO_YSF_RX;
-			if (ev.rx_played && rx_ambe)
+			if (ev.rx_played && rx_kind != VOICE_NONE)
 				n.flags |= RADIO_YSF_PLAYED;
 			n.dgid = ev.rx.fich.sc;
 			memcpy(n.src, ev.rx.src, sizeof n.src);

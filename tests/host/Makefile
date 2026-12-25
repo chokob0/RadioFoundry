@@ -222,10 +222,15 @@ dstarEngineTest: dstarEngineTest.c $(DSTAR_SRC) $(CORE)/dstar/dv_engine.c $(wild
 # YSF frames, their FEC and voice, and the engine on two made-up providers (core/ysf)
 YSF     := $(CORE)/ysf/ysf_frame.c $(CORE)/ysf/ysf_voice.c $(CORE)/ysf/ysf_rx.c $(CORE)/ysf/ysf_tx.c $(CORE)/ysf/ysf_wiresx.c $(CORE)/dmr/ambe/ambeFec.c
 TESTS   += ysfTest ysfEngineTest
-ysfTest: ysfTest.c $(YSF) $(FEC) $(wildcard $(CORE)/ysf/*.h) $(CORE)/dmr/ambe/ambeFec.h
-	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_YSF=1 -o $@ ysfTest.c $(YSF) $(FEC)
+ysfTest: ysfTest.c $(YSF) $(FEC) $(wildcard $(CORE)/ysf/*.h) $(CORE)/dmr/ambe/ambeFec.h $(CORE)/p25/p25_unit.c $(CORE)/p25/p25.h
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_YSF=1 -o $@ ysfTest.c $(YSF) $(CORE)/p25/p25_unit.c $(FEC)
 ysfEngineTest: ysfEngineTest.c $(CORE)/ysf/ysf_engine.c $(YSF) $(wildcard $(CORE)/ysf/*.h) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC)
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_YSF=1 -o $@ ysfEngineTest.c $(CORE)/ysf/ysf_engine.c $(YSF) $(CORE)/air/air_session.c $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(FEC) -lm
+# YSF's radio side: which voice path a call or PTT takes, the half-rate one (made up) or P25's full-rate one (the real)
+YSFRADIO := $(CORE)/radio/radio_ysf.c $(YSF) $(CORE)/p25/p25Voice.c $(MBE) $(FEC)
+TESTS   += radioYsfTest
+radioYsfTest: radioYsfTest.c $(YSFRADIO) $(wildcard $(CORE)/radio/radio_*.h $(CORE)/ysf/*.h $(CORE)/mbe/*.h) $(CORE)/p25/p25Voice.h
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -I. -Wshadow -DCONFIG_AIR=1 -DCONFIG_YSF=1 -DCONFIG_P25=1 -DCONFIG_IMBE=1 -o $@ radioYsfTest.c $(YSFRADIO) -lm
 dstarLateHeaderTest: dstarLateHeaderTest.c $(DSTAR_SRC) $(wildcard $(CORE)/dstar/*.h)
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ dstarLateHeaderTest.c $(DSTAR_SRC)
 mbe2400Test: mbe2400Test.c $(MBE) $(MBE2400) $(FEC) $(wildcard $(CORE)/mbe/*.h) $(CORE)/dsp/fxp.h
@@ -371,6 +376,7 @@ run: $(TESTS)
 	./dstarEngineTest | tail -1
 	./ysfTest | tail -1
 	./ysfEngineTest | tail -1
+	./radioYsfTest
 	for v in $(VOICE_SETS); do ./imbeVoiceGen --check $(VOICE)/$$v.pcm $(VOICE)/$$v.imbe || exit 1; done
 	./airSoftmodemTest | tail -1
 	./p25EngineTest

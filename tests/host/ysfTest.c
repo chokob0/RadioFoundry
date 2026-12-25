@@ -17,6 +17,7 @@
 #include "ysf/ysf_tx.h"
 #include "ysf/ysf_voice.h"
 #include "dmr/ambe/ambeFec.h"
+#include "p25/p25.h"
 
 static int failures, checks;
 #define CHECK(c, ...) do { checks++; if (!(c)) { failures++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -654,6 +655,28 @@ static void testVoiceDn(void)
 	}
 }
 
+// VW's block is P25's full-rate voice frame, the same codes, scrambling and bit order: against core/p25's own encoder,
+// written apart from this one (RadioFoundry's ysf.md 3.5; MMDVM uses one table for both), and back with errors
+static void testVoiceVw(void)
+{
+	for (unsigned trial = 0; trial < 200; trial++) {
+		uint8_t imbe[FEC_IMBE88_BYTES], back[FEC_IMBE88_BYTES], field[18], p25[18] = { 0 }, unit[256] = { 0 };
+
+		fill_rand(imbe, sizeof imbe);
+		ysf_voice_vw_encode(imbe, field);
+		p25_ldu_voice_put(unit, 0, imbe);
+		for (unsigned i = 0; i < 144; i++) {
+			if (p25_bits_get(unit, (uint16_t)(112 + i), 1))	// the first frame follows the sync and NID
+				flip_bit(p25, i);
+		}
+		CHECK(!memcmp(field, p25, sizeof p25), "vw block is P25's frame, trial %u", trial);
+		CHECK(ysf_voice_vw_decode(field, back) == 0 && !memcmp(imbe, back, sizeof back), "vw round-trip %u", trial);
+		flip_bit(field, 0);	// the first code word's first bit
+		CHECK(ysf_voice_vw_decode(field, back) == P25_VOICE_ERRS(1, 1, 0) && !memcmp(imbe, back, sizeof back),
+		      "vw one error corrected and counted %u", trial);
+	}
+}
+
 int main(void)
 {
 	testWhitening();
@@ -667,6 +690,7 @@ int main(void)
 	testTxVoiceSequence();
 	testStation();
 	testVoiceDn();
+	testVoiceVw();
 	printf("ysfTest: %d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

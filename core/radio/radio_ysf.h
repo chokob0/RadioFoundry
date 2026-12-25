@@ -6,8 +6,9 @@
 // (core/dmr/ambe), and a compact view for the radio view. radio_sm.c decides when YSF runs and keys the transmitter
 // (radio_air.h), as for D-STAR and NXDN.
 //
-// Voice is half-rate AMBE+2: V/D mode 1 and DN (V/D mode 2, what Yaesu radios send by default). VW (Voice FR, IMBE)
-// and Data FR calls are shown but not played. The source callsign is the digital modes' one (radio_callsign.h), or
+// Voice is half-rate AMBE+2: V/D mode 1 and DN (V/D mode 2, what Yaesu radios send by default). VW (Voice FR, the
+// full-rate vocoder) goes through P25's voice path (core/p25/p25Voice.h) where the build has it (RADIO_YSF_VW), else
+// a VW call is shown but not played, as Data FR calls are. The source callsign is the digital modes' one (radio_callsign.h), or
 // the codeplug's YSF identity record when it holds one; the VFO sends DN to ALL, DG-ID 0, wide deviation; a YSF
 // channel's tag gives its own (docs/spec/ysf-codeplug.md).
 #ifndef RADIO_YSF_H
@@ -57,13 +58,22 @@ typedef struct {
 	char talk[11];		// where PTT goes (the destination)
 } radio_ysf_view_t;
 
+// VW calls play and a VW channel sends VW: the full-rate vocoder is P25's
+#define RADIO_YSF_VW	(CONFIG_YSF && CONFIG_P25 && CONFIG_IMBE)
+
 #if CONFIG_YSF
 #include "radio/radio_air.h"
 #include "ysf/ysf_engine.h"
+#if RADIO_YSF_VW
+#include "p25/p25Voice.h"
+#endif
 
 // What YSF runs in (P25's idle memory where it is lent, radio_p25.c): the engine and the WIRES-X exchange
 typedef struct {
 	ysf_engine_t eng;
+#if RADIO_YSF_VW
+	p25_voice_mem_t vw;	// the full-rate voice path's queues and state
+#endif
 	struct {
 		radio_ysf_wx_view_t view;
 		ysf_wx_rx_t rx;

@@ -18,7 +18,7 @@ State:
 | Frame codec: sync, FICH (Golay + Viterbi + deinterleave + CRC-16), DCH (deinterleave + Viterbi + whitening + CRC-16), whitening PN(9,5) | written, host tested |
 | Receive, the call layer, the engine | written, host tested; RX through the generic soft modem and framer, TX through the provider's native 4FSK slot engine |
 | Voice half-rate (V/D-1 and DN) | written, host tested in loopback; the 49 parameter bits go through the DMR side's voice path to the vocoder the board hosts (`hal_vocoder_t`) |
-| Voice full-rate (VW, DT 3, 88 parameter bits) | RX and TX use the shared IMBE voice path on a channel set to VW |
+| Voice full-rate (VW, DT 3, 88 parameter bits) | RX on any channel and TX on a VW channel, through P25's voice path, in a build with P25 |
 | DG-ID squelch | written, host tested; first cut, see below |
 | The radio core: mode, settings, PTT, debug link, home screen | not written: no channel mode, no codeplug kind, no editor row, no UI |
 | Codeplug channels, the site's Codeplug Editor | not written |
@@ -122,13 +122,21 @@ majority vote per triplet; a non-unanimous triplet counts one error. The
 "triplet k = parameter k" order is inferred from Yaesu figure 4-32, not
 directly observed in MMDVM (which never extracts DN parameters).
 
-VW (DT 3) uses 88 speech bits per 20 ms block. It shares the Golay/Hamming
-codes and whitening with P25 and uses the YSF-specific 144-bit interleaver.
+VW (DT 3) uses 88 speech bits per 20 ms block. The block is P25's full-rate
+voice frame bit for bit: the same Golay/Hamming codes, scrambling and 144-bit
+interleaver, without YSF's own whitening (`ysfTest` checks it against
+`core/p25`'s encoder; RadioFoundry's spec says the same, and MMDVM uses one
+table for both).
 The initial communication frame (FN=0, FT=1) carries CSD3, 72 reserved bits,
 and two voice blocks. Normal communication frames carry five voice blocks.
 
-M17Forge: the full-rate (VW) voice path is not ported. A VW call is received and shown but not played, and a VW or
-Data FR channel sends DN. Use DN or V/D-1.
+M17Forge: VW goes through P25's voice path (`core/p25/p25Voice.c`) in a build with P25 (`RADIO_YSF_VW`), whatever the
+channel's own data type. The half-rate and the full-rate path each have a PCM stream and the board plays one, so
+`radio_ysf.c` changes over: a call's hook asks for its path, the radio task's next tick stops one stream and lets the
+other start, and voice that comes before that is dropped (the header leaves 100 ms). PTT takes the path of the
+channel's data type. Without P25 (the hamdv images) a VW call is shown but not played and a VW channel sends DN. A Data
+FR channel sends DN. A VW call entered late shows its caller only at the terminator: its voice frames carry no
+callsign. VW has not been tried on the air.
 
 ## 5. The engine
 
@@ -242,9 +250,9 @@ away would lose the reply's frames, and a hop back starts the engine again, whic
 
 The channel editor (ui.md 2.1): the Mode row steps to YSF where the radio runs it; a YSF channel has a DG-ID row (one
 DG-ID both ways, 0-99; 0 receives every DG-ID and sends none) and a Data type row that steps DN, DN narrow, V/D-1,
-V/D-1 narrow. Saving writes the tag's block (`ysf_conv_save`); the destination and a TX DG-ID apart from the RX one
+V/D-1 narrow, and with `RADIO_YSF_VW` VW, VW narrow. Saving writes the tag's block (`ysf_conv_save`); the destination and a TX DG-ID apart from the RX one
 are kept as stored, set in the web editor. A VFO in YSF saved as a channel becomes a stored YSF channel with what the
 VFO sends.
 
-Not ported from lyra's tree: the VW voice path, the DG-ID and destination Quick tiles, dual watch and the debug
+Not ported from lyra's tree: the DG-ID and destination Quick tiles, dual watch and the debug
 link's YSF view.

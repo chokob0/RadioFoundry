@@ -543,7 +543,7 @@ YSF (System Fusion) voice on radios with `CONFIG_YSF` ([Radio reference](23-radi
 - **VFO**: the Mode tile steps to **YSF**. PTT sends DN to ALL with DG-ID 0 and wide deviation. The talk line shows
   `→ ALL`, and `DG nn` when a DG-ID is sent.
 - **Channels**: in the channel editor, **Mode** steps to **YSF**; then **DG-ID** (0-99, the same both ways; 0 hears
-  every DG-ID) and **Data type** (DN, DN narrow, V/D-1, V/D-1 narrow). The web codeplug editor also sets a
+  every DG-ID) and **Data type** (DN, DN narrow, V/D-1, V/D-1 narrow, VW, VW narrow; VW needs a firmware with P25). The web codeplug editor also sets a
   destination and different RX and TX DG-IDs.
 - **WIRES-X**: in YSF, **\*** (quick settings) **> 3 WIRES-X** opens the node's page: **Find node**, **Connect to room**
   (type the 5 digits, **OK**), **Disconnect**, **Rooms**. Each sends a short data burst; **Status**, **Node** and
@@ -551,7 +551,9 @@ YSF (System Fusion) voice on radios with `CONFIG_YSF` ([Radio reference](23-radi
   (ID, name, users), with **Previous page** and **Next page**; **OK** on a room connects to it. If part of the list
   was lost on the air, the rooms that came are shown and the count line says so. In dual watch the commands go out
   on the selected channel, and the watch stays there while the WIRES-X page is open.
-- **Receive**: DN and V/D-1 calls play and show the caller; VW calls show but don't play.
+- **Receive**: DN, V/D-1 and VW calls play and show the caller, whatever the channel's data type. A VW call joined
+  halfway shows its caller only when it ends. A firmware without P25 (the hamdv images) shows VW calls but doesn't play
+  them, and sends DN on a VW channel.
 
 ### Leaving the VFO
 
